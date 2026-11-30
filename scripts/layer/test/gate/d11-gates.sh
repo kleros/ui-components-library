@@ -12,10 +12,9 @@ LIB=$1; WORK=$2; P=$3; TSC=$4
 CLI="node $LIB/bin/kleros-ui.mjs"
 TOOLS='{"name":"%s","type":"module","devDependencies":{"tailwindcss":"^4.1.0"}}'
 # The stub eslint prints eslint-out.json for -f json when the fixture has one (the B1 baseline gate), else no errors.
-# d.11 (CL-B1-1): its plain run (check with no baseline) fails when the fixture has a file eslint-fail.
 stubs() {
   mkdir -p "$1/node_modules/.bin" "$1/node_modules/@kleros"
-  printf '#!/bin/sh\ncase " $* " in *" -f json "*) if [ -f eslint-out.json ]; then cat eslint-out.json; else echo "[]"; fi;; *) if [ -f eslint-fail ]; then exit 1; fi;; esac\nexit 0\n' > "$1/node_modules/.bin/eslint"
+  printf '#!/bin/sh\ncase " $* " in *" -f json "*) if [ -f eslint-out.json ]; then cat eslint-out.json; else echo "[]"; fi;; esac\nexit 0\n' > "$1/node_modules/.bin/eslint"
   printf '#!/bin/sh\nexit 0\n' > "$1/node_modules/.bin/tsc"
   chmod +x "$1/node_modules/.bin/eslint" "$1/node_modules/.bin/tsc"
   ln -s "$LIB" "$1/node_modules/@kleros/ui-components-library"
@@ -221,7 +220,7 @@ process.exit(ok ? 0 : 1);') \
     && grep -q "^The lint config needs a TypeScript parser, e.g. typescript-eslint's" b1.txt \
     && echo "{\"version\":\"$(node -p 'require(process.argv[1]).version' "$LIB/package.json")\",\"lint\":{\"src/Panel.tsx|fatal\":1},\"tsc\":{},\"css\":{}}" > kleros-ui-baseline.json \
     && ! $CLI check >o4.txt && grep -qx "lint: ESLint cannot parse 1 file, so it checks nothing else in it:" o4.txt && grep -qx "  src/Panel.tsx:1:32 Parsing error: Unexpected token :" o4.txt \
-    && grep -q '^ui:check failed (tsc ok, lint failed' o4.txt && rm kleros-ui-baseline.json && touch eslint-fail && ! $CLI check >o5.txt \
+    && grep -q '^ui:check failed (tsc ok, lint failed' o4.txt && rm kleros-ui-baseline.json && ! $CLI check >o5.txt \
     && grep -qx "lint: ESLint cannot parse 1 file, so it checks nothing else in it:" o5.txt) \
   && echo "gate: d.11 (B1, D37): the lint preset sets kleros-ui/no-restricted-syntax and kleros-ui/no-restricted-imports, ESLint's own rules in its plugin, so after init an app's own no-restricted-imports and no-restricted-syntax options still apply; a baseline from before d.11 is read under the new ids (same count passes, one more fails, an app's own core-id error is reported, not failed), and ui:baseline writes \"version\"; a file ESLint cannot parse is never baselined: ui:baseline exits 1 naming it and the TypeScript parser and writes nothing, and check fails on it under a baseline that counted it and with none"
 rm -rf "$A"
@@ -229,7 +228,7 @@ rm -rf "$A"
 # d.11 (CL-B1-1): an eslint-disable comment written for the d.10 preset names no-restricted-syntax, which no longer
 # silences the preset's error (now kleros-ui/no-restricted-syntax); ESLint reports the comment as unused and the error
 # as new. check names the comment, the error's line and the id to write: under a baseline from before d.11 the error is
-# reported, not failed; under a d.11 baseline it is new; with no baseline the failed ESLint run gets the same note. The
+# reported, not failed; under a d.11 baseline it is new; with no baseline it is new too, with the same note. The
 # stub prints what ESLint 9 prints for src/Legacy.tsx (an unused directive at the comment, the error on the next line).
 A=$(mktemp -d -p "$WORK")
 VER=$(node -p 'require(process.argv[1]).version' "$LIB/package.json")
@@ -243,7 +242,7 @@ app "$A/app" \
     && echo '{"lint":{},"tsc":{},"css":{}}' > kleros-ui-baseline.json && $CLI check >o1.txt && grep -qx "ui:check passed" o1.txt && grep -q "$NOTE" o1.txt \
     && grep -q "^lint: 1 error under an eslint-disable comment that names the old rule id (the notes above), not failing: kleros-ui-baseline.json predates the lint preset's own rule ids (it has no \"version\")\. Change those comments" o1.txt \
     && echo "{\"version\":\"$VER\",\"lint\":{},\"tsc\":{},\"css\":{}}" > kleros-ui-baseline.json && ! $CLI check >o2.txt && grep -q "$NOTE" o2.txt && grep -q '^lint: 1 new (baseline 0):' o2.txt \
-    && rm kleros-ui-baseline.json && touch eslint-fail && ! $CLI check >o3.txt && grep -q "$NOTE" o3.txt && grep -q '^ui:check failed (tsc ok, lint failed' o3.txt) \
+    && rm kleros-ui-baseline.json && ! $CLI check >o3.txt && grep -q "$NOTE" o3.txt && grep -q '^ui:check failed (tsc ok, lint failed' o3.txt) \
   && echo "gate: d.11 (CL-B1-1): an eslint-disable comment that names no-restricted-syntax over a preset error is a note naming the comment, the error's line and kleros-ui/no-restricted-syntax, in check with an old baseline (reported, not failed), a d.11 one (failed) and none (failed)"
 rm -rf "$A"
 
