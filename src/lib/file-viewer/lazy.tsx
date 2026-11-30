@@ -17,11 +17,11 @@ const frame = cn(
   "rounded-base max-h-[80vh] overflow-auto",
 );
 
-/** Shown in the viewer's place when its code could not be downloaded. */
+/** Shown in the viewer's place when its code could not be loaded. */
 function LoadFailed({ className }: Readonly<FileViewerProps>) {
   return (
     <div
-      role="alert"
+      role="status"
       className={cn(
         frame,
         "text-klerosUIComponentsPrimaryText p-6 text-sm",
@@ -35,10 +35,14 @@ function LoadFailed({ className }: Readonly<FileViewerProps>) {
 
 // A failed download (offline, or a chunk a new deploy removed) resolves to the
 // message above: a rejected import would throw to the app's error boundary,
-// and with none React unmounts the whole app. Only the download is caught; an
-// error the viewer throws while rendering still reaches the app.
+// and with none React unmounts the whole app. The error is logged, since an
+// error thrown while the module runs lands here too and leaves no other
+// trace. An error the viewer throws while rendering still reaches the app.
 const LazyViewer = lazy(() =>
-  import("./index").catch(() => ({ default: LoadFailed })),
+  import("./index").catch((error: unknown) => {
+    console.error(error);
+    return { default: LoadFailed };
+  }),
 );
 
 // False in a server render and in the render that hydrates it, true in every
@@ -58,8 +62,8 @@ const useInBrowser = () =>
  *
  * The viewer's code (about 0.9 MB, 240 kB gzipped) loads in the browser on
  * first render, not when the library is imported. Until it arrives, and in a
- * server render, this is a pulsing box with the viewer's frame and your
- * `className`.
+ * server render, this is the viewer's frame with your `className` and the
+ * words "Loading file".
  *
  * Security: rejects `javascript:`, `vbscript:`, `file:`, and other unlisted
  * schemes up front so a hostile `url` can't deliver code execution through
@@ -75,11 +79,11 @@ function FileViewer(props: Readonly<FileViewerProps>) {
       role="status"
       className={cn(
         frame,
-        "min-h-24 animate-pulse motion-reduce:animate-none",
+        "text-klerosUIComponentsSecondaryText p-6 text-sm",
         props.className,
       )}
     >
-      <span className="sr-only">Loading file</span>
+      Loading file
     </div>
   );
 

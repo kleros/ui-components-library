@@ -252,9 +252,9 @@ awk -v want="$(node -p 'const c = require(process.argv[1]); c.components.length 
 node "$P/gate/kit-names.mjs" "$LIB/agent/catalog.json" "$LIB/agent/AGENTS.md" "$LIB/eslint/index.mjs" >/dev/null \
   && echo "gate: every kit component in the catalogue is named in agent/AGENTS.md and in the lint preset's KIT_NAMES"
 # 3.11 pilots (G5.5): the FileViewer export loads the viewer on first render, so importing the library or the kit
-# loads none of it.
+# loads none of it, by the import graph and by an import with no DOM.
 node "$P/gate/viewer-graph.mjs" "$LIB" >/dev/null \
-  && echo "gate: 3.11 pilots (G5.5): nothing dist/index.js or dist/kit/index.js imports statically is the document viewer's chunk, which dist/file-viewer/index.js does reach"
+  && echo "gate: 3.11 pilots (G5.5): nothing dist/index.js or dist/kit/index.js imports statically is a viewer file (dist/file-viewer but its wrapper, and the pdf.js chunk, which dist/file-viewer/index.js does reach), and both entries import in Node with no DOM, with no promise rejected in the half second after"
 # d.9 (guide): the starter as it ships (D18 import order, applyInitialTheme, Tailwind only), and the lint preset with no
 # styled mode (each styled-components use, CSS-in-JS imports, Card round, visual inline style, <style>).
 node "$P/gate/guide-starter.mjs" "$LIB/templates/poc" >/dev/null \

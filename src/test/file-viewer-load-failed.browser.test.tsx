@@ -36,15 +36,14 @@ describe("FileViewer when its code fails to load", () => {
       </div>,
     );
 
+    const message = "The file viewer could not be loaded.";
     await expect
-      .poll(() => container.querySelector('[role="alert"]')?.textContent, {
-        timeout: 15000,
-      })
-      .toContain("The file viewer could not be loaded.");
+      .poll(() => container.textContent?.includes(message), { timeout: 15000 })
+      .toBe(true);
     expect(getByText("App shell")).toBeTruthy();
-    expect(
-      container.querySelector('[role="alert"]')?.classList.contains("h-40"),
-    ).toBe(true);
+    const frame = getByText(message, { exact: false });
+    expect(frame.getAttribute("role")).toBe("status");
+    expect(frame.classList.contains("h-40")).toBe(true);
     expect(
       document.querySelector('style[data-vite-dev-id*="react-doc-viewer"]'),
     ).toBeNull();

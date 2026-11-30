@@ -23,8 +23,9 @@ const pdfChunk = files.filter((f) => readFileSync(f, "utf8").includes("unpkg.com
 const viewerDir = join(dist, "file-viewer") + sep;
 const viewer = new Set([...pdfChunk, ...files.filter((f) => f.startsWith(viewerDir) && f !== join(viewerDir, "lazy.js"))]);
 
-// Static imports and re-exports only: `import("...")` has no `from` and no bare-string form after `import `.
-const STATIC = /(?:^|[;\n}])\s*(?:import|export)\s*(?:[\w*{}\s,$]+?\s*from\s*)?["']([^"']+)["']/g;
+// Static imports and re-exports only: `import("...")` has no `from` and no bare-string form after `import `. A
+// statement may follow the end of a block comment on its line (a banner a minifier kept).
+const STATIC = /(?:^|[;\n}]|\*\/)\s*(?:import|export)\s*(?:[\w*{}\s,$]+?\s*from\s*)?["']([^"']+)["']/g;
 const reaches = (entry) => {
   const seen = new Set([entry]);
   for (const f of seen)

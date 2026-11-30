@@ -355,7 +355,7 @@
         "pdf preview",
         "attachment"
       ],
-      "props": "url, fileName, allow (off by default: \"html\", \"office\", \"csv\", \"video\", for trusted files only; on: PDF, images, SVG, Markdown, plain text), className; the response's Content-Type picks the renderer, not the extension, and a file on another origin needs CORS for HEAD and GET; PDFs load the pdf.js worker from unpkg.com, which a Content-Security-Policy must allow; its code (about 0.9 MB, 240 kB gzipped) loads on first render, with a pulsing placeholder until then and in a server render: don't wrap it in React.lazy"
+      "props": "url, fileName, allow (off by default: \"html\", \"office\", \"csv\", \"video\", for trusted files only; on: PDF, images, SVG, Markdown, plain text), className; the response's Content-Type picks the renderer, not the extension, and a file on another origin needs CORS for HEAD and GET; PDFs load the pdf.js worker from unpkg.com, which a Content-Security-Policy must allow; its code (about 0.9 MB, 240 kB gzipped) loads on first render, with \"Loading file\" in its frame until then and in a server render: don't wrap it in React.lazy"
     },
     {
       "name": "AlertMessage",

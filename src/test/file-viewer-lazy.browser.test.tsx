@@ -46,50 +46,58 @@ describe("FileViewer, as the package exports it", () => {
     expect(loadedSoonAfter).toBe(false);
   });
 
-  it("shows a placeholder with the caller's class, then the file", async () => {
-    observed.stubs.set(
-      "lazy.txt",
-      async () =>
-        new Response("Hello from the lazy viewer", {
-          status: 200,
-          headers: { "content-type": "text/plain" },
-        }),
-    );
-    const { container, queryByText } = render(
-      <FileViewer url="./lazy.txt" className="h-40" />,
-    );
+  // One test, in this order: the first mount needs the code not loaded yet,
+  // and the second needs it loaded.
+  it("shows a placeholder first, then the file; a later mount shows no placeholder", async () => {
+    const serve = (file: string, body: string) =>
+      observed.stubs.set(
+        file,
+        async () =>
+          new Response(body, {
+            status: 200,
+            headers: { "content-type": "text/plain" },
+          }),
+      );
+    serve("lazy.txt", "Hello from the lazy viewer");
+    serve("again.txt", "Second viewer");
 
-    const box = container.firstElementChild as HTMLElement;
+    const first = render(<FileViewer url="./lazy.txt" className="h-40" />);
+    const box = first.container.firstElementChild as HTMLElement;
     expect(box.getAttribute("role")).toBe("status");
     expect(box.textContent).toBe("Loading file");
     expect(box.classList.contains("h-40")).toBe(true);
 
     await expect
       .poll(
-        () => container.textContent?.includes("Hello from the lazy viewer"),
+        () =>
+          first.container.textContent?.includes("Hello from the lazy viewer"),
         { timeout: 15000 },
       )
       .toBe(true);
     expect(viewerLoaded()).toBe(true);
-    expect(queryByText("Loading file")).toBeNull();
-  });
+    expect(first.queryByText("Loading file")).toBeNull();
 
-  it("shows the file at once when mounted again", async () => {
-    observed.stubs.set(
-      "again.txt",
-      async () =>
-        new Response("Second viewer", {
-          status: 200,
-          headers: { "content-type": "text/plain" },
-        }),
-    );
-    // The code is loaded by now, so no placeholder is committed first.
-    const { queryByText, container } = render(<FileViewer url="./again.txt" />);
-    expect(queryByText("Loading file")).toBeNull();
+    // The code is loaded now. Every node the second mount adds is recorded,
+    // so a placeholder committed for one frame and replaced still counts.
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const added: string[] = [];
+    const observer = new MutationObserver((records) => {
+      for (const record of records)
+        record.addedNodes.forEach((node) => added.push(node.textContent ?? ""));
+    });
+    observer.observe(host, { childList: true, subtree: true });
+    const second = render(<FileViewer url="./again.txt" />, {
+      container: host,
+    });
     await expect
-      .poll(() => container.textContent?.includes("Second viewer"), {
+      .poll(() => host.textContent?.includes("Second viewer"), {
         timeout: 15000,
       })
       .toBe(true);
+    observer.disconnect();
+    expect(added.filter((text) => text === "Loading file")).toEqual([]);
+    second.unmount();
+    host.remove();
   });
 });
