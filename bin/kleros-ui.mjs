@@ -28,6 +28,8 @@ const PKG_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const pkg = JSON.parse(readFileSync(join(PKG_DIR, "package.json"), "utf8"));
 const CATALOG = JSON.parse(readFileSync(join(PKG_DIR, "agent/catalog.json"), "utf8"));
 const LIB = "@kleros/ui-components-library";
+// The command the agent block and the CLI's messages name.
+const NPX = `npx -p ${LIB} kleros-ui`;
 const START = /<!-- kleros-ui:start[^>]*-->/;
 // The start marker with the release that wrote the block, which check reads.
 const START_VERSION = /<!-- kleros-ui:start ([^ ]+) -->/;
@@ -129,7 +131,8 @@ const hasTailwind = (pj = readJson("package.json", {})) => Boolean(deps(pj).tail
 const hasStorybook = (pj = readJson("package.json", {})) =>
   Object.keys(deps(pj)).some((n) => n === "storybook" || n.startsWith("@storybook/")) ||
   (existsSync(".storybook") && statSync(".storybook").isDirectory());
-const EXISTING_APPS = '"Existing apps"';
+// The guide's section for an existing app, as the messages name it.
+const EXISTING_APPS = 'AGENTS.md "Existing apps"';
 
 // Where the block says the library is. create --no-install from the npx cache sets it to the path the library will
 // have once the app installs it, instead of the cache's own path.
@@ -230,16 +233,16 @@ function block() {
     ...(hasTailwind()
       ? []
       : [
-          `${NO_TAILWIND_STEP} (tailwindcss is not in package.json): add it first, with the steps in ${lib}/agent/AGENTS.md ${EXISTING_APPS}. \`npm run ui:check\` fails until it is there. The app's existing styled-components code and CSS stay as they are; new UI is Tailwind only.`,
+          `${NO_TAILWIND_STEP} (tailwindcss is not in package.json): add it first, with the steps in ${lib}/agent/${EXISTING_APPS}. \`npm run ui:check\` fails until it is there. The app's existing styled-components code and CSS stay as they are; new UI is Tailwind only.`,
         ]),
     `1. Before writing any UI piece, look it up in ${lib}/agent/CATALOG.md and in kleros-ui.json. Use or compose what is there; never hand-roll a near-copy.`,
     // The guide's whole reuse rule (AGENTS.md "Workflow", step 2), not only "Not there: new".
-    `2. Not there, or a piece you show in two or more places (a COMPOSE included): make it one named component with \`npx -p @kleros/ui-components-library kleros-ui new <Name> --kind ui|data|form --intent "words"\` (or the steps in ${lib}/agent/NEW-COMPONENT.md), fill it in, and use that component in each place. Don't copy the markup. --intent takes what someone would search for, comma-separated.`,
+    `2. Not there, or a piece you show in two or more places (a COMPOSE included): make it one named component with \`${NPX} new <Name> --kind ui|data|form --intent "words"\` (or the steps in ${lib}/agent/NEW-COMPONENT.md), fill it in, and use that component in each place. Don't copy the markup. --intent takes what someone would search for, comma-separated.`,
     // The theme file is the one stylesheet besides the entry, and the theme import the one line the entry
     // gains (rule 4).
-    `3. Tailwind only: utility classes in className, and Stack/Inline/Grid/Section/Page/FormStack from /kit for layout. No CSS of your own: the Tailwind entry (kleros-ui.json "cssEntry"; src/index.css in a new app) stays as create (or AGENTS.md ${EXISTING_APPS}) wrote it, plus the theme import of rule 4, and no other .css (the theme file aside), <style> or CSS-in-JS; inline style only for a computed size. Spacing steps ${STEPS} only; no arbitrary values.`,
+    `3. Tailwind only: utility classes in className, and Stack/Inline/Grid/Section/Page/FormStack from /kit for layout. No CSS of your own: the Tailwind entry (kleros-ui.json "cssEntry"; src/index.css in a new app) stays as create (or ${EXISTING_APPS}) wrote it, plus the theme import of rule 4, and no other .css (the theme file aside), <style> or CSS-in-JS; inline style only for a computed size. Spacing steps ${STEPS} only; no arbitrary values.`,
     // Apps bring their own themes, so a token is redefined in one supported place: the theme file.
-    '4. Colour: klerosUIComponents* tokens or a StatusBadge tone. No palette classes, no hex (in .css files too), no dark: overrides (.dark flips tokens). A new look is a theme: `npx -p @kleros/ui-components-library kleros-ui theme` writes the app\'s one theme file (src/theme.css; kleros-ui.json "theme" names it) and imports it. It is the only place to redefine a --klerosUIComponents* token, hex values included: inside its `@layer base`, on :root (light) and :root.dark (dark), with the library\'s own token names only. Nowhere else.',
+    `4. Colour: klerosUIComponents* tokens or a StatusBadge tone. No palette classes, no hex (in .css files too), no dark: overrides (.dark flips tokens). A new look is a theme: \`${NPX} theme\` writes the app's one theme file (src/theme.css; kleros-ui.json "theme" names it) and imports it. It is the only place to redefine a --klerosUIComponents* token, hex values included: inside its \`@layer base\`, on :root (light) and :root.dark (dark), with the library's own token names only. Nowhere else.`,
     "5. Every data view, real or mock: QueryState (a mock passes isLoading={false}; no fake delay or error). Forms: core fields' label/variant/message, Button isLoading, AlertMessage for the result.",
     "6. Don't invent tokens or a palette. If the scale lacks a value, say so in your summary.",
     `7. API, shapes, traps: ${lib}/agent/AGENTS.md. Look: ${lib}/agent/LOOK.md. Catalogue: ${lib}/agent/CATALOG.md.`,
@@ -423,7 +426,7 @@ const presetProblems = (file, d) =>
     d.files && `${file} passes klerosUI() files for ${globDirs(d.have.files)}, while ui:check lints ${globDirs(d.want.files)}, so the preset's rules skip what is outside its files`,
   ]
     .filter(Boolean)
-    .map((p) => `${p}. Run npx -p @kleros/ui-components-library kleros-ui init, which rewrites it, or change it there by hand`);
+    .map((p) => `${p}. Run ${NPX} init, which rewrites it, or change it there by hand`);
 
 // The app's config may export an array, one config object or a Promise of either, as ESLint allows: `[await app].flat()`
 // takes each. With no config of the app's, `app` sets the TypeScript parser the app has (typescript-eslint, as the
@@ -530,7 +533,7 @@ function wireLint(pj, { fromCreate = false } = {}) {
     console.log(
       current
         ? `kleros-ui: left your ${current} as it is and wrote ${file}, which imports it and adds the Kleros UI preset. ui:check and ui:baseline lint with ${file}; the app's own lint (${current}) does not report the preset's rules`
-        : `kleros-ui: wrote ${file}, which ui:check and ui:baseline lint with: the Kleros UI preset${parser ? `, with the TypeScript parser from ${parser}` : ""}. There is no eslint.config.* here, so the app's own lint (a .eslintrc* or a config in a folder above) stays as it was, and its rules are not part of ui:check unless ${file} imports them as app (agent/AGENTS.md ${EXISTING_APPS})`,
+        : `kleros-ui: wrote ${file}, which ui:check and ui:baseline lint with: the Kleros UI preset${parser ? `, with the TypeScript parser from ${parser}` : ""}. There is no eslint.config.* here, so the app's own lint (a .eslintrc* or a config in a folder above) stays as it was, and its rules are not part of ui:check unless ${file} imports them as app (agent/${EXISTING_APPS})`,
     );
     return file;
   } else if (current) {
@@ -694,7 +697,7 @@ function init({ fromCreate = false } = {}) {
   // init adds no packages and leaves the build config alone; the block's step 0 and ui:check say what
   // is missing.
   if (!hasTailwind(pj))
-    console.log(`kleros-ui: this app has no Tailwind (tailwindcss is not in package.json). Add it first: ${libPath()}/agent/AGENTS.md ${EXISTING_APPS}. npm run ui:check fails until it is there.`);
+    console.log(`kleros-ui: this app has no Tailwind (tailwindcss is not in package.json). Add it first: ${libPath()}/agent/${EXISTING_APPS}. npm run ui:check fails until it is there.`);
   const react = reactProblems();
   if (react.length) console.log(`kleros-ui: warning: ${reactProblem(react)}. npm run ui:check fails until the app is on React 18.`);
   // As check finds it: from the app's copy of the library, so a plugin a workspace root declares counts. Before the app
@@ -706,7 +709,7 @@ function init({ fromCreate = false } = {}) {
     // Not in an app create made (init run again there), where ui:baseline refuses.
     if (!buildIgnoresBaseline(pj.scripts))
       console.log(
-        `kleros-ui: in an existing app, run \`npm run ui:baseline\` once, so check holds only new code to the look${build.runs ? `; until ui:check passes, npm run build stops at it (AGENTS.md ${EXISTING_APPS} has the setup steps)` : ""}`,
+        `kleros-ui: in an existing app, run \`npm run ui:baseline\` once, so check holds only new code to the look${build.runs ? `; until ui:check passes, npm run build stops at it (${EXISTING_APPS} has the setup steps)` : ""}`,
       );
     console.log(readGuide(libPath()));
   }
@@ -1056,13 +1059,13 @@ function create({ dir: target, lib, install }) {
     // npm did not start (none in PATH): nothing to do with the library spec.
     if (r.error) {
       console.error(
-        `kleros-ui create: ${spawnFailed("npm", r.error)}, so nothing was installed in ${target}; the starter's files are in place. Install there with your package manager, then run npx -p @kleros/ui-components-library kleros-ui init --from-create there. ${readGuide(`node_modules/${LIB}`)}`,
+        `kleros-ui create: ${spawnFailed("npm", r.error)}, so nothing was installed in ${target}; the starter's files are in place. Install there with your package manager, then run ${NPX} init --from-create there. ${readGuide(`node_modules/${LIB}`)}`,
       );
       process.exit(1);
     }
     if (r.status !== 0) {
       console.error(
-        `kleros-ui create: npm install failed in ${target}; the starter's files are in place. Fix the cause (a version not on the registry: set ${LIB} in its package.json to the tarball, as file:<path from the app>), then run npm install and npx -p @kleros/ui-components-library kleros-ui init --from-create there. ${readGuide(`node_modules/${LIB}`)}`,
+        `kleros-ui create: npm install failed in ${target}; the starter's files are in place. Fix the cause (a version not on the registry: set ${LIB} in its package.json to the tarball, as file:<path from the app>), then run npm install and ${NPX} init --from-create there. ${readGuide(`node_modules/${LIB}`)}`,
       );
       process.exit(1);
     }
@@ -1071,7 +1074,7 @@ function create({ dir: target, lib, install }) {
     const own = join(dir, "node_modules", LIB);
     if (!existsSync(join(own, "package.json")) && (taken(own) || !packageDir(LIB, dirname(dir)))) {
       console.error(
-        `kleros-ui create: npm install exited 0, but ${LIB} is not installed in ${target}: npm could not use the spec ${spec}. Set ${LIB} in its package.json to a version (e.g. ${OWN_SPEC}) or to the tarball as file:<path>, then run npm install and npx -p @kleros/ui-components-library kleros-ui init --from-create there. ${readGuide(`node_modules/${LIB}`)}`,
+        `kleros-ui create: npm install exited 0, but ${LIB} is not installed in ${target}: npm could not use the spec ${spec}. Set ${LIB} in its package.json to a version (e.g. ${OWN_SPEC}) or to the tarball as file:<path>, then run npm install and ${NPX} init --from-create there. ${readGuide(`node_modules/${LIB}`)}`,
       );
       process.exit(1);
     }
@@ -1322,7 +1325,7 @@ function newComponent({ name, kind, intent }) {
   const words = intent ? ` with the intent words ${intent.map((w) => JSON.stringify(w)).join(", ")}` : "";
   console.log(`kleros-ui: created ${dir}/ (${written.sort((a, b) => order(a) - order(b)).join(", ")}) and a ${CONFIG} entry${words}.${stories ? "" : " No stories: this app has no Storybook."}`);
   if (react) console.log(`kleros-ui: ${name}.tsx starts with ${react}, since ${tsProject()} (or a config it extends) sets "jsx": "react", which needs React in scope.`);
-  if (!hasTailwind()) console.log(`kleros-ui: this app has no Tailwind yet, and the scaffold's classes need it: ${libPath()}/agent/AGENTS.md ${EXISTING_APPS}.`);
+  if (!hasTailwind()) console.log(`kleros-ui: this app has no Tailwind yet, and the scaffold's classes need it: ${libPath()}/agent/${EXISTING_APPS}.`);
   // The fill-in rules agents dropped when they rewrote a scaffold whole (NEW-COMPONENT.md, "Fill in"), with the kind's own part.
   const part = { data: ", and QueryState (loading, empty and error)", form: ", and FormStack with Button isLoading" }[kind] ?? "";
   console.log(
@@ -1556,7 +1559,7 @@ const GROUPING = new Set(["media", "supports", "layer", "container", "scope", "s
 const USE_CLASSES = "Use Tailwind classes instead; for page-level setup, classes on <html> and <body>, as the starter does.";
 // The theme file is the one stylesheet allowed besides the entry, so the reason names it when the app has one.
 const outsideWhy = (theme) =>
-  `Tailwind only, so no stylesheet besides the one entry that imports tailwindcss (src/index.css as create writes it) and ${theme?.file ? `the theme file ${theme.file} (kleros-ui.json "theme")` : "one theme file for new token values, which npx -p @kleros/ui-components-library kleros-ui theme sets up"}.`;
+  `Tailwind only, so no stylesheet besides the one entry that imports tailwindcss (src/index.css as create writes it) and ${theme?.file ? `the theme file ${theme.file} (kleros-ui.json "theme")` : `one theme file for new token values, which ${NPX} theme sets up`}.`;
 const ENTRY_HOLDS = "which keeps only @import, @source, @custom-variant, @plugin, @config and @reference (Tailwind only).";
 // The library's internals, as a selector reaches them (such as an app's label[data-rac] overrides): react-aria's
 // data attributes (data-rac, and the states the library's CSS keys on) and class names, and the library's own
@@ -1762,7 +1765,7 @@ function entryFindings(blocks, { outside = null, theme = null, file = "", scanne
     findings.push({
       rule: CSS_THEME,
       at: libThemeAt ?? 0,
-      message: `The Tailwind entry does not import the theme file ${theme.file} (kleros-ui.json "theme"), so its tokens change nothing: add @import "${importPath(file, theme.file)}"; right after @import "${LIB_THEME}";${taken(theme.file) ? "" : " (npx -p @kleros/ui-components-library kleros-ui theme writes the file and adds this line)"}.`,
+      message: `The Tailwind entry does not import the theme file ${theme.file} (kleros-ui.json "theme"), so its tokens change nothing: add @import "${importPath(file, theme.file)}"; right after @import "${LIB_THEME}";${taken(theme.file) ? "" : ` (${NPX} theme writes the file and adds this line)`}.`,
     });
   return findings;
 }
@@ -1889,7 +1892,7 @@ function themeFindings(clean, blocks, theme) {
     else if (!/^--klerosUIComponents/.test(d.prop))
       add(d.at, `${d.prop} in the theme file ${file}: ${THEME_SHAPE}, and its rules set only the library's --klerosUIComponents* tokens, no other property or variable.`);
     else if (theme.names && !theme.names.has(d.prop))
-      add(d.at, `${d.prop} is not a library token: the library's theme.css defines no such name. A theme sets only the library's own tokens (the list is in ${file}'s comments when npx -p @kleros/ui-components-library kleros-ui theme wrote it); check the spelling.`);
+      add(d.at, `${d.prop} is not a library token: the library's theme.css defines no such name. A theme sets only the library's own tokens (the list is in ${file}'s comments when ${NPX} theme wrote it); check the spelling.`);
     if (unlayered.has(o)) add(d.at, leaks(d.prop));
     const bang = blankValue(d.value).search(/!\s*important\b/i);
     if (bang >= 0) add(d.valueAt + bang, `!important in ${d.prop} in the theme file ${file}: the theme wins by its import order after the library's theme.css; !important would also beat :root.dark, so a light value leaks into dark mode.`);
@@ -1913,7 +1916,7 @@ function tokenMessage(prop, theme) {
   const what = alias ? `${prop} redefines a library token through Tailwind's alias of --${alias}` : `${prop} redefines a library token`;
   const set = alias ? `--${alias} itself, never the alias,` : "tokens";
   if (theme?.file)
-    return `${what} outside the theme file: set ${set} only in ${theme.file} (kleros-ui.json "theme", the file npx -p @kleros/ui-components-library kleros-ui theme sets up), on :root or :root.dark inside its @layer base.`;
+    return `${what} outside the theme file: set ${set} only in ${theme.file} (kleros-ui.json "theme", the file ${NPX} theme sets up), on :root or :root.dark inside its @layer base.`;
   // theme writes a new file only, so with an undeclared src/theme.css already there "run npx -p @kleros/ui-components-library kleros-ui theme" would
   // lead to its refusal; the message names the two lines to add instead.
   if (taken(DEFAULT_THEME)) {
@@ -1925,9 +1928,9 @@ function tokenMessage(prop, theme) {
       // cssCounts has said why on stderr
     }
     const entry = appPath(cssEntry || "src/index.css");
-    return `${what}, and ${CONFIG} declares no theme file. ${DEFAULT_THEME} is there, so npx -p @kleros/ui-components-library kleros-ui theme would refuse to write it: declare it with "theme": "${DEFAULT_THEME}" in ${CONFIG}, add @import "${importPath(entry, DEFAULT_THEME)}"; to ${entry} right after @import "${LIB_THEME}";, then set ${set} only there.`;
+    return `${what}, and ${CONFIG} declares no theme file. ${DEFAULT_THEME} is there, so ${NPX} theme would refuse to write it: declare it with "theme": "${DEFAULT_THEME}" in ${CONFIG}, add @import "${importPath(entry, DEFAULT_THEME)}"; to ${entry} right after @import "${LIB_THEME}";, then set ${set} only there.`;
   }
-  return `${what}, and this app has no theme file: run npx -p @kleros/ui-components-library kleros-ui theme (it writes ${DEFAULT_THEME} and imports it), then set ${set} only there.`;
+  return `${what}, and this app has no theme file: run ${NPX} theme (it writes ${DEFAULT_THEME} and imports it), then set ${set} only there.`;
 }
 
 // Every finding in one stylesheet, or in index.html's <style> blocks, local stylesheet links and style attributes.
@@ -1996,7 +1999,7 @@ function scanCss(text, { file = "", theme = null, entry = null, scanned = null, 
         rule: CSS_COLOUR,
         at: d.valueAt + i,
         message: token
-          ? `Colour literal ${lit.trim()} in ${d.prop}: a token's new value, a hex included, goes only in ${theme?.file ? `the theme file ${theme.file}` : `the theme file that npx -p @kleros/ui-components-library kleros-ui theme sets up (${DEFAULT_THEME})`}; the css-token finding on this line says how.`
+          ? `Colour literal ${lit.trim()} in ${d.prop}: a token's new value, a hex included, goes only in ${theme?.file ? `the theme file ${theme.file}` : `the theme file that ${NPX} theme sets up (${DEFAULT_THEME})`}; the css-token finding on this line says how.`
           : `Colour literal ${lit.trim()} in ${d.prop}: use a klerosUIComponents* token (var(--klerosUIComponentsPrimaryBlue) and so on), not a new colour.`,
       });
     const bang = blankValue(d.value).search(/!\s*important\b/i);
@@ -2202,7 +2205,7 @@ function cssCounts(targets = cssTargets()) {
     else if (!theme.file)
       count(CONFIG, { rule: CSS_THEME, pos: [1, 1], message: `"theme" in ${CONFIG} is ${JSON.stringify(theme.given)}, not a path: set it to the theme file's path from the app root, such as "${DEFAULT_THEME}", or remove it.` });
     else if (!existsSync(theme.file))
-      count(theme.file, { rule: CSS_THEME, pos: [1, 1], message: `${theme.file} does not exist, and "theme" in ${CONFIG} names it: run npx -p @kleros/ui-components-library kleros-ui theme to write it, or remove the key.` });
+      count(theme.file, { rule: CSS_THEME, pos: [1, 1], message: `${theme.file} does not exist, and "theme" in ${CONFIG} names it: run ${NPX} theme to write it, or remove the key.` });
   }
   return { counts, messages, lines, files: files.length, lost: lost.length, theme: Boolean(theme) };
 }
@@ -2280,13 +2283,13 @@ function themeCommand(args) {
       c.theme === undefined && `set "theme": "${file}" in ${CONFIG}`,
       text !== null && !imported && `add ${line} to ${entry}, on the line after the library's theme.css import`,
     ].filter(Boolean);
-    return fail(`${file} already exists, and theme writes a new file only. Edit that file as it is${todo.length ? `, and ${todo.join(" and ")}` : ""}. Or move it away and run npx -p @kleros/ui-components-library kleros-ui theme again.`);
+    return fail(`${file} already exists, and theme writes a new file only. Edit that file as it is${todo.length ? `, and ${todo.join(" and ")}` : ""}. Or move it away and run ${NPX} theme again.`);
   }
   if (text === null) return fail(`no Tailwind entry at ${entry} (kleros-ui.json "cssEntry"), so there is nowhere to import the theme.`);
   if (!libImport && !imported)
-    return fail(`${entry} does not import ${LIB_THEME}, and the theme's import goes right after that one. Add @import "${LIB_THEME}"; after the tailwindcss import (as the starter's entry has it), then run npx -p @kleros/ui-components-library kleros-ui theme again.`);
+    return fail(`${entry} does not import ${LIB_THEME}, and the theme's import goes right after that one. Add @import "${LIB_THEME}"; after the tailwindcss import (as the starter's entry has it), then run ${NPX} theme again.`);
   const lib = libraryThemeFile();
-  if (!lib) return fail(`${LIB_THEME} does not resolve from this folder, so there are no token names to list. Install the library (npm install), then run npx -p @kleros/ui-components-library kleros-ui theme again.`);
+  if (!lib) return fail(`${LIB_THEME} does not resolve from this folder, so there are no token names to list. Install the library (npm install), then run ${NPX} theme again.`);
   let tokens;
   try {
     tokens = libraryTokens(lib);
@@ -2701,7 +2704,7 @@ async function sourceProblems(notes = []) {
     const compiler = await tailwind.compile(css, { base: resolve(from), from: resolve(entry), onDependency() {} });
     if (!Array.isArray(compiler.sources)) {
       notes.push(
-        `${entry}: this app's Tailwind is ${r("tailwindcss/package.json").version}, and check needs 4.1 or later to ask it which files it scans, so it did not check the kit's. Before 4.1, an @source on a folder in node_modules (the starter's line) scans none of it, and the build leaves out the kit's classes. Move to tailwindcss@^4.1.17 and @tailwindcss/vite@^4.1.17 (the lint plugin's floor; AGENTS.md ${EXISTING_APPS})`,
+        `${entry}: this app's Tailwind is ${r("tailwindcss/package.json").version}, and check needs 4.1 or later to ask it which files it scans, so it did not check the kit's. Before 4.1, an @source on a folder in node_modules (the starter's line) scans none of it, and the build leaves out the kit's classes. Move to tailwindcss@^4.1.17 and @tailwindcss/vite@^4.1.17 (the lint plugin's floor; ${EXISTING_APPS})`,
       );
       return problems;
     }
@@ -2733,7 +2736,7 @@ async function sourceProblems(notes = []) {
     const named = given.some((g) => resolve(from, g) === lib);
     const nots = [...text.matchAll(/@source\s+not\s+("[^"]*"|'[^']*')/g)].map((m) => `@source not ${m[1]}`);
     const not = nots.length && `@source not takes the files it names out of that scan (${nots.join(", ")}): delete or narrow any that covers the library`;
-    const add = `Add @source "${toPosix(relative(resolve(from), lib))}"; (the starter's line, with the path from ${from}/ to the library; AGENTS.md ${EXISTING_APPS})`;
+    const add = `Add @source "${toPosix(relative(resolve(from), lib))}"; (the starter's line, with the path from ${from}/ to the library; ${EXISTING_APPS})`;
     const upper = [...new Set([...text.matchAll(/@source\b/gi)].map((m) => m[0]).filter((s) => s !== "@source"))];
     problems.push(
       `${entry}: ${all && !named ? "no @source reaches the library" : `the @source lines reach ${all ? "none" : "only part"} of the library's kit`}, so Tailwind leaves out the kit's classes (layout, rows, gutters): the app's own Tailwind, run on this entry, does not scan ${all ? "any" : `${missed.length}`} of the kit's ${kit.length} files in ${toPosix(relative(".", kitDir))}/ (${missed.join(", ")}). ${named && not ? not : [add, not].filter(Boolean).join(". ")}${upper.length ? `. ${upper.join(", ")} is not read by Tailwind, which reads @source in lower case only` : ""}`,
@@ -2836,7 +2839,7 @@ function styleOrder(entry, notes) {
   const importers = [...known].filter((f) => specs(f).some((s) => isEntry(f, s))).sort();
   if (!importers.length) {
     notes.push(
-      `no script imports ${entry} (the Tailwind entry) by a relative path, so check could not tell whether ${LIB_STYLE} comes before it. The JS entry (src/main.tsx in the starter) imports "${LIB_STYLE}" first, then the Tailwind entry (AGENTS.md ${EXISTING_APPS})`,
+      `no script imports ${entry} (the Tailwind entry) by a relative path, so check could not tell whether ${LIB_STYLE} comes before it. The JS entry (src/main.tsx in the starter) imports "${LIB_STYLE}" first, then the Tailwind entry (${EXISTING_APPS})`,
     );
     return [];
   }
@@ -2904,8 +2907,8 @@ function styleOrder(entry, notes) {
           const rel = toPosix(relative(".", file));
           const via = file === start ? "" : ` (${toPosix(relative(".", start))} reaches it before any import of ${LIB_STYLE})`;
           if (list.indexOf(LIB_STYLE) > list.indexOf(spec))
-            report(`${rel} imports ${spec} (the Tailwind entry) before ${LIB_STYLE}${via}, ${why}. Move import "${LIB_STYLE}"; to the line before import "${spec}"; (AGENTS.md ${EXISTING_APPS})`);
-          else report(`${rel} imports ${spec} (the Tailwind entry) without ${LIB_STYLE}${via}, ${why}. Add import "${LIB_STYLE}"; on the line before import "${spec}"; (AGENTS.md ${EXISTING_APPS})`);
+            report(`${rel} imports ${spec} (the Tailwind entry) before ${LIB_STYLE}${via}, ${why}. Move import "${LIB_STYLE}"; to the line before import "${spec}"; (${EXISTING_APPS})`);
+          else report(`${rel} imports ${spec} (the Tailwind entry) without ${LIB_STYLE}${via}, ${why}. Add import "${LIB_STYLE}"; on the line before import "${spec}"; (${EXISTING_APPS})`);
         } else if (alias(spec)) {
           // One note, for the first alias any walk meets (the JS entry's walk comes first): past it, the scripts a walk
           // starts from (hooks, utils) are mostly ones the app imports through aliases, so a note on each is noise.
@@ -2914,7 +2917,7 @@ function styleOrder(entry, notes) {
           if (style) continue;
           if (first)
             notes.push(
-              `${toPosix(relative(".", file))} imports "${spec}" before ${LIB_STYLE}, and check cannot follow it (an alias; it reads relative imports only), so it cannot tell whether that import loads ${entry} first. Import "${LIB_STYLE}" before it (AGENTS.md ${EXISTING_APPS})`,
+              `${toPosix(relative(".", file))} imports "${spec}" before ${LIB_STYLE}, and check cannot follow it (an alias; it reads relative imports only), so it cannot tell whether that import loads ${entry} first. Import "${LIB_STYLE}" before it (${EXISTING_APPS})`,
             );
           return true;
         } else {
@@ -2975,7 +2978,7 @@ async function setupProblems(notes = [], held = false) {
   const tailwind = hasTailwind();
   // Tailwind only for all: an app without Tailwind fails setup until it adds it; init does not add it.
   if (!tailwind)
-    problems.push(`no Tailwind: tailwindcss is not in package.json. Add it with the steps in ${libPath()}/agent/AGENTS.md ${EXISTING_APPS}; new UI is Tailwind only, and the app's existing styled-components code and CSS stay, through ui:baseline`);
+    problems.push(`no Tailwind: tailwindcss is not in package.json. Add it with the steps in ${libPath()}/agent/${EXISTING_APPS}; new UI is Tailwind only, and the app's existing styled-components code and CSS stay, through ui:baseline`);
   else {
     // The @source, theme import and style.css order checks read the entry kleros-ui.json names, and skip an app with
     // none (no stylesheet yet). One that is missing, or does not import tailwindcss, while another stylesheet does
@@ -2993,7 +2996,7 @@ async function setupProblems(notes = [], held = false) {
       const others = tailwindEntries().filter((f) => f !== appPath(entry));
       if (others.length)
         problems.push(
-          `"cssEntry" in ${CONFIG} is ${entry}, which ${css === null ? "does not exist" : "does not import tailwindcss"}, while ${others.join(", ")} ${others.length > 1 ? "import" : "imports"} it, so check skipped the Tailwind entry's @source, theme import and import order. Set "cssEntry" in ${CONFIG} to the app's Tailwind entry, then run npx -p @kleros/ui-components-library kleros-ui init again, which sets it in the cssEntry the lint config passes to klerosUI() too`,
+          `"cssEntry" in ${CONFIG} is ${entry}, which ${css === null ? "does not exist" : "does not import tailwindcss"}, while ${others.join(", ")} ${others.length > 1 ? "import" : "imports"} it, so check skipped the Tailwind entry's @source, theme import and import order. Set "cssEntry" in ${CONFIG} to the app's Tailwind entry, then run ${NPX} init again, which sets it in the cssEntry the lint config passes to klerosUI() too`,
         );
     }
     problems.push(...(await sourceProblems(notes)));
@@ -3007,7 +3010,7 @@ async function setupProblems(notes = [], held = false) {
     const off = pluginProblem();
     if (off)
       problems.push(
-        `${TW_PLUGIN} ${off}, so the lint preset's Tailwind class rules (palette colours, spacing steps, radius, type size and weight, dark: overrides) are off, and kleros-ui check fails until they are on. ${off.startsWith("does not resolve") ? `Add it as a devDependency with the app's package manager (AGENTS.md ${EXISTING_APPS} does, before ui:baseline)` : "Reinstall it with the app's package manager, or install a version that supports this Node"}`,
+        `${TW_PLUGIN} ${off}, so the lint preset's Tailwind class rules (palette colours, spacing steps, radius, type size and weight, dark: overrides) are off, and kleros-ui check fails until they are on. ${off.startsWith("does not resolve") ? `Add it as a devDependency with the app's package manager (${EXISTING_APPS} does, before ui:baseline)` : "Reinstall it with the app's package manager, or install a version that supports this Node"}`,
       );
   }
   // The lint config init wrote (the one check lints with) passes kleros-ui.json's cssEntry and the folders ui:check
@@ -3026,8 +3029,8 @@ async function setupProblems(notes = [], held = false) {
   else {
     const sameMajor = m[1].split(".")[0] === pkg.version.split(".")[0];
     if (m[1] !== pkg.version)
-      (sameMajor ? notes : problems).push(`AGENTS.md block is for ${m[1]}, installed ${pkg.version}: run npx -p @kleros/ui-components-library kleros-ui sync`);
-    if (sameMajor && tailwind && staleTailwindStep()) problems.push("AGENTS.md block still says this app has no Tailwind: run npx -p @kleros/ui-components-library kleros-ui sync");
+      (sameMajor ? notes : problems).push(`AGENTS.md block is for ${m[1]}, installed ${pkg.version}: run ${NPX} sync`);
+    if (sameMajor && tailwind && staleTailwindStep()) problems.push(`AGENTS.md block still says this app has no Tailwind: run ${NPX} sync`);
   }
   const dir = c.componentsDir || "src/components";
   const existing = new Set((c.components || []).filter((x) => x.status === "existing").map((x) => x.name));
@@ -3049,7 +3052,7 @@ async function setupProblems(notes = [], held = false) {
     for (const f of readdirSync(dir).filter((f) => COMPONENT_FILE.test(f))) {
       const name = f.replace(/\.tsx$/, "");
       if (existing.has(name)) continue;
-      (held ? notes : problems).push(`${join(dir, f)}: a local component has a folder of its own, ${join(dir, name)}/ with ${name}.tsx and index.ts, as npx -p ${LIB} kleros-ui new ${name} writes it`);
+      (held ? notes : problems).push(`${join(dir, f)}: a local component has a folder of its own, ${join(dir, name)}/ with ${name}.tsx and index.ts, as ${NPX} new ${name} writes it`);
       if (!(c.components || []).some((x) => x.name === name)) problems.push(`${join(dir, f)}: not in ${CONFIG}; add {name, status: "local", intent, importPath}`);
     }
   // An entry with no intent words is one the next lookup in kleros-ui.json cannot find by what it does.
@@ -3057,7 +3060,7 @@ async function setupProblems(notes = [], held = false) {
   const hasWords = (v) => (Array.isArray(v) ? v : [v]).some((w) => typeof w === "string" && w.trim());
   for (const x of c.components || [])
     if (x?.status !== "existing" && x?.name && !hasWords(x.intent))
-      notes.push(`${CONFIG}: ${x.name} has no intent words, so the next lookup cannot find it by what it does. Add what someone would search for to its "intent" array, e.g. ["period badge", "status chip"] (npx -p @kleros/ui-components-library kleros-ui new <Name> --intent "words" writes them)`);
+      notes.push(`${CONFIG}: ${x.name} has no intent words, so the next lookup cannot find it by what it does. Add what someone would search for to its "intent" array, e.g. ["period badge", "status chip"] (${NPX} new <Name> --intent "words" writes them)`);
   return problems;
 }
 // `--build` is what the starter's build runs first (`kleros-ui check --build && vite build`; create adds it as a
