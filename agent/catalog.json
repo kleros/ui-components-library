@@ -115,7 +115,7 @@
         "options",
         "choose one"
       ],
-      "props": "options: {label, value}[], groupLabel, value (unset is null, never \"\"), onChange(value), small (16 px labels; the default is 22 px)"
+      "props": "options: {label, value}[], groupLabel, value (unset is null, never \"\"), onChange(value), small (16 px labels; the default is 22 px), orientation (\"horizontal\" wraps on a narrow screen)"
     },
     {
       "name": "CustomRadio",
@@ -355,7 +355,7 @@
         "pdf preview",
         "attachment"
       ],
-      "props": "url, fileName, allow (off by default: \"html\", \"office\", \"csv\", \"video\"; on: PDF, images, SVG, Markdown, plain text), className; load it with React.lazy (about 1.4 MB)"
+      "props": "url, fileName, allow (off by default: \"html\", \"office\", \"csv\", \"video\", for trusted files only; on: PDF, images, SVG, Markdown, plain text), className; the response's Content-Type picks the renderer, not the extension, and a file on another origin needs CORS for HEAD and GET; PDFs load the pdf.js worker from unpkg.com, which a Content-Security-Policy must allow; load it with React.lazy (about 1.4 MB)"
     },
     {
       "name": "AlertMessage",
