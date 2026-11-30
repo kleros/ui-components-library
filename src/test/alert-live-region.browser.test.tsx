@@ -1,7 +1,6 @@
 /**
- * AlertMessage announces itself: an error or a warning interrupts
- * (`role="alert"`), a success or an info message waits its turn
- * (`role="status"`).
+ * AlertMessage is a live region: an error interrupts (`role="alert"`), a
+ * warning, a success or an info message waits its turn (`role="status"`).
  */
 import React from "react";
 import { render } from "@testing-library/react";
@@ -12,7 +11,7 @@ import { AlertMessage } from "../lib";
 describe("AlertMessage live region", () => {
   it.each([
     ["error", "alert"],
-    ["warning", "alert"],
+    ["warning", "status"],
     ["success", "status"],
     ["info", "status"],
   ] as const)("%s has role %s", (variant, role) => {
