@@ -24,7 +24,7 @@
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd -P)
 REPO=$(cd "$HERE/../../.." && pwd -P)
-EXPECTED=83
+EXPECTED=84
 TSC=$REPO/node_modules/.bin/tsc
 die() { echo "test:layer: $*" >&2; exit 1; }
 [[ -x "$TSC" ]] || die "$TSC is missing: run yarn install first"
@@ -251,6 +251,10 @@ awk -v want="$(node -p 'const c = require(process.argv[1]); c.components.length 
 # d.8 review: a kit component missing from AGENTS.md or from the lint's KIT_NAMES is one agents re-declare unnoticed.
 node "$P/gate/kit-names.mjs" "$LIB/agent/catalog.json" "$LIB/agent/AGENTS.md" "$LIB/eslint/index.mjs" >/dev/null \
   && echo "gate: every kit component in the catalogue is named in agent/AGENTS.md and in the lint preset's KIT_NAMES"
+# 3.11 pilots (G5.5): the FileViewer export loads the viewer on first render, so importing the library or the kit
+# loads none of it.
+node "$P/gate/viewer-graph.mjs" "$LIB" >/dev/null \
+  && echo "gate: 3.11 pilots (G5.5): nothing dist/index.js or dist/kit/index.js imports statically is the document viewer's chunk, which dist/file-viewer/index.js does reach"
 # d.9 (guide): the starter as it ships (D18 import order, applyInitialTheme, Tailwind only), and the lint preset with no
 # styled mode (each styled-components use, CSS-in-JS imports, Card round, visual inline style, <style>).
 node "$P/gate/guide-starter.mjs" "$LIB/templates/poc" >/dev/null \
