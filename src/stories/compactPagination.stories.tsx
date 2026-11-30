@@ -6,13 +6,12 @@ import { IPreviewArgs } from "./utils";
 import Pagination from "../lib/pagination/compact";
 import React, { useState } from "react";
 import { a11yExceptions } from "./a11y";
-import { ICON_ONLY_PAGE_ARROWS } from "./a11y-defects";
+import { ICON_ONLY_PAGER_CLOSE } from "./a11y-defects";
 
 const meta = {
   component: Pagination,
   title: "Pagination/Compact Pagination",
   tags: ["autodocs"],
-  parameters: a11yExceptions(ICON_ONLY_PAGE_ARROWS),
   argTypes: {
     numPages: {
       control: "number",
@@ -57,20 +56,20 @@ export const CompactPagination: Story = {
   play: async ({ canvasElement, args, step }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText("Label:")).toBeVisible();
-    const [previous, next] = canvas.getAllByRole("button");
+    const previous = canvas.getByRole("button", { name: "Previous page" });
+    const next = canvas.getByRole("button", { name: "Next page" });
 
-    // NOTE: the arrow buttons are only *styled* as disabled at the limits (the
-    // component does not forward `isDisabled`), so presses are clamped by
-    // `usePagination` instead of being blocked.
-    await step("on the first page 'previous' is styled disabled", async () => {
+    await step("on the first page 'previous' is disabled", async () => {
+      await expect(previous).toBeDisabled();
       await expect(previous).toHaveClass(
         "[&>svg]:fill-klerosUIComponentsStroke",
       );
+      await expect(next).toBeEnabled();
       await expect(next).toHaveClass(
         "[&>svg]:fill-klerosUIComponentsPrimaryBlue",
       );
       await userEvent.click(previous);
-      await expect(args.callback).toHaveBeenLastCalledWith(1);
+      await expect(args.callback).not.toHaveBeenCalled();
     });
 
     await step("'next' advances one page at a time", async () => {
@@ -81,13 +80,14 @@ export const CompactPagination: Story = {
       );
       for (let i = 0; i < 4; i++) await userEvent.click(next);
       await expect(args.callback).toHaveBeenLastCalledWith(6);
-      await expect(args.callback).toHaveBeenCalledTimes(6);
+      await expect(args.callback).toHaveBeenCalledTimes(5);
     });
 
-    await step("on the last page 'next' cannot go further", async () => {
+    await step("on the last page 'next' is disabled", async () => {
+      await expect(next).toBeDisabled();
       await expect(next).toHaveClass("[&>svg]:fill-klerosUIComponentsStroke");
       await userEvent.click(next);
-      await expect(args.callback).toHaveBeenLastCalledWith(6);
+      await expect(args.callback).toHaveBeenCalledTimes(5);
     });
 
     await step("'previous' works with the keyboard", async () => {
@@ -112,6 +112,7 @@ export const CompactPaginationWithCloseCallback: Story = {
     className: "w-full",
     label: "Shows close button in end.",
   },
+  parameters: a11yExceptions(ICON_ONLY_PAGER_CLOSE),
   render: function Render(args) {
     const [currentPage, setCurrentPage] = useState(1);
 
@@ -128,7 +129,7 @@ export const CompactPaginationWithCloseCallback: Story = {
   },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    const next = canvas.getAllByRole("button")[1];
+    const next = canvas.getByRole("button", { name: "Next page" });
     for (let i = 0; i < 5; i++) await userEvent.click(next);
     await expect(args.callback).toHaveBeenLastCalledWith(6);
     await expect(args.onCloseOnLastPage).not.toHaveBeenCalled();
