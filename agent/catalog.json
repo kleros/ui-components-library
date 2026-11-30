@@ -14,7 +14,7 @@
         "secondary",
         "loading button"
       ],
-      "props": "text (required: the label, or the accessible name when children are passed), children (shown instead of text: an icon, a rich label), onPress, variant, isLoading, isDisabled, small, Icon"
+      "props": "text (required: the label, or the accessible name when children are passed), children (shown instead of text, in one centred label; for an icon beside words wrap both in <span className=\"flex items-center gap-2\">), onPress, variant, isLoading, isDisabled, small, Icon (a filled SVG component, left of the label and filled with its colour; an outline icon goes in children)"
     },
     {
       "name": "Card",
@@ -115,7 +115,7 @@
         "options",
         "choose one"
       ],
-      "props": "options: {label, value}[], groupLabel, value (unset is null, never \"\"), onChange(value)"
+      "props": "options: {label, value}[], groupLabel, value (unset is null, never \"\"), onChange(value), small (16 px labels; the default is 22 px)"
     },
     {
       "name": "CustomRadio",
@@ -127,7 +127,7 @@
         "rich radio options",
         "choose one card"
       ],
-      "props": "items: {value, content (a node, or (renderProps) => node)}[], or children (CustomRadioItem elements, with a field or tooltip beside them), groupLabel, value, onChange(value). For options that are a label only, use Radio"
+      "props": "items: {value, content (a node, or (renderProps) => node)}[], or children (CustomRadioItem elements, with a field or tooltip beside them), groupLabel, value (unset is null, never \"\"), onChange(value). For options that are a label only, use Radio"
     },
     {
       "name": "CustomRadioItem",
@@ -146,7 +146,7 @@
         "radio dot",
         "radio indicator"
       ],
-      "props": "the library's radio circle for CustomRadio content: spread the option's render props (isSelected, isHovered, isFocusVisible, ...), small, focusRing={false} when the option shows its own focus ring"
+      "props": "the library's radio circle for CustomRadio content: spread the option's render props (isSelected, isHovered, isFocusVisible, ...), small, focusRing={false} when the option shows its own focus ring (from isFocusVisible, or data-focus-visible: classes on the option's className; focus-visible: never matches the option)"
     },
     {
       "name": "Steps",
@@ -221,7 +221,7 @@
         "copy to clipboard",
         "copiable text"
       ],
-      "props": "copiableContent, info, iconPlacement, children"
+      "props": "copiableContent, info, iconPlacement, children (shown beside the copy icon; only the icon copies)"
     },
     {
       "name": "Form",
@@ -369,7 +369,7 @@
         "error message",
         "result"
       ],
-      "props": "variant (success|warning|error|info), title, msg (required); no children"
+      "props": "variant (success|warning|error|info), title, msg (all three required); no children"
     },
     {
       "name": "PushMessage",
@@ -606,7 +606,7 @@
         "light mode",
         "theme switch"
       ],
-      "props": "no props; follows the .dark class (useDarkMode); call kit applyInitialTheme() in main.tsx before the first render"
+      "props": "no props; follows the .dark class, as kit useDarkMode() does (it returns [isDark, setDark]); call kit applyInitialTheme() in main.tsx before the first render"
     },
     {
       "name": "ChainGuard",
@@ -817,7 +817,7 @@
         "banner row",
         "landing section"
       ],
-      "description": "Full-width `section` (a hero, a stripe, a call to action) whose content sits in a `Container`; className styles the full-width row (background, padding). Vertical padding py-8 by default. Put it beside the `Page`, not inside it; text on a coloured Band needs its own token class."
+      "description": "Full-width `section` (a hero, a stripe, a call to action) whose content sits in a `Container`; className styles the full-width row (background, padding). Vertical padding py-8 by default. Put it beside the `Page`, not inside it. `style.css` colours every `h1`, `h2` and `p` itself: on a coloured surface (a Band, a Card) put the text token class on each of them, not on a wrapper."
     },
     {
       "name": "AppHeader",

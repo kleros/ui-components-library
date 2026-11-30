@@ -3,7 +3,7 @@
     [
       "Button",
       "button, action, submit, click, cta, primary, secondary, loading button",
-      "text (required: the label, or the accessible name when children are passed), children (shown instead of text: an icon, a rich label), onPress, variant, isLoading, isDisabled, small, Icon"
+      "text (required: the label, or the accessible name when children are passed), children (shown instead of text, in one centred label; for an icon beside words wrap both in <span className=\"flex items-center gap-2\">), onPress, variant, isLoading, isDisabled, small, Icon (a filled SVG component, left of the label and filled with its colour; an outline icon goes in children)"
     ],
     [
       "Card",
@@ -48,12 +48,12 @@
     [
       "Radio",
       "radio, radio group, options, choose one",
-      "options: {label, value}[], groupLabel, value (unset is null, never \"\"), onChange(value)"
+      "options: {label, value}[], groupLabel, value (unset is null, never \"\"), onChange(value), small (16 px labels; the default is 22 px)"
     ],
     [
       "CustomRadio",
       "custom radio, radio cards, card options, rich radio options, choose one card",
-      "items: {value, content (a node, or (renderProps) => node)}[], or children (CustomRadioItem elements, with a field or tooltip beside them), groupLabel, value, onChange(value). For options that are a label only, use Radio"
+      "items: {value, content (a node, or (renderProps) => node)}[], or children (CustomRadioItem elements, with a field or tooltip beside them), groupLabel, value (unset is null, never \"\"), onChange(value). For options that are a label only, use Radio"
     ],
     [
       "CustomRadioItem",
@@ -63,7 +63,7 @@
     [
       "RadioIndicator",
       "radio circle, radio dot, radio indicator",
-      "the library's radio circle for CustomRadio content: spread the option's render props (isSelected, isHovered, isFocusVisible, ...), small, focusRing={false} when the option shows its own focus ring"
+      "the library's radio circle for CustomRadio content: spread the option's render props (isSelected, isHovered, isFocusVisible, ...), small, focusRing={false} when the option shows its own focus ring (from isFocusVisible, or data-focus-visible: classes on the option's className; focus-visible: never matches the option)"
     ],
     [
       "Steps",
@@ -98,7 +98,7 @@
     [
       "Copiable",
       "copy, copy to clipboard, copiable text",
-      "copiableContent, info, iconPlacement, children"
+      "copiableContent, info, iconPlacement, children (shown beside the copy icon; only the icon copies)"
     ],
     [
       "Form",
@@ -163,7 +163,7 @@
     [
       "AlertMessage",
       "alert, notice, message, warning box, success message, error message, result",
-      "variant (success|warning|error|info), title, msg (required); no children"
+      "variant (success|warning|error|info), title, msg (all three required); no children"
     ],
     [
       "PushMessage",
@@ -270,7 +270,7 @@
     [
       "ThemeToggle",
       "theme toggle, dark mode, light mode, theme switch",
-      "no props; follows the .dark class (useDarkMode); call kit applyInitialTheme() in main.tsx before the first render"
+      "no props; follows the .dark class, as kit useDarkMode() does (it returns [isDark, setDark]); call kit applyInitialTheme() in main.tsx before the first render"
     ],
     [
       "ChainGuard",

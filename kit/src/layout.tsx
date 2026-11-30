@@ -204,7 +204,7 @@ export function Container({ className, ...props }: Readonly<ContainerProps>) {
 export type BandProps = React.HTMLAttributes<HTMLElement>;
 
 /**
- * Full-width `section` (a hero, a stripe, a call to action) whose content sits in a `Container`; className styles the full-width row (background, padding). Vertical padding py-8 by default. Put it beside the `Page`, not inside it; text on a coloured Band needs its own token class.
+ * Full-width `section` (a hero, a stripe, a call to action) whose content sits in a `Container`; className styles the full-width row (background, padding). Vertical padding py-8 by default. Put it beside the `Page`, not inside it. `style.css` colours every `h1`, `h2` and `p` itself: on a coloured surface (a Band, a Card) put the text token class on each of them, not on a wrapper.
  * `Page` stops at its max width, so the Band goes between `AppHeader` and `Page`.
  * @intent band, full-width section, full bleed, hero, stripe, coloured section, banner row, landing section
  * @example <Band className="bg-klerosUIComponentsLightBackground py-12"><h1>Tidewatch</h1></Band>
