@@ -39,7 +39,7 @@ npm install @kleros/ui-components-library
 npx -p @kleros/ui-components-library kleros-ui init
 ```
 
-Then add the setup below and follow "Existing apps" in [agent/AGENTS.md](agent/AGENTS.md).
+Then add the setup below and follow [agent/EXISTING-APPS.md](agent/EXISTING-APPS.md).
 
 **Working with a coding agent:** `create` and `init` add a block to the app's `AGENTS.md` that sends the agent to
 this package's guide. You don't need to tell it anything else.
@@ -92,15 +92,15 @@ disabled is `isDisabled`, and alerts are `AlertMessage` with `variant`, `title` 
 
 Run the CLI commands as `npx -p @kleros/ui-components-library kleros-ui <command>`. `ui:check` and `ui:baseline` are npm scripts that `init` adds.
 
-| Command                            | What it does                                                                       |
-| ---------------------------------- | ---------------------------------------------------------------------------------- |
-| `create <dir>`                     | Makes a new app from the starter, installs it and runs `init`                      |
-| `init`                             | Sets up an existing app: the `AGENTS.md` block, the check scripts, the lint preset |
-| `npm run ui:check`                 | Type-check, look lint, CSS scan and component registry                             |
-| `npm run ui:baseline`              | Records an existing app's current findings, so `ui:check` fails only on new code   |
-| `theme`                            | Writes `src/theme.css` for the app's own colours                                   |
-| `new <Name> --kind ui\|data\|form` | Makes a component in `src/components` and registers it                             |
-| `sync`                             | Rewrites the `AGENTS.md` block after a library update                              |
+| Command                            | What it does                                                                                                            |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `create <dir>`                     | Makes a new app from the starter, installs it and runs `init`                                                           |
+| `init`                             | Sets up an existing app: the `AGENTS.md` block, the check scripts, the lint preset, and the check in front of the build |
+| `npm run ui:check`                 | Type-check, look lint, CSS scan and component registry                                                                  |
+| `npm run ui:baseline`              | Records an existing app's current findings, so `ui:check` fails only on new code                                        |
+| `theme`                            | Writes `src/theme.css` for the app's own colours                                                                        |
+| `new <Name> --kind ui\|data\|form` | Makes a component in `src/components` and registers it                                                                  |
+| `sync`                             | Rewrites the `AGENTS.md` block after a library update                                                                   |
 
 ## Requirements
 
@@ -111,7 +111,8 @@ Run the CLI commands as `npx -p @kleros/ui-components-library kleros-ui <command
 
 ## More
 
-- [agent/AGENTS.md](agent/AGENTS.md): the full guide (setup, workflow, themes, existing apps, traps).
+- [agent/AGENTS.md](agent/AGENTS.md): the full guide (rules, workflow, layout, themes, traps).
+- [agent/EXISTING-APPS.md](agent/EXISTING-APPS.md): the setup steps for an app that already exists.
 - [agent/CATALOG.md](agent/CATALOG.md): every component, the kit and the known gaps.
 - [agent/LOOK.md](agent/LOOK.md): which token goes where.
 - [agent/REVIEW.md](agent/REVIEW.md): the checklist for reviewing a pull request.
