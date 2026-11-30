@@ -1,9 +1,11 @@
 /**
- * FileViewer with untrusted files: Markdown links and images, and plain text.
+ * FileViewer with untrusted files: Markdown links and images, plain text, and
+ * the renderers that are off unless `allow` names them.
  *
  * No external network: every file is a fetch stub with an explicit
  * Content-Type (the doc viewer types a file by its HEAD response), remote
- * image URLs point at 127.0.0.1:9 (Chromium refuses that port).
+ * image URLs point at 127.0.0.1:9 (Chromium refuses that port), and the
+ * Office iframe src is captured and replaced with about:blank.
  */
 import React from "react";
 import { render } from "@testing-library/react";
@@ -18,6 +20,7 @@ import {
 
 // Chromium refuses port 9 (ERR_UNSAFE_PORT): nothing leaves the browser.
 const REMOTE_IMAGE = "https://127.0.0.1:9/pixel.png";
+const FALLBACK = "This file type can't be previewed.";
 
 let stopObservers: () => void;
 
@@ -188,5 +191,136 @@ describe("FileViewer, plain text", () => {
     );
     expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth);
     expect(remoteRequests()).not.toContain(REMOTE_IMAGE);
+  });
+});
+
+describe("FileViewer, renderers off by default", () => {
+  const types = [
+    { file: "page.html", body: "<h1>Untrusted HTML</h1>", type: "text/html" },
+    {
+      file: "evidence.docx",
+      body: "PK-not-a-docx",
+      type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    },
+    // the Office renderer also claims octet-stream, a common gateway type
+    { file: "blob.bin", body: "bytes", type: "application/octet-stream" },
+    { file: "data.csv", body: "name,amount\nalice,1\n", type: "text/csv" },
+    { file: "clip.mp4", body: "not-a-real-mp4", type: "video/mp4" },
+  ];
+
+  it.each(types)(
+    "shows the fallback for $type",
+    async ({ file, body, type }) => {
+      const container = await renderSettled(
+        <FileViewer url={serve(file, body, type)} />,
+      );
+
+      expect(container.textContent).toContain(FALLBACK);
+      expect(container.querySelector("iframe, table, video")).toBeNull();
+    },
+  );
+});
+
+describe("FileViewer, allow", () => {
+  it("html renders the file in the doc viewer's sandboxed iframe", async () => {
+    const container = await renderSettled(
+      <FileViewer
+        url={serve("page.html", "<h1 id='heading'>Opted in</h1>", "text/html")}
+        allow={["html"]}
+      />,
+    );
+    const iframe = container.querySelector<HTMLIFrameElement>("#html-body");
+
+    expect(iframe?.getAttribute("sandbox")).toBe("allow-same-origin");
+    await expect
+      .poll(
+        () => iframe?.contentDocument?.getElementById("heading")?.textContent,
+      )
+      .toBe("Opted in");
+  });
+
+  it("csv renders a table", async () => {
+    const container = await renderSettled(
+      <FileViewer
+        url={serve("data.csv", "name,amount\nalice,1", "text/csv")}
+        allow={["csv"]}
+      />,
+    );
+
+    expect(
+      Array.from(container.querySelectorAll("th, td")).map(
+        (el) => el.textContent,
+      ),
+    ).toEqual(["name", "amount", "alice", "1"]);
+  });
+
+  it("applies a change after mount", async () => {
+    const url = serve("data.csv", "name,amount\nalice,1", "text/csv");
+    const { container, rerender } = render(<FileViewer url={url} />);
+    await settled(container);
+    expect(container.textContent).toContain(FALLBACK);
+
+    rerender(<FileViewer url={url} allow={["csv"]} />);
+    await expect.poll(() => container.querySelector("table")).not.toBeNull();
+  });
+
+  it("video renders a <video>", async () => {
+    const container = await renderSettled(
+      <FileViewer
+        url={serve("clip.mp4", "not-a-real-mp4", "video/mp4")}
+        allow={["video"]}
+      />,
+    );
+
+    expect(container.querySelector("#video-renderer video")).not.toBeNull();
+  });
+
+  it("office sends the file URL to view.officeapps.live.com", async () => {
+    // Capture the iframe src and load about:blank instead.
+    const officeSrcs: string[] = [];
+    const descriptor = Object.getOwnPropertyDescriptor(
+      HTMLIFrameElement.prototype,
+      "src",
+    ) as PropertyDescriptor;
+    const setAttribute = Element.prototype.setAttribute;
+    const swap = (el: Element, value: string) => {
+      if (el instanceof HTMLIFrameElement && value.includes("officeapps")) {
+        officeSrcs.push(value);
+        return "about:blank";
+      }
+      return value;
+    };
+    Element.prototype.setAttribute = function (name, value) {
+      return setAttribute.call(
+        this,
+        name,
+        name.toLowerCase() === "src" ? swap(this, String(value)) : value,
+      );
+    };
+    Object.defineProperty(HTMLIFrameElement.prototype, "src", {
+      ...descriptor,
+      set(this: HTMLIFrameElement, value: string) {
+        descriptor.set?.call(this, swap(this, String(value)));
+      },
+    });
+    try {
+      const fileUrl = `${window.location.origin}/evidence.docx`;
+      serve(
+        "evidence.docx",
+        "PK-not-a-docx",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      );
+      const container = await renderSettled(
+        <FileViewer url={fileUrl} allow={["office"]} />,
+      );
+
+      expect(container.querySelector("#msdoc-renderer")).not.toBeNull();
+      expect(officeSrcs).toEqual([
+        `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(fileUrl)}`,
+      ]);
+    } finally {
+      Element.prototype.setAttribute = setAttribute;
+      Object.defineProperty(HTMLIFrameElement.prototype, "src", descriptor);
+    }
   });
 });
