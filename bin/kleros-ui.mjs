@@ -671,6 +671,9 @@ function workspaceRoot(pj) {
   return listed ? "its pnpm-workspace.yaml has a packages: list" : null;
 }
 
+// The last line of create and init: the guide's path from the app, read whole, before any UI.
+const readGuide = (lib) => `Coding agents: before any UI, read ${lib}/agent/AGENTS.md whole.`;
+
 function init({ fromCreate = false } = {}) {
   const pj = readJson("package.json", null);
   if (!pj) throw new Error("kleros-ui: run init in the app root (no package.json here)");
@@ -721,7 +724,10 @@ function init({ fromCreate = false } = {}) {
   const libDir = appLibraryDir();
   if (libDir ? pluginProblem(realOrNull(libDir) ?? libDir) : !declared(pj, TW_PLUGIN))
     console.log(`kleros-ui: the lint preset's Tailwind rules need ${TW_PLUGIN} as a devDependency; npm run ui:check fails until it is there`);
-  if (!fromCreate) console.log("kleros-ui: in an existing app, run `npm run ui:baseline` once, so check holds only new code to the look");
+  if (!fromCreate) {
+    console.log("kleros-ui: in an existing app, run `npm run ui:baseline` once, so check holds only new code to the look");
+    console.log(readGuide(libPath()));
+  }
 }
 
 // ---- create: a new app's setup in one command, so no one writes it by hand or skips init ----
@@ -1112,7 +1118,7 @@ function create({ dir: target, lib, install }) {
       ? "  npm run build      runs kleros-ui check --build first"
       : `  npm run build      your own build script${how}; the starter's is ${starter.scripts.build}`,
   );
-  console.log("Coding agents: read the kleros-ui block in AGENTS.md before writing UI.");
+  console.log(readGuide(`node_modules/${LIB}`));
 }
 
 // A path as it can be pasted into a shell: quoted when it has a space or any other special character.

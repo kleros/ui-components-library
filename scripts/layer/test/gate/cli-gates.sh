@@ -901,3 +901,14 @@ done
 [[ -n "$REVIEW_THEME" && ! -e "$WORK/n1-ran" ]] && ! awk '/^## 3\./ { on = 1; next } /^## / { on = 0 } on' "$LIB/agent/REVIEW.md" | grep -qE 'require\("\./|node -p' \
   && echo "gate: N1: REVIEW.md part 3 reads kleros-ui.json as data: its theme line runs no kleros-ui.json.js, kleros-ui.json/ folder or symlinked script, and reads the theme from a plain one"
 rm -rf "$WORK"/n1-*
+
+# 3.11 pilots (G1.1, B1): create and init end with one line that sends a coding agent to the library's agent/AGENTS.md,
+# read whole, before any UI: its path from the app, printed once (init under create leaves the line to create).
+G=$(mktemp -d -p "$WORK")
+stubs "$G/e"
+GUIDE_LINE="Coding agents: before any UI, read node_modules/@kleros/ui-components-library/agent/AGENTS.md whole."
+(cd "$G" && $CREATE app --no-install >c.txt 2>&1 && [[ "$(tail -1 c.txt)" == "$GUIDE_LINE" ]] && [[ "$(grep -c 'agent/AGENTS.md whole' c.txt)" == "1" ]] \
+  && cd e && echo '{"name":"e","type":"module","scripts":{}}' > package.json && $CLI init >i.txt 2>&1 && [[ "$(tail -1 i.txt)" == "$GUIDE_LINE" ]] \
+  && [[ -f node_modules/@kleros/ui-components-library/agent/AGENTS.md ]]) \
+  && echo "gate: 3.11 pilots (G1.1): create and init end with one line naming the guide's path from the app (node_modules/@kleros/ui-components-library/agent/AGENTS.md), to read whole before any UI, printed once"
+rm -rf "$G"
