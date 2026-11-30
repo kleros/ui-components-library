@@ -1,4 +1,4 @@
-import React from "react";
+import React, { createContext, useContext } from "react";
 import { type DocRenderer } from "@cyntler/react-doc-viewer";
 import ReactMarkdown, { type Components } from "react-markdown";
 
@@ -19,21 +19,25 @@ const hostOf = (url: string) => {
   }
 };
 
+// An image inside a link is that link's text, so links never nest.
+const InLink = createContext(false);
+
 const components: Components = {
   a: ({ href, children }) =>
     href ? (
       <a href={href} target="_blank" rel="noopener noreferrer">
-        {children}
+        <InLink.Provider value>{children}</InLink.Provider>
       </a>
     ) : (
       <>{children}</>
     ),
-  img: ({ src, alt }) => {
-    const label = alt ? `Image: ${alt}` : "Image";
+  img: function MarkdownImage({ src, alt }) {
+    const inLink = useContext(InLink);
     const host = hostOf(src ?? "");
-    return host ? (
+    const label = `${alt ? `Image: ${alt}` : "Image"}${host ? ` (${host})` : ""}`;
+    return host && !inLink ? (
       <a href={src} target="_blank" rel="noopener noreferrer">
-        {label} ({host})
+        {label}
       </a>
     ) : (
       <>{label}</>

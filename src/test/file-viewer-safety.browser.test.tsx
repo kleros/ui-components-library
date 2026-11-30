@@ -94,6 +94,41 @@ describe("FileViewer, Markdown", () => {
     );
   });
 
+  it("switches from one .md file to another on a mounted viewer", async () => {
+    const first = serve("first.md", "# First", "text/plain");
+    const second = serve("second.md", "# Second", "text/plain");
+    const { container, rerender } = render(<FileViewer url={first} />);
+    await settled(container);
+    expect(container.querySelector("#md-renderer h1")?.textContent).toBe(
+      "First",
+    );
+
+    rerender(<FileViewer url={second} />);
+    await expect
+      .poll(() => container.querySelector("#md-renderer h1")?.textContent)
+      .toBe("Second");
+  });
+
+  it("keeps a linked image as one link to the link's target", async () => {
+    const container = await renderSettled(
+      <FileViewer
+        url={serve(
+          "badge.md",
+          `[![badge](${REMOTE_IMAGE})](https://example.org/target)`,
+          "text/plain",
+        )}
+      />,
+    );
+    const links = Array.from(
+      container.querySelectorAll<HTMLAnchorElement>("#md-renderer a"),
+    ).map((a) => [a.textContent, a.getAttribute("href")]);
+
+    expect(links).toEqual([
+      ["Image: badge (127.0.0.1:9)", "https://example.org/target"],
+    ]);
+    expect(container.querySelectorAll("img")).toHaveLength(0);
+  });
+
   it("renders a file served as text/markdown as Markdown", async () => {
     const container = await renderSettled(
       <FileViewer url={serve("served.md", "# Heading", "text/markdown")} />,

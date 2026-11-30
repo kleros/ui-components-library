@@ -232,9 +232,10 @@ function FileViewer({
     return [{ uri: url, fileName, fileType: isMarkdown ? "md" : undefined }];
   }, [url, fileName]);
 
-  // The doc viewer reads its renderers on mount only, so a change to `allow`
-  // remounts it through `key`.
-  const allowKey = (allow ?? []).join();
+  // The doc viewer reads its renderers on mount only, and does not reload a
+  // new document whose type is preset (.md) and unchanged, so a change to
+  // `allow` or `url` remounts it through `key`.
+  const viewerKey = `${(allow ?? []).join()} ${url}`;
   const pluginRenderers = [
     ...DEFAULT_RENDERERS,
     ...(allow ?? []).flatMap((type) => OPT_IN_RENDERERS[type] ?? []),
@@ -263,7 +264,7 @@ function FileViewer({
     >
       {safe ? (
         <DocViewer
-          key={allowKey}
+          key={viewerKey}
           documents={docs}
           pluginRenderers={pluginRenderers}
           config={mergedConfig}
