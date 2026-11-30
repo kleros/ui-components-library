@@ -47,11 +47,10 @@ rm -rf "$R"
 # "type": "commonjs" package, which also gets the starter's Vite config as vite.config.mts (R2-F22: Vite loads a .ts
 # config there as CommonJS, which cannot require @tailwindcss/vite on a Node without require(esm)); (b) init over a
 # CommonJS eslint.config.js in a package with no type, which init leaves as it is (review F2:
-# kleros-ui.eslint.config.mjs, which ui:check lints with, imports it); (c) init over a d.8
-# create's output in a commonjs package (an ESM eslint.config.js, with styled: true), which did not load before.
+# kleros-ui.eslint.config.mjs, which ui:check lints with, imports it).
 L=$(mktemp -d -p "$WORK")
-mkdir -p "$L/cjs" "$L/typeless" "$L/d8"
-for d in cjs typeless d8; do
+mkdir -p "$L/cjs" "$L/typeless"
+for d in cjs typeless; do
   mkdir -p "$L/$d/node_modules/@kleros" "$L/$d/node_modules/typescript-eslint"
   ln -s "$LIB" "$L/$d/node_modules/@kleros/ui-components-library"
   # A stand-in for typescript-eslint, which the starter's config imports for its parser.
@@ -61,10 +60,6 @@ done
 echo '{"name":"cjs","type":"commonjs","dependencies":{"@kleros/ui-components-library":"file:vendor/x.tgz","react":"^18.3.1"}}' > "$L/cjs/package.json"
 echo '{"name":"typeless","scripts":{}}' > "$L/typeless/package.json"
 echo 'module.exports = [{ files: ["src/**/*.ts"] }];' > "$L/typeless/eslint.config.js"
-echo '{"name":"d8","type":"commonjs","scripts":{}}' > "$L/d8/package.json"
-printf '%s\nimport app from "./eslint.config.app.js";\nimport klerosUI from "@kleros/ui-components-library/eslint";\n\nexport default [...app, ...klerosUI({ cssEntry: "src/index.css", styled: true })];\n' \
-  "// Managed by kleros-ui init: the app's previous config plus the Kleros UI preset." > "$L/d8/eslint.config.js"
-echo 'export default [];' > "$L/d8/eslint.config.app.js"
 (cd "$L/cjs" && $CREATE . --no-install >c.txt && [[ ! -e eslint.config.js ]] && [[ ! -e eslint.config.app.js ]] \
   && [[ -f vite.config.mts ]] && [[ ! -e vite.config.ts ]] && grep -q 'and its Vite config as vite.config.mts' c.txt \
   && grep -q '^import app from "./eslint.config.app.mjs";' eslint.config.mjs && grep -q '^import tseslint' eslint.config.app.mjs \
@@ -72,11 +67,7 @@ echo 'export default [];' > "$L/d8/eslint.config.app.js"
   && (cd "$L/typeless" && $CLI init >/dev/null && grep -qxF 'module.exports = [{ files: ["src/**/*.ts"] }];' eslint.config.js \
   && [[ ! -e eslint.config.app.cjs ]] && [[ ! -e eslint.config.mjs ]] && grep -q '^import app from "./eslint.config.js";' kleros-ui.eslint.config.mjs \
   && [[ "$(node "$P/gate/cli-lint-load.mjs" .)" == "kleros-ui.eslint.config.mjs" ]]) \
-  && (cd "$L/d8" && ! node "$P/gate/cli-lint-load.mjs" . >/dev/null 2>lf.txt && grep -q '^cli-lint-load: eslint.config.js does not load' lf.txt \
-  && $CLI init >/dev/null && [[ ! -e eslint.config.js ]] \
-  && [[ ! -e eslint.config.app.js ]] && [[ -f eslint.config.app.mjs ]] && ! grep -q styled eslint.config.mjs \
-  && [[ "$(node "$P/gate/cli-lint-load.mjs" .)" == "eslint.config.mjs" ]]) \
-  && echo "gate: CLI-5: the lint config loads in a commonjs package after create . (eslint.config.mjs, and vite.config.mts), after init over a CommonJS eslint.config.js with no type (kept as it is; kleros-ui.eslint.config.mjs imports it), and after init over d.8's broken ESM .js (styled: true dropped)"
+  && echo "gate: CLI-5: the lint config loads in a commonjs package after create . (eslint.config.mjs, and vite.config.mts), and after init over a CommonJS eslint.config.js with no type (kept as it is; kleros-ui.eslint.config.mjs imports it)"
 rm -rf "$L"
 
 # D25 (a), (b), (c): a style rule, a rule inside @layer or @media and an @utility in the entry, one finding each, named;
@@ -134,24 +125,24 @@ stubs "$B"
 rm -rf "$B"
 
 # Tailwind only for all: an app with styled-components and no Tailwind gets the one block with step 0 pointing
-# to "Existing apps"; sync rewrites an old styled-components block; init drops styled: true from a managed config;
+# to "Existing apps"; sync rewrites an old styled-components block; init keeps a managed config;
 # check names the missing Tailwind; once tailwindcss is declared, check asks for sync, and after ui:baseline (the last
 # step of "Existing apps", which rewrites the stale block) it passes.
 N=$(mktemp -d -p "$WORK")
 stubs "$N"
 (cd "$N" && echo '{"name":"court-like","type":"module","scripts":{},"dependencies":{"react":"^18.3.1","styled-components":"^5.3.3"}}' > package.json \
   && printf '# Agent guide\n\n<!-- kleros-ui:start 3.10.1-d.6 -->\n## UI: @kleros/ui-components-library 3.10.1-d.6 (react-aria; its compiled style.css and theme.css). This app styles its own code with styled-components and has no Tailwind.\n<!-- kleros-ui:end -->\n' > AGENTS.md \
-  && printf '%s\nimport app from "./eslint.config.app.mjs";\nimport klerosUI from "@kleros/ui-components-library/eslint";\n\nexport default [...app, ...klerosUI({ cssEntry: "src/index.css", styled: true })];\n' \
+  && printf '%s\nimport app from "./eslint.config.app.mjs";\nimport klerosUI from "@kleros/ui-components-library/eslint";\n\nexport default [...[await app].flat(), ...klerosUI({ cssEntry: "src/index.css" })];\n' \
     "// Managed by kleros-ui init: the app's previous config plus the Kleros UI preset." > eslint.config.mjs && echo 'export default [];' > eslint.config.app.mjs \
   && $CLI sync >/dev/null && ! grep -q "styles its own code with styled-components" AGENTS.md && grep -q "^0. This app has no Tailwind yet" AGENTS.md \
   && $CLI init >init.txt && grep -c "kleros-ui:start" AGENTS.md | grep -qx 1 && grep -q '"Existing apps"' AGENTS.md \
-  && grep -q "^3. Tailwind only" AGENTS.md && ! grep -q styled eslint.config.mjs && grep -q 'eslint.config.app.mjs' eslint.config.mjs \
+  && grep -q "^3. Tailwind only" AGENTS.md && grep -q 'eslint.config.app.mjs' eslint.config.mjs \
   && grep -q "this app has no Tailwind" init.txt && ! grep -q '"tailwindcss"' package.json \
   && ! $CLI check >o1.txt 2>&1 && grep -q '^setup: no Tailwind: tailwindcss is not in package.json. Add it with the steps in .*"Existing apps"' o1.txt \
   && node -e 'const f = process.argv[1], fs = require("fs"); const p = JSON.parse(fs.readFileSync(f)); p.devDependencies = { tailwindcss: "^4.1.0" }; fs.writeFileSync(f, JSON.stringify(p))' "$N/package.json" \
   && ! $CLI check >o2.txt 2>&1 && grep -q "AGENTS.md block still says this app has no Tailwind: run npx -p @kleros/ui-components-library kleros-ui sync" o2.txt && ! grep -q "does it too" o2.txt && ! grep -q "no Tailwind: tailwindcss" o2.txt \
   && $CLI baseline >b.txt && grep -q "rewrote the AGENTS.md block" b.txt && ! grep -q "^0. " AGENTS.md && $CLI check | grep -qx "ui:check passed") \
-  && echo "gate: an app with no Tailwind gets the one block with step 0 naming \"Existing apps\", sync rewrites an old styled block, init drops styled: true, check names the missing Tailwind, and passes once Tailwind is declared and ui:baseline has refreshed the block"
+  && echo "gate: an app with no Tailwind gets the one block with step 0 naming \"Existing apps\", sync rewrites an old styled block, init keeps the managed lint config, check names the missing Tailwind, and passes once Tailwind is declared and ui:baseline has refreshed the block"
 rm -rf "$N"
 
 # D13: new writes <Name>.stories.tsx only when the app has Storybook (a storybook or @storybook/* package, or a
@@ -204,7 +195,7 @@ rm -rf "$V"
 
 # d.9 review (cli F3, F4, F5; guide F1): create . refuses a folder that already has an eslint.config.* of any name and
 # writes nothing; init keeps an edited kleros-ui.eslint.config.mjs (the config ui:check lints with in an existing app,
-# review F2), and says so when it rewrites a stale managed eslint.config.* (styled: true);
+# review F2), and says so when it rewrites a stale managed eslint.config.* (a cssEntry kleros-ui.json does not name);
 # react "latest" is not refused (npm installs a dist-tag as it installs "*"); check names an @source that points at no
 # folder and gives the hoisted path, and passes with it (a monorepo whose root node_modules holds the library).
 # d.11 r3 (R3-1): check asks the app's own Tailwind whether it scans the kit, so the monorepo's root node_modules links
@@ -226,10 +217,10 @@ C1=$(snapshot "$Q/lintjs"); C2=$(snapshot "$Q/lintcjs")
   && (cd "$Q/managed" && printf "$TOOLS\n" m > package.json && $CLI init >/dev/null && [[ ! -e eslint.config.js ]] \
     && sed -i 's#^export default \[#export default [{ ignores: ["src/generated/**"] }, #' kleros-ui.eslint.config.mjs && cp kleros-ui.eslint.config.mjs edited.mjs \
     && $CLI init >i2.txt && cmp -s kleros-ui.eslint.config.mjs edited.mjs && ! grep -q "rewrote" i2.txt && ! grep -q "^kleros-ui: wrote kleros-ui.eslint" i2.txt \
-    && rm kleros-ui.eslint.config.mjs && printf '%s\nconst app = [];\nimport klerosUI from "@kleros/ui-components-library/eslint";\n\nexport default [{ ignores: ["src/generated/**"] }, ...app, ...klerosUI({ cssEntry: "src/index.css", styled: true })];\n' \
+    && rm kleros-ui.eslint.config.mjs && printf '%s\nconst app = [];\nimport klerosUI from "@kleros/ui-components-library/eslint";\n\nexport default [{ ignores: ["src/generated/**"] }, ...app, ...klerosUI({ cssEntry: "src/old.css" })];\n' \
       "// Managed by kleros-ui init: the app's previous config plus the Kleros UI preset." > eslint.config.js \
-    && $CLI init >i3.txt && grep -q "rewrote the managed eslint.config.js: dropped styled: true" i3.txt \
-    && ! grep -q styled eslint.config.js && grep -q 'src/generated' eslint.config.js && [[ ! -e kleros-ui.eslint.config.mjs ]]) \
+    && $CLI init >i3.txt && grep -q 'rewrote the managed eslint.config.js: its cssEntry is now "src/index.css"' i3.txt \
+    && grep -qF 'klerosUI({ cssEntry: "src/index.css" })' eslint.config.js && grep -q 'src/generated' eslint.config.js && [[ ! -e kleros-ui.eslint.config.mjs ]]) \
   && (cd "$Q/mono/web" && printf "$TOOLS\n" web > package.json && $CLI init >/dev/null && mkdir src \
     && cp "$LIB/templates/poc/src/index.css" src/index.css && ! $CLI check >c1.txt 2>&1 \
     && grep -q '^setup: src/index.css: @source "../node_modules/@kleros/ui-components-library" points at no folder from src/' c1.txt \
@@ -560,24 +551,6 @@ S01=$(snapshot "$CR01/app")
   && echo "gate: CodeRabbit #127 (24 Nov) c01: a folder where init writes a file (the Cursor rule, CLAUDE.md) is refused before init's first write, with no EISDIR, and nothing is written; with it gone, init writes the rule into the .cursor/rules folder that is there"
 rm -rf "$CR01"
 
-# CodeRabbit #127 (24 Nov, c02): in a package that is not "type": "module", init moves an earlier init's managed
-# eslint.config.js to eslint.config.mjs. With an eslint.config.mjs of the app's already there, init refuses before its
-# first write and both files stay as they were; with none there, it moves the wrap as before.
-CR02=$(mktemp -d -p "$WORK")
-mkdir "$CR02/app"
-echo '{"name":"x","scripts":{}}' > "$CR02/app/package.json"
-printf '%s\nconst app = [];\nimport klerosUI from "@kleros/ui-components-library/eslint";\n\nexport default [...[await app].flat(), ...klerosUI({ cssEntry: "src/index.css" })];\n' \
-  "// Managed by kleros-ui init: the app's previous config plus the Kleros UI preset." > "$CR02/app/eslint.config.js"
-echo 'export default [{ rules: { "no-console": "error" } }];' > "$CR02/app/eslint.config.mjs"
-S02=$(snapshot "$CR02/app")
-(cd "$CR02/app" && { $CLI init >"$CR02/o1.txt" 2>&1; [[ $? -eq 1 ]]; }) && [[ "$(snapshot "$CR02/app")" == "$S02" ]] \
-  && grep -qF 'kleros-ui: eslint.config.mjs is already there, and init would move the managed eslint.config.js there' "$CR02/o1.txt" \
-  && rm "$CR02/app/eslint.config.mjs" && (cd "$CR02/app" && $CLI init >"$CR02/o2.txt") \
-  && grep -q '^kleros-ui: rewrote the managed eslint.config.js: moved it to eslint.config.mjs' "$CR02/o2.txt" \
-  && [[ ! -e "$CR02/app/eslint.config.js" ]] && head -1 "$CR02/app/eslint.config.mjs" | grep -qF '// Managed by kleros-ui init' \
-  && echo "gate: CodeRabbit #127 (24 Nov) c02: init refuses, before its first write, to move a managed eslint.config.js onto an eslint.config.mjs that is there (a package that is not \"type\": \"module\"), and moves it as before when there is none"
-rm -rf "$CR02"
-
 # CodeRabbit #127 (24 Nov, c03): a <script> or <style> block in index.html ends where a browser ends it, at </script or
 # </style and then whitespace, "/" or ">" (any case), so a <style> block after `</script >` and a style attribute after
 # `</STYLE\n>` are findings; `</scripts>` does not end a script, so a <style> inside it is script text, not a finding.
@@ -761,40 +734,6 @@ cond() { ! $CLI css >o.txt 2>&1 && grep -qF "$1 @import \"$LT\" $2: import the l
   && cond src/index.css:2:1 'layer(components)') \
   && echo "gate: round 3 (theme-layer): an @import of the library's theme.css under layer(components), an anonymous layer or an @layer components block, in a tw.css that imports tailwindcss or in the entry itself, is a css-theme finding and check fails, so the theme is no longer undone with 0 findings; the plain import of the starter, the README and AGENTS.md, the guide's nested tw.css, and Tailwind's theme(static) option give none"
 rm -rf "$TL"
-
-# Round 3 (app-config-preflight): in a package that is not "type": "module", init moves the app config a managed wrap
-# imports, eslint.config.app.js, to eslint.config.app.mjs (ESM syntax) or .cjs (CommonJS). With a file already there,
-# init refuses before its first write, with the message it gave after writing AGENTS.md, the pointers, kleros-ui.json
-# and package.json, whether the wrap moves too (eslint.config.js) or stays (eslint.config.mjs), and nothing is
-# written; with none there, it moves the app config as before.
-ACP=$(mktemp -d -p "$WORK")
-mkdir "$ACP/js" "$ACP/mjs"
-for d in js mjs; do echo '{"name":"x","scripts":{}}' > "$ACP/$d/package.json"; done
-printf '%s\nimport app from "./eslint.config.app.js";\nimport klerosUI from "@kleros/ui-components-library/eslint";\n\nexport default [...[await app].flat(), ...klerosUI({ cssEntry: "src/index.css" })];\n' \
-  "// Managed by kleros-ui init: the app's previous config plus the Kleros UI preset." | tee "$ACP/js/eslint.config.js" > "$ACP/mjs/eslint.config.mjs"
-echo 'export default [];' > "$ACP/js/eslint.config.app.js"
-echo 'export default [{ rules: { "no-console": "error" } }];' > "$ACP/js/eslint.config.app.mjs"
-echo 'module.exports = [];' > "$ACP/mjs/eslint.config.app.js"
-echo 'module.exports = [{ rules: { "no-console": "error" } }];' > "$ACP/mjs/eslint.config.app.cjs"
-SJS=$(snapshot "$ACP/js"); SMJS=$(snapshot "$ACP/mjs")
-(cd "$ACP/js" && { $CLI init >"$ACP/o1.txt" 2>&1; [[ $? -eq 1 ]]; }) && [[ "$(snapshot "$ACP/js")" == "$SJS" ]] \
-  && grep -qF 'kleros-ui: eslint.config.app.mjs is already there, and init would move eslint.config.app.js there (this package is not "type": "module", so ESLint reads .js here as CommonJS), which would write over it.' "$ACP/o1.txt" \
-  && (cd "$ACP/mjs" && { $CLI init >"$ACP/o2.txt" 2>&1; [[ $? -eq 1 ]]; }) && [[ "$(snapshot "$ACP/mjs")" == "$SMJS" ]] \
-  && grep -qF 'kleros-ui: eslint.config.app.cjs is already there, and init would move eslint.config.app.js there' "$ACP/o2.txt" \
-  && rm "$ACP/js/eslint.config.app.mjs" && ln -s gone.mjs "$ACP/js/eslint.config.app.mjs" && SJS=$(snapshot "$ACP/js") \
-  && (cd "$ACP/js" && { $CLI init >"$ACP/o5.txt" 2>&1; [[ $? -eq 1 ]]; }) && [[ "$(snapshot "$ACP/js")" == "$SJS" ]] \
-  && grep -qF 'kleros-ui: eslint.config.app.mjs is already there, and init would move eslint.config.app.js there' "$ACP/o5.txt" \
-  && rm "$ACP/js/eslint.config.app.mjs" "$ACP/mjs/eslint.config.app.cjs" \
-  && (cd "$ACP/js" && $CLI init >"$ACP/o3.txt") \
-  && grep -q '^kleros-ui: rewrote the managed eslint.config.js: moved it to eslint.config.mjs, moved eslint.config.app.js to eslint.config.app.mjs' "$ACP/o3.txt" \
-  && [[ ! -e "$ACP/js/eslint.config.js" ]] && [[ ! -e "$ACP/js/eslint.config.app.js" ]] && grep -qx 'export default \[\];' "$ACP/js/eslint.config.app.mjs" \
-  && grep -q '^import app from "./eslint.config.app.mjs";' "$ACP/js/eslint.config.mjs" \
-  && (cd "$ACP/mjs" && $CLI init >"$ACP/o4.txt") \
-  && grep -q '^kleros-ui: rewrote the managed eslint.config.mjs: moved eslint.config.app.js to eslint.config.app.cjs' "$ACP/o4.txt" \
-  && [[ ! -e "$ACP/mjs/eslint.config.app.js" ]] && grep -qx 'module.exports = \[\];' "$ACP/mjs/eslint.config.app.cjs" \
-  && grep -q '^import app from "./eslint.config.app.cjs";' "$ACP/mjs/eslint.config.mjs" \
-  && echo "gate: round 3 app-config-preflight: init refuses, before its first write, to move a managed wrap's eslint.config.app.js onto an eslint.config.app.mjs or .cjs that is there (a package that is not \"type\": \"module\"; the wrap eslint.config.js or .mjs), and moves it as before when there is none"
-rm -rf "$ACP"
 
 # Round 3 (html-comments): an HTML comment in index.html ends where a browser (and parse5) ends it, at the next --> or
 # --!>, or at once in `<!-->` and `<!--->`, so a <style> block after `<!-->`, `<!--->` or `<!-- x --!>`, and a style

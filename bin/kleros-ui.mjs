@@ -451,47 +451,30 @@ const keepAppFile = (file, why) => {
 };
 
 // The existing lint config wireLint will rewrite in place, or null, so init's preflight can refuse a link there before
-// its first write. It makes wireLint's choices: the managed wrap an earlier init wrote, when it is stale (styled: true,
-// the old spread, drifted klerosUI() options, or its app config moving to .mjs or .cjs) and stays where it is, or, in an
-// existing app with no config wired to the preset, kleros-ui.eslint.config.* when its klerosUI() options drifted. A
-// move to a new file writes no existing path, so a file already at the managed wrap's new path (an eslint.config.mjs
-// beside a managed eslint.config.js outside a module package) is refused here, and so is one at its app config's new
-// path (eslint.config.app.js moving to .mjs or .cjs, as wireLint's appName picks by its syntax), with the message that
-// wireLint would give only after init's first writes. `entry()` gives the cssEntry init will record when kleros-ui.json
-// is missing (null when it is there); it runs only when a config init wrote is found.
-function lintRewrite(pj, { fromCreate = false, entry = () => null } = {}) {
+// its first write. It makes wireLint's choices: the managed wrap an earlier init wrote or, in an existing app with no
+// config wired to the preset, kleros-ui.eslint.config.*, when its klerosUI() options drifted. `entry()` gives the
+// cssEntry init will record when kleros-ui.json is missing (null when it is there); it runs only when a config init
+// wrote is found.
+function lintRewrite({ fromCreate = false, entry = () => null } = {}) {
   const want = () => {
     const cssEntry = entry();
     return cssEntry ? { ...presetOptions(), cssEntry } : presetOptions();
   };
   const current = LINT_CONFIGS.find((f) => existsSync(f));
   const text = current ? readFileSync(current, "utf8") : "";
-  if (current && text.includes("ui-components-library/eslint")) {
-    if (!text.startsWith(MANAGED)) return null;
-    if (current === "eslint.config.js" && pj.type !== "module")
-      keepAppFile("eslint.config.mjs", `would move the managed ${current} there (this package is not "type": "module", so ESLint reads .js here as CommonJS)`);
-    const from = text.match(/^import app from "\.\/(eslint\.config\.app\.[cm]?[jt]s)";$/m)?.[1];
-    const moves = Boolean(from && existsSync(from) && pj.type !== "module" && from.endsWith(".js"));
-    if (moves) keepAppFile(`eslint.config.app.${looksEsm(readFileSync(from, "utf8")) ? "mjs" : "cjs"}`, `would move ${from} there (this package is not "type": "module", so ESLint reads .js here as CommonJS)`);
-    // The managed eslint.config.js moves to eslint.config.mjs, a new file, so nothing is rewritten in place.
-    if (current === "eslint.config.js" && pj.type !== "module") return null;
-    const styled = /\bstyled\s*:\s*true/.test(text);
-    const body = styled ? text.replace(/,\s*styled\s*:\s*true\b/g, "").replace(/\bstyled\s*:\s*true\s*,?\s*/g, "") : text;
-    return styled || /\[\.\.\.app,/.test(text) || moves || presetDrift(body, want()) ? current : null;
-  }
+  if (current && text.includes("ui-components-library/eslint")) return text.startsWith(MANAGED) && presetDrift(text, want()) ? current : null;
   if (fromCreate || current === "eslint.config.cts") return null;
   const own = CHECK_LINTS.find((f) => existsSync(f));
   const ownText = own ? readFileSync(own, "utf8") : "";
   return own && ownText.startsWith(CHECK_LINT_HEAD) && presetDrift(ownText, want()) ? own : null;
 }
 
-// From create (or over a config an earlier init wrapped): the app's config is eslint.config.js in a "type": "module"
-// package and eslint.config.mjs anywhere else, and imports the starter's own config, which keeps its syntax (a .js one
-// the package's type cannot load becomes .mjs or .cjs). A leftover eslint.config.js is removed, since ESLint would
-// load it first. A config init wrote is kept, edits included, and rewritten only when stale, with a line that says
-// so: `styled: true` is dropped, an ESM .js outside a module package moves to .mjs, and the cssEntry and files it passes
-// to klerosUI() are set to kleros-ui.json's cssEntry and the folders ui:check lints. A config the app wired to the
-// preset by hand is left alone.
+// From create: the app's config is eslint.config.js in a "type": "module" package and eslint.config.mjs anywhere else,
+// and imports the starter's own config, which keeps its syntax (a .js one the package's type cannot load becomes .mjs
+// or .cjs). A leftover eslint.config.js is removed, since ESLint would load it first. A config init wrote is kept,
+// edits included; when the cssEntry and files it passes to klerosUI() differ from kleros-ui.json's cssEntry and the
+// folders ui:check lints, they are set to those, with a line that says so. A config the app wired to the preset by hand
+// is left alone.
 // An existing app's own config is left as it is, and init writes kleros-ui.eslint.config.mjs (CHECK_LINTS) once; one
 // already there is kept, edits included, its klerosUI() options brought up to date as above.
 function wireLint(pj, { fromCreate = false } = {}) {
@@ -504,16 +487,8 @@ function wireLint(pj, { fromCreate = false } = {}) {
   let app = null; // [where the app's own config is now, where it goes]
   let target;
   if (current && text.includes("ui-components-library/eslint")) {
-    if (!text.startsWith(MANAGED)) {
-      if (/\bstyled\s*:\s*true/.test(text)) console.log(`kleros-ui: ${current} passes styled: true to the preset, which ignores it now (Tailwind only for all); you can remove it`);
-      return current;
-    }
+    if (!text.startsWith(MANAGED)) return current;
     const from = text.match(/^import app from "\.\/(eslint\.config\.app\.[cm]?[jt]s)";$/m)?.[1];
-    const appTo = from && existsSync(from) ? appName(from, readFileSync(from, "utf8")) : from;
-    const to = current === "eslint.config.js" ? plain : current;
-    const styled = /\bstyled\s*:\s*true/.test(text);
-    // An earlier init's wrapper spread app as an array, which an object or Promise export crashes.
-    const spread = /\[\.\.\.app,/.test(text);
     // An existing app an earlier 3.11.0 init wrapped (a baseline, or components recorded as existing): its own lint
     // runs the preset too. Said, not changed, since the wrapper may hold the app's edits.
     let existing = existsSync(BASELINE);
@@ -526,29 +501,12 @@ function wireLint(pj, { fromCreate = false } = {}) {
       console.log(
         `kleros-ui: ${current} is the managed wrap an earlier init wrote, so the app's own lint (editor, lint script, pre-commit hook) reports the preset's rules on the code ui:baseline records. To keep them in ui:check only, move ${from} back to ${from.replace(/^eslint\.config\.app/, "eslint.config")}${from.replace(/^eslint\.config\.app/, "eslint.config") === current ? "" : ` and delete ${current}`}, then run init again: it leaves that config as it is and writes ${CHECK_LINTS[0]} for ui:check`,
       );
-    let body = styled ? text.replace(/,\s*styled\s*:\s*true\b/g, "").replace(/\bstyled\s*:\s*true\s*,?\s*/g, "") : text;
     // klerosUI()'s cssEntry and files, stale once kleros-ui.json's cssEntry or the folders ui:check lints change.
-    const drift = presetDrift(body);
-    if (!styled && !spread && !drift && to === current && appTo === from) return current;
-    if (appTo !== from) keepAppFile(appTo, `would move ${from} there${why}`);
-    if (spread) body = body.replace(/\[\.\.\.app,/g, "[...[await app].flat(),");
-    if (drift) body = body.replace(drift.have.call, () => presetCall(drift.want));
-    if (appTo !== from) {
-      write(appTo, readFileSync(from, "utf8"));
-      body = body.replace(`"./${from}"`, `"./${appTo}"`);
-    }
-    write(to, body);
-    if (appTo !== from) rmSync(from);
-    if (to !== current) rmSync(current);
-    const done = [
-      styled && "dropped styled: true (the preset ignores it)",
-      spread && "it now takes an app config that exports one object or a Promise",
-      ...(drift ? presetDone(drift) : []),
-      to !== current && `moved it to ${to}`,
-      appTo !== from && `moved ${from} to ${appTo}`,
-    ].filter(Boolean);
-    console.log(`kleros-ui: rewrote the managed ${current}: ${done.join(", ")}${to !== current || appTo !== from ? why : ""}; the rest of it is kept as it was`);
-    return to;
+    const drift = presetDrift(text);
+    if (!drift) return current;
+    write(current, text.replace(drift.have.call, () => presetCall(drift.want)));
+    console.log(`kleros-ui: rewrote the managed ${current}: ${presetDone(drift).join(", ")}; the rest of it is kept as it was`);
+    return current;
   } else if (current === "eslint.config.cts") {
     console.log(`kleros-ui: ${current} is CommonJS TypeScript; add the preset by hand: (await import("@kleros/ui-components-library/eslint")).default()`);
     return current;
@@ -705,7 +663,7 @@ function init({ fromCreate = false } = {}) {
   // wireLint rewrites in place (lintRewrite): a link there to a file outside the app stops init here, before its first
   // write, not after it.
   const dangling = fromCreate ? [] : CHECK_LINTS.filter((f) => taken(f) && !existsSync(f));
-  const rewrite = lintRewrite(pj, { fromCreate, entry: () => (existsSync(CONFIG) ? null : detectedEntry().cssEntry) });
+  const rewrite = lintRewrite({ fromCreate, entry: () => (existsSync(CONFIG) ? null : detectedEntry().cssEntry) });
   const problems = [...initWrites(), ...dangling, ...(rewrite ? [rewrite] : [])].map((f) => writeProblem(f)).filter(Boolean);
   if (problems.length) throw new Error(`kleros-ui init: ${problems.join("; ")}. ${WRITES_ONLY}. Nothing was written.`);
   // The lint config's klerosUI() options come from kleros-ui.json: one that is not valid JSON, or a "lintDirs" that is
