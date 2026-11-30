@@ -10,7 +10,12 @@ Every pull request that changes what a consumer sees adds its entry under **Unre
 
 ### Breaking changes
 
-None. Every new prop is optional and keeps today's default. The `tailwindcss` and `@tailwindcss/postcss` peer ranges
+- FileViewer: HTML, Office (including `application/octet-stream`), CSV and video files show the "This file type can't be previewed." fallback until the app turns their type on with `allow`, for trusted files only, and a `text/plain` file shows as plain text, not Markdown, unless its name or URL ends in `.md` or `.markdown` (`fileName="evidence.md"` is enough).
+- Accordion and CustomAccordion: the ids `expand-button` and `body-wrapper`, repeated on every item, are gone (each body now gets its own generated id), so an app's CSS, test or script that selects them must use the header's `button[aria-controls]` or its accessible name.
+- CompactPagination: the previous arrow on the first page and the next arrow on the last page are disabled and no longer call `callback` with the unchanged page, so an app has nothing to do unless it acted on that call (the close button that `onCloseOnLastPage` puts on the last page still works).
+- Copiable: `tooltipProps.wrapperProps` no longer has any effect, because the copy button is now the tooltip's trigger with no wrapper around it, so an app that sets it can remove it (the type still accepts it, and Tooltip's own `wrapperProps` is unchanged).
+
+The `tailwindcss` and `@tailwindcss/postcss` peer ranges
 stay `^4.0.11`, enough for the core; the kit and the lint preset need Tailwind 4.1.17 or later (README, Peer
 Dependencies), and `kleros-ui check` says so in an app on Tailwind before 4.1.
 
@@ -89,9 +94,6 @@ Dependencies), and `kleros-ui check` says so in an app on Tailwind before 4.1.
 - Starter (`kleros-ui create`): `src/App.tsx` puts `AppHeader` (with a `Link` and `ThemeToggle`) above its `Page` and `AppFooter` below it, in a full-height `Stack`. A screen that returns its own `Page` replaces only that `Page`.
 - Recipes: `case-page.tsx` no longer has its own `ThemeToggle` (it was in its `Page`'s `actions`), because the starter's `AppHeader` has one. Put in place of the starter's `Page`, as the starter says, it showed two theme switches.
 - `kleros-ui new` now refuses the names `AppHeader`, `AppFooter`, `Band`, `Container` and `Link`, as it refuses every library name. The lint's library-name rule does not report an app's own component with one of these names. A local `Container` was already reported before this release, by the rule for names agents guess, and still is; its hint now names the kit part: "Local Container: the library has Container / Page (kit)" (was "Stack / Page (kit)").
-- FileViewer: HTML, MS Office, CSV and video files are no longer previewed by default. They show the existing "This file type can't be previewed. / Open in a new tab" fallback. The new `allow` prop turns them back on, for example `allow={["html", "office"]}`. Before, the Office renderer sent the file's URL to view.officeapps.live.com, and it also took every `application/octet-stream` file, which is a common gateway type. The HTML renderer loaded the page's images and styles in an `allow-same-origin` iframe.
-- FileViewer: a `text/plain` file is shown as plain text: escaped, with its line breaks kept and long lines wrapped. Before, it went through Markdown, so `# x` became a heading and links and images became live. A `text/plain` file whose name or URL ends in `.md` or `.markdown` is still Markdown (Kleros' gateway serves `.md` as `text/plain`).
-- Accordion and CustomAccordion: the fixed ids `expand-button` (on every header button) and `body-wrapper` (on every body's inner div) are gone. They repeated on every item, so they were never valid. An app's CSS, test or script that selects `#expand-button` or `#body-wrapper` must use something else, for example the header's `button[aria-controls]` or its accessible name.
 - FileViewer: a PDF opens at zoom 1 instead of 0.8, and the zoom reset button goes back to 1. The page is the viewer's width minus the doc viewer's 100 px margin: 226 px in a 326 px viewer on a 390 px phone (was 180) and 444 px in a 544 px viewer on a desktop (was 355). An app's `config.pdfZoom` still wins; `config={{ pdfZoom: { defaultZoom: 0.8, zoomJump: 0.1 } }}` keeps the old size.
 
 ### Fixed
@@ -113,11 +115,9 @@ Dependencies), and `kleros-ui check` says so in an app on Tailwind before 4.1.
 - Accordion and CustomAccordion: a collapsed item's body is now `inert`, so Tab and screen readers skip it. Before, a link or button in a collapsed body was still a tab stop even though the body had no height. The body becomes reachable again as soon as the item expands.
 - Accordion and CustomAccordion: each item's header button has `aria-controls` pointing at its body, and the body's id comes from React `useId`, so ids no longer repeat across items or accordions.
 - StandardPagination and CompactPagination: the previous and next arrow buttons are named "Previous page" and "Next page" (they were icon-only with no accessible name). The names are fixed English; there is no prop to change them.
-- CompactPagination: the previous arrow on the first page and the next arrow on the last page are now really disabled (native `disabled`), as StandardPagination's already were. A press on them no longer calls `callback` with the unchanged page.
 - Copiable: the copy button is now the tooltip's trigger itself. Each Copiable is one tab stop instead of two, and its button no longer sits inside the tooltip's `role="button"` wrapper (axe `nested-interactive`; screen readers heard two buttons with the same name). In kit `AddressDisplay`, the copy part is now 1 tab stop instead of 2.
 - Copiable: the copy button is a 24×24 px target (WCAG 2.5.8) around the same 16 px icon. The icon now sits 4 px further from the content, and the row is at least 24 px tall.
 - Copiable: the copy and copied icons use the primary blue token (`--klerosUIComponentsPrimaryBlue`) instead of a fixed `#009AFF`. They follow dark mode (`#6cc5ff`) and an app's re-theme of the token.
-- Copiable: `tooltipProps.wrapperProps` no longer has any effect, because there is no wrapper around the copy button any more. The type is unchanged. Tooltip itself, its `role="button"` wrapper and `wrapperProps` are unchanged.
 - Modal: a width class on `className` now sets the dialog's width, for example `w-full max-w-xl` gives a 576 px dialog on a desktop whatever its content. Before, the dialog shrank to its content (often just its title), and a full-width child such as a FileViewer or a form shrank with it. This works with and without `fluid`. Without a width class, nothing changes: the default dialog is still 328×200 and `fluid` still sizes to its content.
 - Modal: a 1rem gutter on each side now stays on phones when `className` sets its own `max-w-*`. Before, a class such as `max-w-xl` replaced fluid's `max-w-[calc(100vw-2rem)]` and the dialog ran edge to edge.
 - Modal: a click beside the dialog still closes a dismissable modal. The element react-aria wraps around the dialog now spans the overlay and passes clicks through to it.
