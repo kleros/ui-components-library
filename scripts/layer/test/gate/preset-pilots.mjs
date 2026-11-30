@@ -6,7 +6,11 @@
 // - arbitrary (G2.3, B77): an arbitrary size or position (w-[317px], h-[70vh], top-[3px], translate-x-[5px]) and an
 //   arbitrary property ([margin-top:13px]) are flagged, as the app block's "no arbitrary values" says; scale sizes,
 //   min-[...]: and max-[...]: variants and custom properties ([--x:...]) pass.
-// usage: node preset-pilots.mjs <eslint/index.mjs> <empty work folder> arbitrary
+// - near-copies (G2.6, B64): kleros-ui/no-restricted-syntax points a raw <details> to Accordion (not <summary> too: one
+//   report per disclosure), a raw <main> to kit Page (not next/document's <Main>), navigator.clipboard to Copiable and
+//   role="alert" to a field's error or AlertMessage, in the preset's own block and in its Next.js route-file block.
+//   The selectors ran with ESLint 9.39.5 on a create app's files when they were added; this gate has no ESLint.
+// usage: node preset-pilots.mjs <eslint/index.mjs> <empty work folder> arbitrary|near-copies
 import "./eslint-stand-in.mjs";
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -48,6 +52,25 @@ if (mode === "arbitrary") {
     "[--klerosUIComponentsPrimaryBlue:var(--klerosUIComponentsSecondaryBlue)]", "justify-end", "text-end", "ring-[3px]",
   ];
   for (const cls of clean) if (hits(cls).length) fails.push(`${cls} is flagged (${hits(cls).join(", ")})`);
+} else if (mode === "near-copies") {
+  const ID = "kleros-ui/no-restricted-syntax";
+  const mainAt = config.findIndex((c) => c.rules?.["kleros-ui/no-styled-components"]);
+  const route = config.find((c, i) => i > mainAt && c.rules?.[ID]);
+  const want = [
+    ['JSXOpeningElement[name.name="details"]', "Raw <details>: use Accordion "],
+    ['JSXOpeningElement[name.name="main"]', "Raw <main>: use Page (kit) "],
+    ["MemberExpression[property.name='clipboard']:matches([object.name='navigator'], [object.property.name='navigator'])", "navigator.clipboard: use Copiable "],
+    ["JSXAttribute[name.name='role']:matches([value.value='alert'], [value.expression.value='alert'])", 'role="alert": '],
+  ];
+  for (const [name, block] of [["the preset's own block", config[mainAt]], ["the route-file block", route]]) {
+    const syntax = (block?.rules?.[ID] ?? []).slice(1);
+    if (!syntax.length) fails.push(`${name} has no ${ID}`);
+    for (const [selector, message] of want)
+      if (!syntax.some((r) => r.selector === selector && r.message.startsWith(message))) fails.push(`${name} lacks ${selector} (${message}...)`);
+    const alert = syntax.find((r) => r.selector === want[3][0]);
+    if (alert && !(/FormField's error/.test(alert.message) && /AlertMessage/.test(alert.message))) fails.push(`${name}: the role="alert" message names neither a field's error nor AlertMessage: ${alert.message}`);
+    if (syntax.some((r) => /name\.name="summary"|name\.name="Main"/.test(r.selector))) fails.push(`${name} reports <summary> or <Main>`);
+  }
 } else fails.push(`unknown mode ${JSON.stringify(mode)}`);
 
 if (fails.length) {

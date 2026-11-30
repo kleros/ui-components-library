@@ -31,6 +31,8 @@
 // - An arbitrary size or position (w-[317px], max-h-[80vh], top-[3px], translate-x-[5px], w-(--x)) and an arbitrary
 //   property ([margin-top:13px]) are reported; a size computed at runtime goes in inline style. A custom property
 //   ([--x:...]) is not reported.
+// - A raw element the library has a part for is reported (see RAW: <button>, <details>, <main> ...), and so are
+//   navigator.clipboard (Copiable) and role="alert" (a field's error message, or AlertMessage), in route files too.
 // - A local component named like a library export is reported, except a Next.js route file's default-exported Page
 //   (`export default function Page()` in app/**/page.tsx; see NEXT_ROUTES).
 // The preset's restrictions are kleros-ui/no-restricted-syntax and kleros-ui/no-restricted-imports:
@@ -132,9 +134,10 @@ const GUESSED = {
   Wizard: "WizardShell (kit)", Stepper: "WizardShell (kit)", MiniChart: "Sparkline (kit)", TrendChart: "Sparkline (kit)",
   DetailsList: "KeyValueList (kit)", FactsList: "KeyValueList (kit)", DefinitionList: "KeyValueList (kit)",
 };
+// details, not summary: a <summary> sits in a <details>, so a disclosure is one report.
 const RAW = {
   button: "Button", select: "DropdownSelect", dialog: "Modal", progress: "LinearProgress", table: "DataTable (kit)",
-  textarea: "TextArea", input: "TextField / Searchbar / Checkbox / Radio",
+  textarea: "TextArea", input: "TextField / Searchbar / Checkbox / Radio", details: "Accordion", main: "Page (kit)",
 };
 
 const TAILWIND_WAY = "style with Tailwind classes in className (klerosUIComponents* tokens, the spacing steps, kit Stack/Inline/Grid for layout); see agent/AGENTS.md, \"Styling: Tailwind only\"";
@@ -265,6 +268,10 @@ export default function klerosUI({ cssEntry = "src/index.css", files = ["src/**/
             selector: `JSXOpeningElement[name.name="${el}"]`,
             message: `Raw <${el}>: use ${lib} from @kleros/ui-components-library (see agent/CATALOG.md).`,
           })),
+          // navigator.clipboard and window.navigator.clipboard
+          { selector: "MemberExpression[property.name='clipboard']:matches([object.name='navigator'], [object.property.name='navigator'])", message: "navigator.clipboard: use Copiable from @kleros/ui-components-library; it copies, shows that it did and says so when copying fails." },
+          // role="alert" and role={"alert"}
+          { selector: "JSXAttribute[name.name='role']:matches([value.value='alert'], [value.expression.value='alert'])", message: "role=\"alert\": a field's error goes in the field (a core field's variant=\"error\" and message, or kit FormField's error, which announces it); a form's result or a page message is AlertMessage from @kleros/ui-components-library." },
           // The theme file is the one stylesheet besides the entry.
           { selector: "JSXOpeningElement[name.name=\"style\"]", message: "A <style> block: " + TAILWIND_WAY + ". The app's CSS is src/index.css as create writes it, plus the theme file npx -p @kleros/ui-components-library kleros-ui theme sets up for new token values." },
           // A `Card round` at 18px drifts from the 3px cards around it. The library's Card only: an app's
