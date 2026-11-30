@@ -3046,6 +3046,41 @@ function styleOrder(entry, notes) {
 // `notes` collects what check prints as a note and never fails on: a registry entry with no intent words and, from
 // styleOrder, no script found that imports the Tailwind entry.
 // Async only because sourceProblems awaits the app's Tailwind compile(); sourceProblems adds its notes.
+// What new writes, held for a local component's <Name>.tsx: an exported <Name>Props type with a JSDoc comment on each
+// of its own members, and the kind's part: <QueryState> for "data", <Form> or <FormStack> for "form". The members are
+// read from the text after the type's "{" as tokens (comments, a member name before : or (, strings, brackets,
+// separators), so the members of a nested object or function type are not its own. A type with no body of its own
+// (`= Omit<A, "b">;`) has no members to read.
+const MEMBER_TOKENS = /(\/\*\*[\s\S]*?\*\/)|\/\*[\s\S]*?\*\/|\/\/.*|(?:readonly\s+)?(["']?)([\w$-]+)\2\??\s*(?=[:(])|(["'`])(?:\\.|(?!\4)[^\\])*\4|([{([])|([})\]])|([;,\n])|\S/g;
+function scaffoldProblems(main, name, kind) {
+  const text = readFileSync(main, "utf8");
+  // The folder name as text: a hand-made "Foo(" is no regular expression.
+  const at = new RegExp(`export (?:interface|type) ${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}Props\\b`).exec(text);
+  const problems = at ? [] : [`${main}: no exported ${name}Props type: export one with JSDoc on each prop, as new's scaffold has`];
+  const open = at ? text.indexOf("{", at.index) : -1;
+  const bare = [];
+  let [depth, doc, start] = [0, false, true];
+  if (open >= 0 && !/[;()]/.test(text.slice(at.index + at[0].length, open)))
+    for (const t of text.slice(open + 1).matchAll(MEMBER_TOKENS)) {
+      if (t[5]) depth++;
+      else if (t[6]) {
+        if (--depth < 0) break;
+      } else if (depth || (!t[1] && /^\/[*/]/.test(t[0]))) continue;
+      else if (t[1]) doc = true;
+      else if (t[7]) start = true;
+      else {
+        // A token that starts a member: its name (t[3]) with or without the JSDoc before it.
+        if (start && t[3] && !doc) bare.push(t[3]);
+        if (start) doc = false;
+        start = false;
+      }
+    }
+  if (bare.length) problems.push(`${main}: no JSDoc on ${name}Props ${bare.join(", ")}: put a /** ... */ line above each prop, as new's scaffold has`);
+  if (kind === "data" && !/<QueryState\b/.test(text))
+    problems.push(`${main}: kind "data" in ${CONFIG}, but it renders no <QueryState> (loading, empty and error, as new's data scaffold has); a part that only lays out data its parent's QueryState holds is kind "ui"`);
+  if (kind === "form" && !/<(?:Form|FormStack)\b/.test(text)) problems.push(`${main}: kind "form" in ${CONFIG}, but it renders no <Form> or <FormStack>, as new's form scaffold does`);
+  return problems;
+}
 async function setupProblems(notes = []) {
   const c = config();
   const problems = [];
@@ -3123,17 +3158,17 @@ async function setupProblems(notes = []) {
       if (stories && !files.some((f) => f.endsWith(".stories.tsx"))) problems.push(`${base}: no ${name}.stories.tsx (Default, Dark and its states; this app has Storybook)`);
       if (!files.includes("index.ts")) problems.push(`${base}: no index.ts`);
       const main = join(base, `${name}.tsx`);
-      // The folder name as text: a hand-made "Foo(" is no regular expression.
-      if (existsSync(main) && !new RegExp(`export (interface|type) ${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}Props`).test(readFileSync(main, "utf8")))
-        problems.push(`${main}: export a ${name}Props type with JSDoc on each prop`);
-      if (!(c.components || []).some((x) => x.name === name)) problems.push(`${base}: not in ${CONFIG}; add {name, status: "local", intent, importPath}`);
+      const entry = (c.components || []).find((x) => x?.name === name);
+      if (existsSync(main)) problems.push(...scaffoldProblems(main, name, entry?.kind));
+      if (!entry) problems.push(`${base}: not in ${CONFIG}; add {name, status: "local", intent, importPath}`);
     }
-  // A new single-file component needs its registry entry too.
+  // A new single-file component needs a folder of its own and its registry entry, as new writes them.
   if (existsSync(dir))
     for (const f of readdirSync(dir).filter((f) => COMPONENT_FILE.test(f))) {
       const name = f.replace(/\.tsx$/, "");
-      if (!existing.has(name) && !(c.components || []).some((x) => x.name === name))
-        problems.push(`${join(dir, f)}: not in ${CONFIG}; add {name, status: "local", intent, importPath}`);
+      if (existing.has(name)) continue;
+      problems.push(`${join(dir, f)}: a local component has a folder of its own, ${join(dir, name)}/ with ${name}.tsx and index.ts, as npx -p ${LIB} kleros-ui new ${name} writes it`);
+      if (!(c.components || []).some((x) => x.name === name)) problems.push(`${join(dir, f)}: not in ${CONFIG}; add {name, status: "local", intent, importPath}`);
     }
   // An entry with no intent words is one the next lookup in kleros-ui.json cannot find by what it does.
   // A note, never a failure, under --build too. Entries init recorded as "existing" (Court's) have none and are skipped.

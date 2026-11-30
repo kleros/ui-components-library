@@ -1037,3 +1037,29 @@ LIST='lint: %s in the files ESLint read (one that names no rule, or a kleros-ui/
   && { $CLI check >o5.txt 2>&1; [[ $? -eq 1 ]]; } && grep -qx 'lint: 1 new (baseline 1):' o5.txt && grep -q '^  src/Named.tsx:3:1 eslint-disable-next-line turns off kleros-ui/no-restricted-syntax ' o5.txt) \
   && echo "gate: 3.11 pilots (G2.2): check lists every eslint-disable comment ESLint reads, on a pass and a failure; one that names no rule, or a kleros-ui/ or better-tailwindcss/ rule, without a reason after \" -- \" fails (no baseline, --build), and a baseline holds an existing app's, failing one more"
 rm -rf "$G"
+
+# 3.11 pilots (G2.4, B5, A K3): the setup check holds each local component to what new writes. A part new made for
+# each kind passes as it is. Then each fails, by name: a flat file registered as local (no folder of its own), a
+# Props type with no JSDoc on a prop, kind data with no <QueryState>, kind form with no <Form> or <FormStack>, and a
+# <Name>PropsX that only starts with the name. Entries recorded as "existing", a folder and a flat file, are skipped.
+G=$(mktemp -d -p "$WORK")
+stubs "$G"
+(cd "$G" && printf "$TOOLS\n" g > package.json && $CLI init >/dev/null && mkdir -p src && cp "$LIB/templates/poc/src/index.css" "$LIB/templates/poc/src/main.tsx" src/ \
+  && for k in ui data form; do $CLI new "Gate${k^}" --kind $k --intent "gate $k" >/dev/null || exit 1; done && $CLI new GateNo --kind ui --intent "gate no" >/dev/null \
+  && $CLI check >o1.txt 2>&1 && grep -qx 'ui:check passed' o1.txt \
+  && mkdir src/components/Legacy && echo 'export const Legacy = () => null;' > src/components/Legacy/Legacy.tsx && echo 'export const Old = () => null;' > src/components/Old.tsx \
+  && echo 'export const Flat = () => null;' > src/components/Flat.tsx \
+  && node -e 'const f = "kleros-ui.json", fs = require("fs"), c = JSON.parse(fs.readFileSync(f, "utf8"));
+c.components.push({ name: "Legacy", status: "existing" }, { name: "Old", status: "existing", file: "src/components/Old.tsx" }, { name: "Flat", status: "local", kind: "ui", intent: ["flat"], importPath: "./components/Flat" });
+fs.writeFileSync(f, JSON.stringify(c, null, 2))' \
+  && sed -i '/^  \/\*\* /d' src/components/GateUi/GateUi.tsx && sed -i 's/QueryState/Fragment/g' src/components/GateData/GateData.tsx \
+  && sed -i 's/FormStack/Stack/g' src/components/GateForm/GateForm.tsx && sed -i 's/GateNoProps/GateNoPropsX/g' src/components/GateNo/GateNo.tsx \
+  && { $CLI check >o2.txt 2>&1; [[ $? -eq 1 ]]; } && grep -q '^ui:check failed (tsc ok, lint ok, css ok, setup 5 problem(s))$' o2.txt \
+  && grep -qxF 'setup: src/components/Flat.tsx: a local component has a folder of its own, src/components/Flat/ with Flat.tsx and index.ts, as npx -p @kleros/ui-components-library kleros-ui new Flat writes it' o2.txt \
+  && grep -qxF "setup: src/components/GateUi/GateUi.tsx: no JSDoc on GateUiProps className: put a /** ... */ line above each prop, as new's scaffold has" o2.txt \
+  && grep -q '^setup: src/components/GateData/GateData.tsx: kind "data" in kleros-ui.json, but it renders no <QueryState> ' o2.txt \
+  && grep -qxF 'setup: src/components/GateForm/GateForm.tsx: kind "form" in kleros-ui.json, but it renders no <Form> or <FormStack>, as new'"'"'s form scaffold does' o2.txt \
+  && grep -qxF "setup: src/components/GateNo/GateNo.tsx: no exported GateNoProps type: export one with JSDoc on each prop, as new's scaffold has" o2.txt \
+  && ! grep -q 'Legacy\|Old' o2.txt) \
+  && echo "gate: 3.11 pilots (G2.4): the setup check holds a local component to what new writes (new's ui, data and form parts pass): a flat file has no folder of its own, a prop with no JSDoc, kind data with no <QueryState> and kind form with no <Form> or <FormStack> fail, by name, and so does a <Name>PropsX; \"existing\" entries are skipped"
+rm -rf "$G"
