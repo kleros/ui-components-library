@@ -960,3 +960,17 @@ UNTIL='; until ui:check passes, npm run build stops at it (AGENTS.md "Existing a
     && $CLI init >/dev/null 2>&1 && { $CLI check >c2.txt 2>&1; [[ -s c2.txt ]]; } && ! grep -q 'set up by hand' c2.txt) \
   && echo "gate: 3.11 pilots (G1.4): init puts the baseline-honouring kleros-ui check in an existing app's build (a prebuild under npm; in front of build with an own prebuild, in a Yarn 4 workspace and with a .yarnrc.yml), names the other build* scripts it left and the CI step, says the build stops at ui:check until it passes, and changes no build that runs the check (nor on a second init); check with no kleros-ui.json says first to run init"
 rm -rf "$G"
+
+# 3.11 pilots (G1.7, B32): create pins a prerelease exactly (a caret on 3.11.0-beta.1 also takes beta.2 and 3.11.0),
+# by default and for the bare package name (which meant "latest", an older release with no kleros-ui); a release
+# keeps ^. theme's set-up hint, which runs where the app may not have the library yet, names this release. The block's
+# in-app commands stay unpinned: npx runs the app's own copy for them, whatever its version.
+G=$(mktemp -d -p "$WORK")
+V=$(node -p "require('$LIB/package.json').version"); OWN=$V; [[ $V == *-* ]] || OWN="^$V"
+spec() { node -p 'require(process.argv[1]).dependencies["@kleros/ui-components-library"]' "$PWD/$1/package.json"; }
+(cd "$G" && $CREATE plain --no-install >/dev/null && $CREATE bare --lib @kleros/ui-components-library --no-install >/dev/null \
+  && [[ "$(spec plain)" == "$OWN" ]] && [[ "$(spec bare)" == "$OWN" ]] && grep -qF 'npx -p @kleros/ui-components-library kleros-ui new <Name>' plain/AGENTS.md \
+  && mkdir hand && cd hand && echo '{"name":"hand"}' > package.json && { $CLI theme >t.txt 2>&1; [[ $? -eq 1 ]]; } \
+  && grep -qF "set the app up with npx -p @kleros/ui-components-library@$V kleros-ui init (create runs it)" t.txt) \
+  && echo "gate: 3.11 pilots (G1.7): create writes $OWN by default and for the bare package name (exact for a prerelease, ^ for a release), theme's set-up hint names @kleros/ui-components-library@$V, and the block's in-app commands stay unpinned"
+rm -rf "$G"

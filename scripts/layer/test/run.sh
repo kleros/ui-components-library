@@ -24,7 +24,7 @@
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd -P)
 REPO=$(cd "$HERE/../../.." && pwd -P)
-EXPECTED=77
+EXPECTED=78
 TSC=$REPO/node_modules/.bin/tsc
 die() { echo "test:layer: $*" >&2; exit 1; }
 [[ -x "$TSC" ]] || die "$TSC is missing: run yarn install first"
@@ -290,7 +290,7 @@ C=$(mktemp -d -p "$WORK")
 (cd "$C" && mkdir "My App" && touch "My App/.prompt.txt" && $CREATE "My App" --no-install >/dev/null \
   && for f in package.json index.html vite.config.ts tsconfig.json eslint.config.js src/main.tsx src/index.css src/App.tsx .gitignore; do [[ -f "My App/$f" ]] || exit 1; done \
   && grep -c "kleros-ui:start" "My App/AGENTS.md" | grep -qx 1 \
-  && node -e 'const p = require(process.argv[1]); process.exit(p.name === "my-app" && p.dependencies["@kleros/ui-components-library"] === "^" + process.argv[2] && p.scripts["ui:check"] ? 0 : 1)' "$C/My App/package.json" "$VERSION" \
+  && node -e 'const p = require(process.argv[1]); process.exit(p.name === "my-app" && p.dependencies["@kleros/ui-components-library"] === (process.argv[2].includes("-") ? "" : "^") + process.argv[2] && p.scripts["ui:check"] ? 0 : 1)' "$C/My App/package.json" "$VERSION" \
   && $CREATE lib-app --lib ./vendor/x.tgz --no-install >/dev/null && grep -q '"@kleros/ui-components-library": "file:../vendor/x.tgz"' lib-app/package.json \
   && $CREATE abs-app --lib "$C/vendor/x.tgz" --no-install >/dev/null && grep -qF "\"@kleros/ui-components-library\": \"file:$C/vendor/x.tgz\"" abs-app/package.json \
   && $CREATE url-app --lib https://example.com/x.tgz --no-install >/dev/null && grep -qF '"@kleros/ui-components-library": "https://example.com/x.tgz"' url-app/package.json \
@@ -298,7 +298,7 @@ C=$(mktemp -d -p "$WORK")
   && ! $CREATE "My App" --no-install >refused.txt 2>&1 && grep -q "src/App.tsx" refused.txt \
   && mkdir src-file && touch src-file/src && ! $CREATE src-file --no-install >sf.txt 2>&1 && grep -qF 'src-file already has src (not a folder)' sf.txt \
   && [[ "$(ls -A src-file)" == "src" ]]) \
-  && echo "gate: create writes the starter into a non-empty folder, names it, sets ^$VERSION (or --lib: a relative path as file: from the app, an absolute path or a URL as given, name@version as the version), runs init, and refuses to overwrite, a file where a folder goes included"
+  && echo "gate: create writes the starter into a non-empty folder, names it, sets $VERSION's own spec (exact for a prerelease, else ^; or --lib: a relative path as file: from the app, an absolute path or a URL as given, name@version as the version), runs init, and refuses to overwrite, a file where a folder goes included"
 rm -rf "$C"
 # (b) After `npm install ./vendor/x.tgz` in an empty folder (all three pilot-4 agents did that): create . merges the
 # starter into that package.json, keeps its library spec and its React, and adds the rest.

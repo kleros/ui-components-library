@@ -794,27 +794,31 @@ const npmName = (dir) =>
 const hasScheme = (s) => /^[a-z][a-z0-9+.-]+:/i.test(s) && !/^file:/i.test(s);
 const isLocalSpec = (s) => !hasScheme(s) && (/^(file:|\.{1,2}[\\/])/.test(s) || isAbsolute(s) || /\.(tgz|tar\.gz)$/.test(s));
 
+// The library spec create writes when none is given: this release, exact when it is a prerelease (^3.11.0-beta.1 would
+// also take 3.11.0-beta.2 and 3.11.0, which the block and the guide were not written for), else a caret range.
+const OWN_SPEC = pkg.version.includes("-") ? pkg.version : `^${pkg.version}`;
 // The library spec for the app's package.json. A relative tarball or folder path becomes file:<path from the app>, as
 // npm itself writes it; an absolute one stays absolute, so the app still finds it after a move. A URL is
 // written as given.
 function libSpec(given, dir) {
   if (given) {
     // The npm install form, `--lib @kleros/ui-components-library@3.11.0`: npm reads a dependency value with a slash as
-    // a folder, so keep only the version or range.
-    if (given === LIB) return "latest";
+    // a folder, so keep only the version or range. The bare name is this release: "latest" can be an older one, which
+    // has no kleros-ui (3.10.0, while 3.11 is in beta).
+    if (given === LIB) return OWN_SPEC;
     if (given.startsWith(`${LIB}@`)) given = given.slice(LIB.length + 1);
     if (!isLocalSpec(given)) return given;
     const path = given.replace(/^file:/, "");
     return isAbsolute(path) ? `file:${path}` : `file:${toPosix(relative(dir, resolve(path))) || "."}`;
   }
   // `npx -p ./vendor/x.tgz kleros-ui create my-app`: npm passes the -p spec in npm_config_package, relative to the folder
-  // npx ran in. Used when it is one URL, or one local path that exists; a registry spec gets ^version below.
+  // npx ran in. Used when it is one URL, or one local path that exists; a registry spec gets OWN_SPEC below.
   const fromNpx = process.env.npm_config_package || "";
   if (fromNpx && !fromNpx.includes("\n")) {
     if (hasScheme(fromNpx)) return fromNpx;
     if (isLocalSpec(fromNpx) && existsSync(resolve(fromNpx.replace(/^file:/, "")))) return libSpec(fromNpx, dir);
   }
-  return `^${pkg.version}`;
+  return OWN_SPEC;
 }
 
 function parseCreate(args) {
@@ -1123,7 +1127,7 @@ function create({ dir: target, lib, install }) {
     const own = join(dir, "node_modules", LIB);
     if (!existsSync(join(own, "package.json")) && (taken(own) || !installedAbove(dir))) {
       console.error(
-        `kleros-ui create: npm install exited 0, but ${LIB} is not installed in ${target}: npm could not use the spec ${spec}. Set ${LIB} in its package.json to a version (e.g. ^${pkg.version}) or to the tarball as file:<path>, then run npm install and npx -p @kleros/ui-components-library kleros-ui init --from-create there.`,
+        `kleros-ui create: npm install exited 0, but ${LIB} is not installed in ${target}: npm could not use the spec ${spec}. Set ${LIB} in its package.json to a version (e.g. ${OWN_SPEC}) or to the tarball as file:<path>, then run npm install and npx -p @kleros/ui-components-library kleros-ui init --from-create there.`,
       );
       process.exit(1);
     }
@@ -1174,7 +1178,7 @@ function installedAbove(dir) {
 // node_modules): it changes that project's package.json, lockfile and node_modules, and `npx -p @kleros/ui-components-library kleros-ui` then runs
 // that copy. Said before anything is written, so the user knows what to undo.
 function warnAncestorInstall(dir, target, lib) {
-  if (lib || existsSync(join(dir, "package.json")) || libSpec(undefined, dir) !== `^${pkg.version}`) return;
+  if (lib || existsSync(join(dir, "package.json")) || libSpec(undefined, dir) !== OWN_SPEC) return;
   const at = PKG_DIR.lastIndexOf(`${sep}node_modules${sep}`);
   if (at < 0 || PKG_DIR.includes(`${sep}_npx${sep}`)) return;
   const root = PKG_DIR.slice(0, at);
@@ -2313,7 +2317,7 @@ function themeScaffold(entry, tokens) {
 function themeCommand(args) {
   if (args.length) throw new Error(`kleros-ui theme: it takes no arguments (got ${args.join(" ")}); the file is the one kleros-ui.json's "theme" names, else ${DEFAULT_THEME}`);
   if (!existsSync("package.json")) throw new Error("kleros-ui theme: run it in the app root (no package.json here)");
-  if (!existsSync(CONFIG)) throw new Error(`kleros-ui theme: no ${CONFIG} here; set the app up with npx -p @kleros/ui-components-library kleros-ui init (create runs it), then run theme`);
+  if (!existsSync(CONFIG)) throw new Error(`kleros-ui theme: no ${CONFIG} here; set the app up with npx -p ${LIB}@${pkg.version} kleros-ui init (create runs it), then run theme`);
   const c = config();
   if (c.theme !== undefined && (typeof c.theme !== "string" || !c.theme.trim()))
     throw new Error(`kleros-ui theme: "theme" in ${CONFIG} is ${JSON.stringify(c.theme)}, not a path; set it to the theme file's path from the app root, such as "${DEFAULT_THEME}", or remove it`);
