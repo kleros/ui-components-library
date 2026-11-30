@@ -991,7 +991,8 @@ counted() {
 # 3.11 pilots (G2.1, B2, A K6): after "ui:check passed", one line says what ran, with counts (the tsconfig, the files
 # ESLint read in its folders, the stylesheets, the local components, the findings the baseline holds) and what the
 # check cannot see, and sends the agent to agent/REVIEW.md. A failure ends with the total per check, under --build
-# too. tsc and ESLint report through their counts with no baseline as well, as the CSS scan does.
+# too. tsc and ESLint report through their counts with no baseline as well, as the CSS scan does, tsc's indented
+# explanation lines under their error.
 G=$(mktemp -d -p "$WORK")
 counted "$G"
 RAN='ui:check ran tsc (tsconfig.json), ESLint on src/ (%s), the CSS scan (%s) and the setup check (0 local components in kleros-ui.json)%s. Not checked: the right part for each role, the look, keyboard use: then go through node_modules/@kleros/ui-components-library/agent/REVIEW.md.'
@@ -1001,9 +1002,9 @@ TOTALS='totals: tsc 1 new error, lint 3 new errors, css 1 new finding, setup 0 p
   && $CLI check >o1.txt 2>&1 && grep -qx 'ui:check passed' o1.txt && grep -qxF "$(printf "$RAN" "0 files, 0 eslint-disable comments" "1 stylesheet" "")" o1.txt && ! grep -q 'totals' o1.txt \
   && node -e 'const m = (line, ruleId, message) => ({ ruleId, severity: 2, line, column: 1, message });
 console.log(JSON.stringify([{ filePath: process.cwd() + "/src/App.tsx", messages: [m(1, "kleros-ui/no-restricted-syntax", "Raw <button>."), m(2, "kleros-ui/no-restricted-syntax", "Raw <button>."), m(3, "better-tailwindcss/no-restricted-classes", "Palette colour.")] }]))' > eslint-out.json \
-  && echo "$TSC_ERR" > tsc-out.txt && printf '.x { margin: 0; }\n' > src/extra.css \
+  && printf '%s\n' "$TSC_ERR" "  The types of 'a.b' are incompatible between these types." > tsc-out.txt && printf '.x { margin: 0; }\n' > src/extra.css \
   && { $CLI check >o2.txt 2>&1; [[ $? -eq 1 ]]; } && grep -qx 'ui:check failed (tsc failed, lint failed, css failed, setup 0 problem(s))' o2.txt \
-  && [[ "$(tail -1 o2.txt)" == "ui:check $TOTALS" ]] && grep -qx 'tsc: 1 new (baseline 0):' o2.txt && grep -qxF "  $TSC_ERR" o2.txt \
+  && [[ "$(tail -1 o2.txt)" == "ui:check $TOTALS" ]] && grep -qx 'tsc: 1 new (baseline 0):' o2.txt && grep -qxF "  $TSC_ERR" o2.txt && grep -qxF "    The types of 'a.b' are incompatible between these types." o2.txt \
   && grep -qx 'lint: 2 new (baseline 0):' o2.txt && grep -qx '  src/App.tsx:3:1 Palette colour. (better-tailwindcss/no-restricted-classes)' o2.txt && ! grep -q '^ui:check ran' o2.txt \
   && { $CLI check --build >o3.txt 2>&1; [[ $? -eq 1 ]]; } && grep -qx "kleros-ui check --build $TOTALS" o3.txt \
   && $CLI baseline >/dev/null && $CLI check >o4.txt 2>&1 && grep -qx 'ui:check passed' o4.txt \

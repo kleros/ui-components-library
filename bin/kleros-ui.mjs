@@ -2644,13 +2644,20 @@ function tscCounts() {
   const counts = {};
   const messages = {};
   const unlocated = [];
+  // tsc's explanation of an error is the indented lines under it: printed with it, kept out of its key.
+  let last = null;
   for (const line of (r.stdout || "").split("\n")) {
+    if (last && /^\s+\S/.test(line)) {
+      last[last.length - 1] += `\n  ${line}`;
+      continue;
+    }
+    last = null;
     if (/^error TS\d+: /.test(line)) unlocated.push(line);
     const m = line.match(/^(.+?)\(\d+,\d+\): error (TS\d+): (.*)$/);
     if (!m) continue;
     const key = tscKey(`${m[1]}|${m[2]}|${m[3]}`);
     counts[key] = (counts[key] || 0) + 1;
-    (messages[key] ||= []).push(line);
+    (last = messages[key] ||= []).push(line);
   }
   // An error with no file position (TS5083, a missing file in "extends"; TS2688; TS6059) is the tsconfig's, with no
   // file to count it under: never baselined, so check fails on it and baseline refuses, beside located errors too.
@@ -2747,6 +2754,7 @@ function cssCheck(base, css, { build = false } = {}) {
   if (base && !base.css) {
     const n = total(css.counts);
     if (n) console.log(`css: ${plural(n, "finding")} in the app's CSS, not failing: ${BASELINE} predates the CSS scan. Run npm run ui:baseline once; check then fails on new ones.`);
+    fresh.css = 0;
     return found;
   }
   return newAgainst("css", base?.css || {}, css) && found;
