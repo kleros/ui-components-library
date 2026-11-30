@@ -145,7 +145,7 @@ const defaultConfig: IConfig = {
     disableFileName: true,
   },
   pdfZoom: {
-    defaultZoom: 0.8,
+    defaultZoom: 1,
     zoomJump: 0.1,
   },
   pdfVerticalScrollByDefault: true,
