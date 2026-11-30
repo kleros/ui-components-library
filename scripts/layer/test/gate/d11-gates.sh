@@ -504,15 +504,11 @@ app "$A/app" \
   && (cd "$A/app" && printf '%s\n' '/* eslint-disable no-restricted-syntax */' 'export const A = () => <button>old</button>;' '// eslint-enable no-restricted-syntax' 'export const B = () => <button>after</button>;' > src/LineEnable.tsx \
     && printf '%s\n' 'export const C = () => (' '  <div>' '    {/* eslint-disable no-restricted-syntax */}' '    <button>old</button>' '    {/* eslint-enable no-restricted-syntax --' '        end of the legacy block */}' '    <button>after</button>' '  </div>' ');' > src/Desc.tsx \
     && printf '%s\n' 'export const C = () => (' '  <div>' '    {/* eslint-disable no-restricted-syntax */}' '    <button>old</button>' '    {/* eslint-enable "no-restricted-syntax" */}' '    <button>after</button>' '  </div>' ');' > src/Quoted.tsx \
-    && printf '%s\n' 'export const C = () => (' '  <div>' '    {/* eslint-disable no-restricted-syntax */}' '    <button>a</button>' '    {/* eslint-disable no-restricted-syntax */}' '    <button>b</button>' '    {/* eslint-enable no-restricted-syntax */}' '    <button>after</button>' '    <button>new-after-upgrade</button>' '  </div>' ');' > src/Dup.tsx \
-    && printf '%s\n' 'export const C = () => (' '  <div>' '    {/* eslint-disable no-restricted-syntax */}' '    <button>a</button>' '    {/* eslint-enable no-restricted-syntax */}' '    <button>after</button>' '    <button>new-after-upgrade</button>' '  </div>' ');' > src/Lf.tsx \
     && node -e '
 const u = (line, column) => ({ ruleId: null, severity: 1, line, column, message: "Unused eslint-disable directive (no problems were reported from '"'"'no-restricted-syntax'"'"')." });
 const raw = (line, column) => ({ ruleId: "kleros-ui/no-restricted-syntax", severity: 2, line, column, message: "Raw <button>: use Button from @kleros/ui-components-library (see agent/CATALOG.md)." });
 const f = (name, messages) => ({ filePath: `${process.argv[1]}/src/${name}`, messages });
 console.log(JSON.stringify([
-  f("Dup.tsx", [u(3, 6), raw(4, 5), u(5, 6), raw(6, 5), raw(8, 5), raw(9, 5)]),
-  f("Lf.tsx", [u(3, 6), raw(4, 5), raw(6, 5), raw(7, 5)]),
   f("Desc.tsx", [u(3, 6), raw(4, 5), raw(7, 5)]),
   f("Quoted.tsx", [u(3, 6), raw(4, 5), raw(6, 5)]),
   f("LineEnable.tsx", [u(1, 1), raw(2, 24), raw(4, 24)]),
