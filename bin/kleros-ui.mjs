@@ -763,9 +763,11 @@ function init({ fromCreate = false } = {}) {
     console.log(`kleros-ui: the lint preset's Tailwind rules need ${TW_PLUGIN} as a devDependency; npm run ui:check fails until it is there`);
   if (!fromCreate) {
     for (const l of build.lines) console.log(l);
-    console.log(
-      `kleros-ui: in an existing app, run \`npm run ui:baseline\` once, so check holds only new code to the look${build.runs ? `; until ui:check passes, npm run build stops at it (AGENTS.md ${EXISTING_APPS} has the setup steps)` : ""}`,
-    );
+    // Not in an app create made (init run again there), where ui:baseline refuses.
+    if (!buildIgnoresBaseline(pj.scripts))
+      console.log(
+        `kleros-ui: in an existing app, run \`npm run ui:baseline\` once, so check holds only new code to the look${build.runs ? `; until ui:check passes, npm run build stops at it (AGENTS.md ${EXISTING_APPS} has the setup steps)` : ""}`,
+      );
     console.log(readGuide(libPath()));
   }
 }
@@ -946,6 +948,8 @@ const taken = (p) => {
 const BUILD_CHECK = /\bkleros-ui check --build\b/;
 const UI_CHECK = /\bkleros-ui check\b|\bui:check\b/;
 const scriptText = (s) => (typeof s === "string" ? s : "");
+// A build or prebuild that runs `kleros-ui check --build` (create's) ignores the baseline: ui:baseline refuses there.
+const buildIgnoresBaseline = (s) => [s?.build, s?.prebuild].map(scriptText).some((t) => BUILD_CHECK.test(t));
 const validScripts = (s) =>
   Object.fromEntries(Object.entries(s && typeof s === "object" && !Array.isArray(s) ? s : {}).filter(([, v]) => typeof v === "string" && v.trim()));
 
@@ -2663,6 +2667,15 @@ function tscCounts() {
 }
 const total = (counts) => Object.values(counts).reduce((a, b) => a + b, 0);
 function baseline() {
+  // An app create made has nothing old to baseline, and its build's check --build ignores a baseline, so one would turn
+  // ui:check green while npm run build still fails. The signal is the build itself, so an app wired that way by hand is
+  // refused for the same reason.
+  if (buildIgnoresBaseline(readJson("package.json", null)?.scripts)) {
+    console.error(
+      "kleros-ui baseline: this app's build runs kleros-ui check --build (as create wires a new app), which ignores the baseline, so a baseline would make ui:check pass while npm run build still fails. A new app has nothing old to baseline: fix what ui:check lists. Nothing was recorded.",
+    );
+    process.exit(1);
+  }
   // check fails on a lintDirs folder that is not there, so a baseline without it would hold too little.
   const targets = lintTargets();
   if (targets.missing.length) {

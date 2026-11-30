@@ -422,7 +422,8 @@ rm -rf "$Z"
 # copy, with a stub npm first in PATH, so no network. (a) The stub installs the library (a link to the pack): create
 # runs init from that copy and exits 0. (b) It exits 0 and installs nothing: create says the library is not installed.
 # (c) It exits 1: create gives the install-failed hint. (d) With only node in PATH, create, check and baseline exit 1
-# and name npm or npx, with no stack and no hint about the library spec.
+# and name npm or npx, with no stack and no hint about the library spec. (baseline runs with the starter's build taken
+# out: in an app whose build runs check --build it refuses first, G2.5.)
 K=$(mktemp -d -p "$WORK")
 mkdir -p "$K/ok" "$K/none" "$K/fail" "$K/only"
 printf '#!/bin/sh\necho "npm $*" > npm-args.txt\nmkdir -p node_modules/@kleros && ln -s "%s" node_modules/@kleros/ui-components-library\n' "$LIB" > "$K/ok/npm"
@@ -438,7 +439,9 @@ ONLY="env -u npm_config_package PATH=$K/only node $LIB/bin/kleros-ui.mjs"
   && { PATH="$K/fail:$PATH" $CREATE c >c.txt 2>&1; [[ $? -eq 1 ]]; } && grep -q "^kleros-ui create: npm install failed in c; the starter's files are in place" c.txt \
   && { $ONLY create d >d.txt 2>&1; [[ $? -eq 1 ]]; } && grep -q '^kleros-ui create: could not start npm (ENOENT), so nothing was installed in d' d.txt \
   && ! grep -q 'not on the registry' d.txt && [[ -f d/src/App.tsx ]] \
-  && (cd a && { $ONLY check >../e.txt 2>&1; [[ $? -eq 1 ]]; } && { $ONLY baseline >../f.txt 2>&1; [[ $? -eq 1 ]]; } && [[ ! -e kleros-ui-baseline.json ]]) \
+  && (cd a && { $ONLY check >../e.txt 2>&1; [[ $? -eq 1 ]]; } \
+    && node -e 'const fs = require("fs"), p = JSON.parse(fs.readFileSync("package.json", "utf8")); delete p.scripts.build; fs.writeFileSync("package.json", JSON.stringify(p))' \
+    && { $ONLY baseline >../f.txt 2>&1; [[ $? -eq 1 ]]; } && [[ ! -e kleros-ui-baseline.json ]]) \
   && grep -q '^kleros-ui: could not start npx (ENOENT), so tsc did not run' e.txt && grep -q '^kleros-ui: could not start npx (ENOENT), so eslint did not run' e.txt \
   && grep -q '^ui:check failed (tsc failed, lint failed, ' e.txt \
   && grep -q '^kleros-ui: could not start npx (ENOENT), so eslint did not run' f.txt && grep -q '^kleros-ui baseline: ESLint and tsc failed (above). Nothing was recorded.' f.txt \
@@ -1062,4 +1065,23 @@ fs.writeFileSync(f, JSON.stringify(c, null, 2))' \
   && grep -qxF "setup: src/components/GateNo/GateNo.tsx: no exported GateNoProps type: export one with JSDoc on each prop, as new's scaffold has" o2.txt \
   && ! grep -q 'Legacy\|Old' o2.txt) \
   && echo "gate: 3.11 pilots (G2.4): the setup check holds a local component to what new writes (new's ui, data and form parts pass): a flat file has no folder of its own, a prop with no JSDoc, kind data with no <QueryState> and kind form with no <Form> or <FormStack> fail, by name, and so does a <Name>PropsX; \"existing\" entries are skipped"
+rm -rf "$G"
+
+# 3.11 pilots (G2.5, B56): ui:baseline refuses, records nothing and exits 1 in an app whose build or prebuild runs
+# kleros-ui check --build, which ignores the baseline: create's starter build, and the prebuild create adds beside a
+# folder's own build. So ui:check keeps failing there until the findings are fixed, and init run again there no longer
+# says to run it. In an app init set up (a build with the baseline-honouring kleros-ui check), it records as before.
+G=$(mktemp -d -p "$WORK")
+mkdir -p "$G/merged" && echo '{"name":"merged","scripts":{"build":"vite build"}}' > "$G/merged/package.json"
+stubs "$G/own"
+REFUSE="kleros-ui baseline: this app's build runs kleros-ui check --build (as create wires a new app), which ignores the baseline, so a baseline would make ui:check pass while npm run build still fails. A new app has nothing old to baseline: fix what ui:check lists. Nothing was recorded."
+ONCE='run `npm run ui:baseline` once'
+(cd "$G" && $CREATE app --no-install >/dev/null 2>&1 && (cd merged && $CREATE . --no-install >/dev/null 2>&1) \
+  && node -e 'process.exit(require(process.argv[1]).scripts.prebuild === "kleros-ui check --build" ? 0 : 1)' "$G/merged/package.json" \
+  && for d in app merged; do (cd $d && { $CLI baseline >b.txt 2>&1; [[ $? -eq 1 ]]; } && grep -qxF "$REFUSE" b.txt && [[ ! -e kleros-ui-baseline.json ]]) || exit 1; done \
+  && (cd app && $CLI init >i.txt 2>&1 && ! grep -qF "$ONCE" i.txt) \
+  && cd own && printf '{"name":"own","type":"module","scripts":{"build":"vite build"},"devDependencies":{"tailwindcss":"^4.1.0"}}\n' > package.json && echo '{}' > package-lock.json \
+  && $CLI init >i.txt 2>&1 && grep -qF "$ONCE" i.txt && mkdir -p src && cp "$LIB/templates/poc/src/index.css" "$LIB/templates/poc/src/main.tsx" src/ \
+  && $CLI baseline >b.txt 2>&1 && [[ -f kleros-ui-baseline.json ]]) \
+  && echo "gate: 3.11 pilots (G2.5): ui:baseline refuses (exit 1, nothing recorded) where the build or prebuild runs kleros-ui check --build (create's starter build and its prebuild beside an own build), and init run again there does not suggest it; an app init set up still records one"
 rm -rf "$G"
