@@ -1657,6 +1657,12 @@ function entryFindings(blocks, { outside = null, theme = null, file = "", scanne
   let themeImports = 0;
   let themeSeen = false; // the theme file's import came before, in this file (the first theme.css import before it is
   // themeImport's order finding; a second one after it is this file's own)
+  // The blocks around b, outermost first, as "@layer x > @media y"; with `at`, the at-rules only.
+  const parents = (b, at = false) => {
+    const out = [];
+    for (let p = b.parent; p; p = p.parent) if (!at || atName(p.prelude)) out.unshift(shortSel(p.prelude));
+    return out.join(" > ");
+  };
   // What follows an @import's target: its layer(), supports() or media condition, or "" for a plain import.
   const condition = (b) => b.prelude.replace(/^@import\s+(?:url\(\s*)?(?:"[^"]*"|'[^']*'|[^\s"');]+)\s*\)?/i, "").trim();
   // Why an @import of the theme file is a finding, or null when it is the one the entry should have.
@@ -1666,11 +1672,8 @@ function entryFindings(blocks, { outside = null, theme = null, file = "", scanne
     // The block walk treats a grouping at-rule as transparent, so an import inside @layer components { } would pass.
     // Tailwind builds that as @layer components.base, which beats the library's :root.dark, so a light-only value leaks
     // into dark mode; inside @media print or @supports the theme applies only where that condition holds.
-    if (b.parent) {
-      const outer = [];
-      for (let p = b.parent; p; p = p.parent) outer.unshift(shortSel(p.prelude));
-      return `@import "${target}" inside ${outer.join(" > ")}: import the theme file at the top level of the entry, right after @import "${LIB_THEME}";. Inside another layer it beats the library's dark values, so a light value leaks into dark mode, and inside @media or @supports it applies only where that condition holds.`;
-    }
+    if (b.parent)
+      return `@import "${target}" inside ${parents(b)}: import the theme file at the top level of the entry, right after @import "${LIB_THEME}";. Inside another layer it beats the library's dark values, so a light value leaks into dark mode, and inside @media or @supports it applies only where that condition holds.`;
     if (libThemeAt === undefined)
       return `@import "${target}" in a Tailwind entry that does not import ${LIB_THEME}: add @import "${LIB_THEME}"; after the tailwindcss import, and the theme file's import right after it.`;
     if (b.at < libThemeAt) return `@import "${target}" comes before @import "${LIB_THEME}", so the library's values win over the theme's: move it to the line right after that import.`;
@@ -1687,11 +1690,7 @@ function entryFindings(blocks, { outside = null, theme = null, file = "", scanne
   // they load only where that condition holds.
   const libThemeImport = (b) => {
     const plain = `import the library's theme.css at the top level, plainly, without a layer, media or supports condition, as the guide writes it: @import "${LIB_THEME}";. In another layer its values leave @layer base, so the theme no longer works as written: in a later layer they beat the theme file's, and in one nested in @layer base the theme's light-only values beat the library's dark ones. Under @media or @supports they load only where that condition holds.`;
-    if (b.parent) {
-      const outer = [];
-      for (let p = b.parent; p; p = p.parent) outer.unshift(shortSel(p.prelude));
-      return `@import "${LIB_THEME}" inside ${outer.join(" > ")}: ${plain}`;
-    }
+    if (b.parent) return `@import "${LIB_THEME}" inside ${parents(b)}: ${plain}`;
     // Tailwind's theme(static) or theme(inline) option changes how @theme variables are emitted, not their layer.
     const rest = condition(b).replace(/(?:^|\s)theme\([^)]*\)(?=\s|$)/gi, " ").trim();
     return rest ? `@import "${LIB_THEME}" ${shortSel(rest)}: ${plain}` : null;
@@ -1704,9 +1703,8 @@ function entryFindings(blocks, { outside = null, theme = null, file = "", scanne
     return false;
   };
   const inside = (b) => {
-    const names = [];
-    for (let p = b.parent; p; p = p.parent) if (atName(p.prelude)) names.unshift(shortSel(p.prelude));
-    return names.length ? ` (in ${names.join(" > ")})` : "";
+    const names = parents(b, true);
+    return names ? ` (in ${names})` : "";
   };
   const viaLink = (target) =>
     `@import "${target}" in ${file}, a stylesheet the Tailwind entry ${link} imports on its way to tailwindcss: import it from ${link} itself, where its order against the theme is checked.`;
