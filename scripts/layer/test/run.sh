@@ -234,7 +234,7 @@ printf '%s\n' '+  el.style.setProperty("--klerosUIComponentsPrimaryBlue", "#05a"
   && [[ "$(cd "$WORK/upgrade" && sh -c "$UPGRADE_GREP" | cut -d: -f2 | tr '\n' ' ')" == "1 3 6 " ]] \
   && awk '/^## 1\./ { on = 1; next } /^## / { on = 0 } on' "$LIB/agent/REVIEW.md" | grep -q 'eslint.config.\*.*`\.mts`' \
   && awk '/^## 1\./ { on = 1; next } /^## / { on = 0 } on' "$LIB/agent/REVIEW.md" | grep -qF 'kleros-ui.eslint.config.mjs' \
-  && grep -q "^## Existing apps$" "$LIB/agent/AGENTS.md" && grep -q "Tailwind 3 or 4.0: move to 4.1.17 or later" "$LIB/agent/EXISTING-APPS.md" \
+  && grep -q "agent/EXISTING-APPS.md" "$LIB/agent/AGENTS.md" && grep -q "Tailwind 3 or 4.0: move to 4.1.17 or later" "$LIB/agent/EXISTING-APPS.md" \
   && echo "gate: d.11 (DO-1, DO-5, CL-B1-1, D2-2; r3 fix D3-2, D3-4, S3-1): AGENTS.md and REVIEW.md part 3 name a token set from code (style.setProperty) or by a class ([--token:...]), and part 3's command, run as printed in the app's folder, lists those added lines and skips var() and bg-(--token) uses; part 1 gives the hoisted @source an existing app writes and names the .ts and .mts lint configs init manages; EXISTING-APPS.md tells an app whose eslint-disable comments name the core ids about them, and its grep, run as printed, lists the old-id disable, its eslint-enable and a mixed line, and skips rewritten ones; Existing apps sets Tailwind 4.1.17 as the floor"
 rm -rf "$WORK/diff.txt" "$WORK/upgrade"
 (cd "$T" && ! $CLI find progress bar >find.txt 2>&1 && grep -q '^usage: kleros-ui create' find.txt && ! grep -q '^    at ' find.txt \

@@ -126,7 +126,8 @@ const hasStorybook = (pj = readJson("package.json", {})) =>
   Object.keys(deps(pj)).some((n) => n === "storybook" || n.startsWith("@storybook/")) ||
   (existsSync(".storybook") && statSync(".storybook").isDirectory());
 // The guide's section for an existing app, as the messages name it.
-const EXISTING_APPS = 'AGENTS.md "Existing apps"';
+// The existing-app steps, as a path from the app's folder (libPath is defined below; it is only called at run time).
+const existingApps = () => `${libPath()}/agent/EXISTING-APPS.md`;
 
 // Where the block says the library is. create --no-install from the npx cache sets it to the path the library will
 // have once the app installs it, instead of the cache's own path.
@@ -227,20 +228,18 @@ function block() {
     ...(hasTailwind()
       ? []
       : [
-          `${NO_TAILWIND_STEP} (tailwindcss is not in package.json): add it first, with the steps in ${lib}/agent/${EXISTING_APPS}. \`npm run ui:check\` fails until it is there. The app's existing styled-components code and CSS stay as they are; new UI is Tailwind only.`,
+          `${NO_TAILWIND_STEP}: add it first, with the steps in ${existingApps()}. The existing styled-components code and CSS stay; new UI is Tailwind only.`,
         ]),
     `1. Before writing any UI piece, look it up in ${lib}/agent/CATALOG.md and in kleros-ui.json. Use or compose what is there; never hand-roll a near-copy.`,
-    // The guide's whole reuse rule (AGENTS.md "Workflow", step 2), not only "Not there: new".
-    `2. Not there, or a piece you show in two or more places (a COMPOSE included): make it one named component with \`${NPX} new <Name> --kind ui|data|form --intent "words"\` (or the steps in ${lib}/agent/NEW-COMPONENT.md), fill it in, and use that component in each place. Don't copy the markup. --intent takes what someone would search for, comma-separated.`,
-    // The theme file is the one stylesheet besides the entry, and the theme import the one line the entry
-    // gains (rule 4).
-    `3. Tailwind only: utility classes in className, and Stack/Inline/Grid/Section/Page/FormStack from /kit for layout. No CSS of your own: the Tailwind entry (kleros-ui.json "cssEntry"; src/index.css in a new app) stays as create (or ${EXISTING_APPS}) wrote it, plus the theme import of rule 4, and no other .css (the theme file aside), <style> or CSS-in-JS; inline style only for a computed size. Spacing steps ${STEPS} only; no arbitrary values.`,
-    // Apps bring their own themes, so a token is redefined in one supported place: the theme file.
-    `4. Colour: klerosUIComponents* tokens or a StatusBadge tone. No palette classes, no hex (in .css files too), no dark: overrides (.dark flips tokens). A new look is a theme: \`${NPX} theme\` writes the app's one theme file (src/theme.css; kleros-ui.json "theme" names it) and imports it. It is the only place to redefine a --klerosUIComponents* token, hex values included: inside its \`@layer base\`, on :root (light) and :root.dark (dark), with the library's own token names only. Nowhere else.`,
+    // The guide's reuse rule (AGENTS.md "Workflow", step 2).
+    `2. Not there, or shown in two or more places: make one component with \`${NPX} new <Name> --kind ui|data|form --intent "search words, comma-separated"\` and use it in each place.`,
+    `3. Tailwind only: utility classes in className, and the kit's layout parts (Stack, Inline, Grid, Section, Page, FormStack). No CSS of your own: no stylesheet besides the Tailwind entry and the one theme file, no <style>, no CSS-in-JS; inline style only for a computed size. Spacing steps ${STEPS} only; no arbitrary values.`,
+    // Apps bring their own themes, so a token is set in one supported place: the theme file.
+    `4. Colour: klerosUIComponents* tokens or a StatusBadge tone. No palette classes, no hex, no dark: overrides. The app's own colours: \`${NPX} theme\` writes the one theme file, the only place to set a token.`,
     "5. Every data view, real or mock: QueryState (a mock passes isLoading={false}; no fake delay or error). Forms: core fields' label/variant/message, Button isLoading, AlertMessage for the result.",
-    "6. Don't invent tokens or a palette. If the scale lacks a value, say so in your summary.",
-    `7. API, shapes, traps: ${lib}/agent/AGENTS.md. Look: ${lib}/agent/LOOK.md. Catalogue: ${lib}/agent/CATALOG.md.`,
-    "8. Done = `npm run ui:check` passes (tsc, lint, the app's CSS, setup). Lint messages name the token or component to use.",
+    "6. Never invent a token, a palette or a spacing value. When a part or the scale cannot do what you need, say so in your summary.",
+    `7. The guide: ${lib}/agent/AGENTS.md (read it whole before your first UI task). The look: ${lib}/agent/LOOK.md.`,
+    "8. Done = `npm run ui:check` passes. Fix what it lists; its messages name what to use.",
     END,
   ].join("\n");
 }
@@ -527,7 +526,7 @@ function wireLint(pj, { fromCreate = false } = {}) {
     console.log(
       current
         ? `kleros-ui: left your ${current} as it is and wrote ${file}, which imports it and adds the Kleros UI preset. ui:check and ui:baseline lint with ${file}; the app's own lint (${current}) does not report the preset's rules`
-        : `kleros-ui: wrote ${file}, which ui:check and ui:baseline lint with: the Kleros UI preset${parser ? `, with the TypeScript parser from ${parser}` : ""}. There is no eslint.config.* here, so the app's own lint (a .eslintrc* or a config in a folder above) stays as it was, and its rules are not part of ui:check unless ${file} imports them as app (agent/${EXISTING_APPS})`,
+        : `kleros-ui: wrote ${file}, which ui:check and ui:baseline lint with: the Kleros UI preset${parser ? `, with the TypeScript parser from ${parser}` : ""}. There is no eslint.config.* here, so the app's own lint (a .eslintrc* or a config in a folder above) stays as it was, and its rules are not part of ui:check unless ${file} imports them as app (agent/${existingApps()})`,
     );
     return file;
   } else if (current) {
@@ -629,13 +628,14 @@ function workspaceRoot(pj) {
 // init wires the check into an existing app's build, with the check that honours the baseline (`kleros-ui check`, not
 // --build), so findings ui:baseline recorded do not stop the build. It goes in front of build itself, which every
 // package manager runs (Yarn 2+ and --ignore-scripts run no prebuild); an own prebuild is kept. A build that already
-// runs the check is left as it is, and so are the other build* scripts, which init names.
+// runs the check is left as it is, and so is one whose prebuild runs it (create adds that prebuild when it keeps an
+// app's own build), so no build runs the check twice. The other build* scripts are left too, and init names them.
 // The lines init prints about it, and whether npm run build runs the check now.
 function wireBuild(scripts) {
   const b = scriptText(scripts.build);
   const lines = [];
   if (!b.trim()) lines.push("kleros-ui: no build script here, so no build runs ui:check");
-  else if (!UI_CHECK.test(b)) {
+  else if (!UI_CHECK.test(b) && !UI_CHECK.test(scriptText(scripts.prebuild))) {
     scripts.build = `kleros-ui check && ${b}`;
     lines.push('kleros-ui: put "kleros-ui check && " in front of your build script, so npm run build runs ui:check first');
   }
@@ -691,7 +691,7 @@ function init({ fromCreate = false } = {}) {
   // init adds no packages and leaves the build config alone; the block's step 0 and ui:check say what
   // is missing.
   if (!hasTailwind(pj))
-    console.log(`kleros-ui: this app has no Tailwind (tailwindcss is not in package.json). Add it first: ${libPath()}/agent/${EXISTING_APPS}. npm run ui:check fails until it is there.`);
+    console.log(`kleros-ui: this app has no Tailwind (tailwindcss is not in package.json). Add it first: ${existingApps()}. npm run ui:check fails until it is there.`);
   const react = reactProblems();
   if (react.length) console.log(`kleros-ui: warning: ${reactProblem(react)}. npm run ui:check fails until the app is on React 18.`);
   // As check finds it: from the app's copy of the library, so a plugin a workspace root declares counts. Before the app
@@ -703,7 +703,7 @@ function init({ fromCreate = false } = {}) {
     // Not in an app create made (init run again there), where ui:baseline refuses.
     if (!buildIgnoresBaseline(pj.scripts))
       console.log(
-        `kleros-ui: in an existing app, run \`npm run ui:baseline\` once, so check holds only new code to the look${build.runs ? `; until ui:check passes, npm run build stops at it (${EXISTING_APPS} has the setup steps)` : ""}`,
+        `kleros-ui: in an existing app, run \`npm run ui:baseline\` once, so check holds only new code to the look${build.runs ? `; until ui:check passes, npm run build stops at it (${existingApps()} has the setup steps)` : ""}`,
       );
     console.log(readGuide(libPath()));
   }
@@ -1319,7 +1319,7 @@ function newComponent({ name, kind, intent }) {
   const words = intent ? ` with the intent words ${intent.map((w) => JSON.stringify(w)).join(", ")}` : "";
   console.log(`kleros-ui: created ${dir}/ (${written.sort((a, b) => order(a) - order(b)).join(", ")}) and a ${CONFIG} entry${words}.${stories ? "" : " No stories: this app has no Storybook."}`);
   if (react) console.log(`kleros-ui: ${name}.tsx starts with ${react}, since ${tsProject()} (or a config it extends) sets "jsx": "react", which needs React in scope.`);
-  if (!hasTailwind()) console.log(`kleros-ui: this app has no Tailwind yet, and the scaffold's classes need it: ${libPath()}/agent/${EXISTING_APPS}.`);
+  if (!hasTailwind()) console.log(`kleros-ui: this app has no Tailwind yet, and the scaffold's classes need it: ${existingApps()}.`);
   // The fill-in rules agents dropped when they rewrote a scaffold whole (NEW-COMPONENT.md, "Fill in"), with the kind's own part.
   const part = { data: ", and QueryState (loading, empty and error)", form: ", and FormStack with Button isLoading" }[kind] ?? "";
   console.log(
@@ -2569,7 +2569,7 @@ function baseline() {
   console.log(
     `kleros-ui: recorded ${total(lint.counts)} existing lint errors (ESLint on ${dirNames(targets.dirs)}), ${total(tsc.counts)} type errors and ${total(css.counts)} CSS findings in ${BASELINE}; check now fails only on new ones`,
   );
-  // AGENTS.md "Existing apps" ends with ui:baseline after adding Tailwind: the block's step 0 goes with it.
+  // agent/EXISTING-APPS.md ends with ui:baseline after adding Tailwind: the block's step 0 goes with it.
   if (staleTailwindStep()) {
     writeBlock("AGENTS.md");
     console.log(`kleros-ui: rewrote the AGENTS.md block, which ${hasTailwind() ? "still said this app has no Tailwind" : "lacked the step that says this app has no Tailwind"}`);
@@ -2671,7 +2671,7 @@ async function sourceProblems(notes = []) {
     const compiler = await tailwind.compile(css, { base: resolve(from), from: resolve(entry), onDependency() {} });
     if (!Array.isArray(compiler.sources)) {
       notes.push(
-        `${entry}: this app's Tailwind is ${r("tailwindcss/package.json").version}, and check needs 4.1 or later to ask it which files it scans, so it did not check the kit's. Before 4.1, an @source on a folder in node_modules (the starter's line) scans none of it, and the build leaves out the kit's classes. Move to tailwindcss@^4.1.17 and @tailwindcss/vite@^4.1.17 (the lint plugin's floor; ${EXISTING_APPS})`,
+        `${entry}: this app's Tailwind is ${r("tailwindcss/package.json").version}, and check needs 4.1 or later to ask it which files it scans, so it did not check the kit's. Before 4.1, an @source on a folder in node_modules (the starter's line) scans none of it, and the build leaves out the kit's classes. Move to tailwindcss@^4.1.17 and @tailwindcss/vite@^4.1.17 (the lint plugin's floor; ${existingApps()})`,
       );
       return problems;
     }
@@ -2703,7 +2703,7 @@ async function sourceProblems(notes = []) {
     const named = given.some((g) => resolve(from, g) === lib);
     const nots = [...text.matchAll(/@source\s+not\s+("[^"]*"|'[^']*')/g)].map((m) => `@source not ${m[1]}`);
     const not = nots.length && `@source not takes the files it names out of that scan (${nots.join(", ")}): delete or narrow any that covers the library`;
-    const add = `Add @source "${toPosix(relative(resolve(from), lib))}"; (the starter's line, with the path from ${from}/ to the library; ${EXISTING_APPS})`;
+    const add = `Add @source "${toPosix(relative(resolve(from), lib))}"; (the starter's line, with the path from ${from}/ to the library; ${existingApps()})`;
     const upper = [...new Set([...text.matchAll(/@source\b/gi)].map((m) => m[0]).filter((s) => s !== "@source"))];
     problems.push(
       `${entry}: ${all && !named ? "no @source reaches the library" : `the @source lines reach ${all ? "none" : "only part"} of the library's kit`}, so Tailwind leaves out the kit's classes (layout, rows, gutters): the app's own Tailwind, run on this entry, does not scan ${all ? "any" : `${missed.length}`} of the kit's ${kit.length} files in ${toPosix(relative(".", kitDir))}/ (${missed.join(", ")}). ${named && not ? not : [add, not].filter(Boolean).join(". ")}${upper.length ? `. ${upper.join(", ")} is not read by Tailwind, which reads @source in lower case only` : ""}`,
@@ -2806,7 +2806,7 @@ function styleOrder(entry, notes) {
   const importers = [...known].filter((f) => specs(f).some((s) => isEntry(f, s))).sort();
   if (!importers.length) {
     notes.push(
-      `no script imports ${entry} (the Tailwind entry) by a relative path, so check could not tell whether ${LIB_STYLE} comes before it. The JS entry (src/main.tsx in the starter) imports "${LIB_STYLE}" first, then the Tailwind entry (${EXISTING_APPS})`,
+      `no script imports ${entry} (the Tailwind entry) by a relative path, so check could not tell whether ${LIB_STYLE} comes before it. The JS entry (src/main.tsx in the starter) imports "${LIB_STYLE}" first, then the Tailwind entry (${existingApps()})`,
     );
     return [];
   }
@@ -2874,8 +2874,8 @@ function styleOrder(entry, notes) {
           const rel = toPosix(relative(".", file));
           const via = file === start ? "" : ` (${toPosix(relative(".", start))} reaches it before any import of ${LIB_STYLE})`;
           if (list.indexOf(LIB_STYLE) > list.indexOf(spec))
-            report(`${rel} imports ${spec} (the Tailwind entry) before ${LIB_STYLE}${via}, ${why}. Move import "${LIB_STYLE}"; to the line before import "${spec}"; (${EXISTING_APPS})`);
-          else report(`${rel} imports ${spec} (the Tailwind entry) without ${LIB_STYLE}${via}, ${why}. Add import "${LIB_STYLE}"; on the line before import "${spec}"; (${EXISTING_APPS})`);
+            report(`${rel} imports ${spec} (the Tailwind entry) before ${LIB_STYLE}${via}, ${why}. Move import "${LIB_STYLE}"; to the line before import "${spec}"; (${existingApps()})`);
+          else report(`${rel} imports ${spec} (the Tailwind entry) without ${LIB_STYLE}${via}, ${why}. Add import "${LIB_STYLE}"; on the line before import "${spec}"; (${existingApps()})`);
         } else if (alias(spec)) {
           // One note, for the first alias any walk meets (the JS entry's walk comes first): past it, the scripts a walk
           // starts from (hooks, utils) are mostly ones the app imports through aliases, so a note on each is noise.
@@ -2884,7 +2884,7 @@ function styleOrder(entry, notes) {
           if (style) continue;
           if (first)
             notes.push(
-              `${toPosix(relative(".", file))} imports "${spec}" before ${LIB_STYLE}, and check cannot follow it (an alias; it reads relative imports only), so it cannot tell whether that import loads ${entry} first. Import "${LIB_STYLE}" before it (${EXISTING_APPS})`,
+              `${toPosix(relative(".", file))} imports "${spec}" before ${LIB_STYLE}, and check cannot follow it (an alias; it reads relative imports only), so it cannot tell whether that import loads ${entry} first. Import "${LIB_STYLE}" before it (${existingApps()})`,
             );
           return true;
         } else {
@@ -2945,7 +2945,7 @@ async function setupProblems(notes = [], held = false) {
   const tailwind = hasTailwind();
   // Tailwind only for all: an app without Tailwind fails setup until it adds it; init does not add it.
   if (!tailwind)
-    problems.push(`no Tailwind: tailwindcss is not in package.json. Add it with the steps in ${libPath()}/agent/${EXISTING_APPS}; new UI is Tailwind only, and the app's existing styled-components code and CSS stay, through ui:baseline`);
+    problems.push(`no Tailwind: tailwindcss is not in package.json. Add it with the steps in ${existingApps()}; new UI is Tailwind only, and the app's existing styled-components code and CSS stay, through ui:baseline`);
   else {
     // The @source, theme import and style.css order checks read the entry kleros-ui.json names, and skip an app with
     // none (no stylesheet yet). One that is missing, or does not import tailwindcss, while another stylesheet does
@@ -2977,7 +2977,7 @@ async function setupProblems(notes = [], held = false) {
     const off = pluginProblem();
     if (off)
       problems.push(
-        `${TW_PLUGIN} ${off}, so the lint preset's Tailwind class rules (palette colours, spacing steps, radius, type size and weight, dark: overrides) are off, and kleros-ui check fails until they are on. ${off.startsWith("does not resolve") ? `Add it as a devDependency with the app's package manager (${EXISTING_APPS} does, before ui:baseline)` : "Reinstall it with the app's package manager, or install a version that supports this Node"}`,
+        `${TW_PLUGIN} ${off}, so the lint preset's Tailwind class rules (palette colours, spacing steps, radius, type size and weight, dark: overrides) are off, and kleros-ui check fails until they are on. ${off.startsWith("does not resolve") ? `Add it as a devDependency with the app's package manager (${existingApps()} does, before ui:baseline)` : "Reinstall it with the app's package manager, or install a version that supports this Node"}`,
       );
   }
   // The lint config init wrote (the one check lints with) passes kleros-ui.json's cssEntry and the folders ui:check
