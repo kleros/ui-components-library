@@ -111,7 +111,12 @@ const cases = {
   ChainGuardConnecting: h(kit.ChainGuard, { isConnected: false, isConnecting: true, requiredChainId: 42161, chainName: "Arbitrum One", onConnect() {}, onSwitchChain() {} }, "secret"),
   ChainGuardConnectingOnChain: h(kit.ChainGuard, { isConnected: true, isConnecting: true, chainId: 42161, requiredChainId: 42161, chainName: "Arbitrum One", onConnect() {}, onSwitchChain() {} }, "secret"),
   SectionActions: h(kit.Section, { actions: h("button", null, "Go") }, "a"),
-  // Pilots of 25 Nov (G3): in-app links, and ExternalLink's arrow.
+  // Pilots of 25 Nov (G3): the app shell every pilot hand-built, in-app links, and ExternalLink's arrow.
+  Container: h(kit.Container, { id: "c" }, "a"),
+  Band: h(kit.Band, { className: "bg-klerosUIComponentsMediumBlue" }, "hero"),
+  AppHeader: h(kit.AppHeader, { brand: "Tidewatch", nav: h(kit.Link, { href: "/", active: true }, "Home"), actions: h("button", null, "Go") }),
+  AppHeaderBare: h(kit.AppHeader, { brand: "Tidewatch" }),
+  AppFooter: h(kit.AppFooter, null, "© Kleros"),
   Link: h(kit.Link, { href: "/cases" }, "Cases"),
   LinkActive: h(kit.Link, { href: "/", active: true }, "Home"),
   ExternalLinkNoArrow: h(kit.ExternalLink, { href: "https://kleros.io", arrow: false }, "Kleros"),
@@ -326,6 +331,13 @@ async function recipeChecks() {
     r.voteForm = /class="[^"]*\bjustify-end\b[^"]*"><button[^>]*>(?:<[^>]*>)*Cast vote/.test(t);
     r.voteTipName = /<input[^>]*aria-label="Tip \(ETH\)"/.test(t);
   } catch (e) { r.voteForm = `threw ${e.message.split("\n")[0]}`; }
+  // G3: the starter's App (step 5 compiles it to out/) shows the app shell: a header, then its Page's main, then a footer.
+  try {
+    const { default: StarterApp } = await import("./out/template-App.js");
+    const t = renderToString(h(StarterApp));
+    const at = (tag) => t.indexOf(`<${tag}`);
+    r.starter = `${at("header") >= 0 && at("header") < at("main")}/${at("main") >= 0 && at("main") < at("footer")}`;
+  } catch (e) { r.starter = `threw ${e.message.split("\n")[0]}`; }
   return r;
 }
 
@@ -436,21 +448,37 @@ const checks = {
     recipes?.evidenceError === "true/true/0" && recipes?.evidenceRetry === true && recipes?.evidenceModal === "true/true/true" && recipes?.unhandled === 0,
   "case-page recipe: kit Page and Grid, full-width Steps": recipes?.casePage === "true/true/true",
   "vote-form recipe: Cast vote in FormStack's actions row; the tip input is named": recipes?.voteForm === true && recipes?.voteTipName === true,
-  // G3.2 (pilots of 25 Nov: every new app styled its in-app and nav links by hand).
+  // G3.1 and G3.2 (pilots of 25 Nov: every new app hand-built a header, a band and nav links, and copied Page's container).
   ...(() => {
     const classes = (markup) => (/class="([^"]*)"/.exec(markup)?.[1] ?? "").split(" ").filter(Boolean);
+    const container = classes(raw("Container"));
+    const page = classes(raw("Page"));
+    // The header's and footer's row is a Container with layout classes after Page's.
+    const inContainer = (name) => container.length > 0 && raw(name).includes(`<div class="${container.join(" ")}`);
+    const band = /^<section class="([^"]*)"><div class="([^"]*)">hero<\/div><\/section>$/.exec(raw("Band"));
     const linkClass = (active) => (typeof kit.linkClass === "function" ? kit.linkClass(active) : null);
     return {
+      "Container: Page's max width and gutters on a div, no vertical padding": container.includes("max-w-6xl")
+        && container.every((c) => page.includes(c)) && !container.some((c) => /^py-|^p-/.test(c))
+        && raw("Container") === `<div class="${container.join(" ")}" id="c">a</div>`,
+      "Band: a full-width section with its own background, its content in a Container": !!band
+        && band[1].split(" ").includes("bg-klerosUIComponentsMediumBlue") && !/\bmax-w-/.test(band[1]) && band[2] === container.join(" "),
+      "AppHeader: a header, its row in a Container: brand, a named nav, actions; every slot optional": html("AppHeader").startsWith("<header")
+        && inContainer("AppHeader") && html("AppHeader").includes("Tidewatch") && /<nav aria-label="Main"[^>]*><a [^>]*aria-current="page"/.test(html("AppHeader"))
+        && html("AppHeader").includes("<button>Go</button>") && html("AppHeaderBare").startsWith("<header") && html("AppHeaderBare").includes("Tidewatch")
+        && !html("AppHeaderBare").includes("<nav"),
+      "AppFooter: a footer, its content in a Container": html("AppFooter").startsWith("<footer") && inContainer("AppFooter") && text("AppFooter") === "© Kleros",
       "Link: aria-current=page only when active; its classes are linkClass(active), which differ when active":
         html("LinkActive").includes('aria-current="page"') && !html("Link").includes("aria-current") && html("Link").includes('href="/cases"')
         && linkClass(false) !== null && linkClass(true) !== linkClass(false)
         && classes(raw("Link")).join(" ") === linkClass(false) && classes(raw("LinkActive")).join(" ") === linkClass(true),
+      "starter App: AppHeader above its Page, AppFooter below": recipes?.starter === "true/true",
     };
   })(),
 };
 const failed = Object.entries(checks).filter(([, pass]) => !pass).map(([name]) => name);
 for (const [name, pass] of Object.entries(checks)) console.log(`${pass ? "ok  " : "FAIL"} ${name}`);
 console.log(ok && !failed.length && !bad
-  ? "ok   ChainGuard gates on chain; KeyValueList, Sparkline (0, 1, flat points, no NaN) and WizardShell (first and last step buttons) render; d.9: Countdown and useCountdown with now give fixed text and start no interval, FormField labels match core labels, Grid fills its row (a lone item takes half), FormStack actions stack full width on a phone, applyInitialTheme follows ?theme= then the system and ThemeToggle starts from it; d.9 review: Grid keeps a min-width floor, actions in one wrapper fill a phone too, an unparseable deadline reads 0s and starts no interval; a pressable DataTable row takes Enter and Space and leaves a link click to the link; 3.11 review: Spinner, EmptyState and QueryState actions and errorTitle, InfoCard icon and word, StatusBadge neutral and accent, AddressDisplay link, DataTable highlight and widths, TokenAmount dust, useDarkMode and ThemeToggle in sync, Countdown onEnd and zero units, HelpTooltip, ChainGuard isConnecting, Section row, the templates' Dark story and the three recipes; G3: Link and linkClass, ExternalLink's SVG arrow and arrow={false}"
+  ? "ok   ChainGuard gates on chain; KeyValueList, Sparkline (0, 1, flat points, no NaN) and WizardShell (first and last step buttons) render; d.9: Countdown and useCountdown with now give fixed text and start no interval, FormField labels match core labels, Grid fills its row (a lone item takes half), FormStack actions stack full width on a phone, applyInitialTheme follows ?theme= then the system and ThemeToggle starts from it; d.9 review: Grid keeps a min-width floor, actions in one wrapper fill a phone too, an unparseable deadline reads 0s and starts no interval; a pressable DataTable row takes Enter and Space and leaves a link click to the link; 3.11 review: Spinner, EmptyState and QueryState actions and errorTitle, InfoCard icon and word, StatusBadge neutral and accent, AddressDisplay link, DataTable highlight and widths, TokenAmount dust, useDarkMode and ThemeToggle in sync, Countdown onEnd and zero units, HelpTooltip, ChainGuard isConnecting, Section row, the templates' Dark story and the three recipes; G3: Container, Band, AppHeader, AppFooter, Link and linkClass, ExternalLink's SVG arrow and arrow={false}, the starter's header and footer"
   : `FAIL ${[!ok && "ChainGuard gate", bad && `${bad} render error(s)`, ...failed].filter(Boolean).join("; ")}`);
 process.exit(bad || !ok || failed.length ? 1 : 0);
