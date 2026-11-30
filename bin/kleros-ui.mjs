@@ -699,7 +699,7 @@ function init({ fromCreate = false } = {}) {
   if (react.length) console.log(`kleros-ui: warning: ${reactProblem(react)}. npm run ui:check fails until the app is on React 18.`);
   // As check finds it: from the app's copy of the library, so a plugin a workspace root declares counts. Before the app
   // installs the library there is no copy to look from, and the app's package.json decides.
-  const libDir = appLibraryDir();
+  const libDir = packageDir(LIB);
   if (libDir ? pluginProblem(realOrNull(libDir) ?? libDir) : !declared(pj, TW_PLUGIN))
     console.log(`kleros-ui: the lint preset's Tailwind rules need ${TW_PLUGIN} as a devDependency; npm run ui:check fails until it is there`);
   if (!fromCreate) {
@@ -862,7 +862,7 @@ const reactConflicts = (pj) =>
 // pnpm only warn and install it, so init and check are where the app learns. [] when React is 18, or not there.
 // A setup problem, not a note: the peer range is ^18, and nothing beyond a render smoke has run under React 19.
 function reactProblems() {
-  const lib = appLibraryDir();
+  const lib = packageDir(LIB);
   // Before the app installs the library (create --no-install, init through npx first), what resolves from here can be a
   // parent folder's React (a monorepo root), not the app's: only its package.json is read then.
   const from = lib && (realOrNull(lib) ?? lib);
@@ -1070,7 +1070,7 @@ function create({ dir: target, lib, install }) {
     // npm can exit 0 and still not install the library: it reads a spec it cannot use as a folder path and links a
     // folder that does not exist. A library hoisted to a parent's node_modules (a workspace) is fine.
     const own = join(dir, "node_modules", LIB);
-    if (!existsSync(join(own, "package.json")) && (taken(own) || !installedAbove(dir))) {
+    if (!existsSync(join(own, "package.json")) && (taken(own) || !packageDir(LIB, dirname(dir)))) {
       console.error(
         `kleros-ui create: npm install exited 0, but ${LIB} is not installed in ${target}: npm could not use the spec ${spec}. Set ${LIB} in its package.json to a version (e.g. ${OWN_SPEC}) or to the tarball as file:<path>, then run npm install and npx -p @kleros/ui-components-library kleros-ui init --from-create there. ${readGuide(`node_modules/${LIB}`)}`,
       );
@@ -1112,12 +1112,6 @@ function create({ dir: target, lib, install }) {
 
 // A path as it can be pasted into a shell: quoted when it has a space or any other special character.
 const shellQuote = (p) => (/^[\w@%+=:,./-]+$/.test(p) ? p : `'${p.replace(/'/g, `'\\''`)}'`);
-
-// True when a folder above `dir` has the library in its node_modules (a workspace root that hoists it).
-function installedAbove(dir) {
-  for (let d = dirname(dir); d !== dirname(d); d = dirname(d)) if (existsSync(join(d, "node_modules", LIB, "package.json"))) return true;
-  return false;
-}
 
 // `npm install ./x.tgz` in a folder with no package.json installs into the nearest folder above it that has one (or a
 // node_modules): it changes that project's package.json, lockfile and node_modules, and `npx -p @kleros/ui-components-library kleros-ui` then runs
@@ -2580,7 +2574,7 @@ function baseline() {
   }
   // check fails while the preset's Tailwind class rules are off, so a baseline taken then would hold none of their
   // findings, and the app's existing classes would fail check as new once the plugin is in.
-  const libDir = appLibraryDir();
+  const libDir = packageDir(LIB);
   const off = hasTailwind() && libDir && pluginProblem(realOrNull(libDir) ?? libDir);
   if (off) {
     console.error(
@@ -2641,7 +2635,8 @@ function cssCheck(base, css, { build = false } = {}) {
 // An @source that points at no folder makes Tailwind scan nothing there, with no error, so the kit's
 // layout classes are left out of the CSS (Court hoists the library: ../../node_modules/..., not ../node_modules/...).
 // Each @source path (up to its first glob) must exist from the entry's folder.
-// The library is the app's own copy (appLibraryDir), not this CLI's folder (npx -p <tgz> runs another).
+// The library is the app's own copy (packageDir(LIB): from the app's folder up, through any link, as a workspace that
+// hoists it has it), not this CLI's folder (npx -p <tgz> runs another).
 // Whether Tailwind scans the kit is asked of the app's own Tailwind; a model of its walk written by hand kept missing
 // cases. check loads @tailwindcss/node and @tailwindcss/oxide as the app resolves them (or as its @tailwindcss/vite or
 // @tailwindcss/postcss does, where pnpm puts them), compiles the entry, builds the scanner's sources as
@@ -2676,7 +2671,7 @@ async function sourceProblems(notes = []) {
     const path = fixed < 0 ? g : g.split("/").slice(0, fixed).join("/") || ".";
     if (!realOrNull(resolve(from, path))) problems.push(`${entry}: @source "${g}" points at no folder from ${from}/, so Tailwind scans nothing there`);
   }
-  const lib = appLibraryDir();
+  const lib = packageDir(LIB);
   if (!lib) {
     problems.push(`${entry}: ${LIB} is not installed in this folder or a folder above it (no node_modules/${LIB}), so check cannot tell whether Tailwind scans it. Run npm install, then npm run ui:check again`);
     return problems;
@@ -2762,16 +2757,6 @@ const realOrNull = (p) => {
     return null;
   }
 };
-// The library as the app resolves it: node_modules/@kleros/ui-components-library in the app's folder or
-// the nearest folder above it that has one (a workspace that hoists it, as Court's does), as the path through any link
-// (pnpm links it from its store); null when the app has none.
-function appLibraryDir() {
-  for (let d = resolve("."); ; d = dirname(d)) {
-    const p = join(d, "node_modules", LIB);
-    if (existsSync(join(p, "package.json"))) return p;
-    if (dirname(d) === d) return null;
-  }
-}
 // Why the lint preset in the library at `lib` runs without its Tailwind class rules, or null. The preset imports the
 // plugin and takes its default export, and turns the rules off when that throws or gives nothing; a Node child does the
 // same from `lib`, so the plugin resolves as it does for the preset and its code does not run in check.
@@ -3018,7 +3003,7 @@ async function setupProblems(notes = [], held = false) {
     // plugin stays an optional peer, as an app that only renders the components needs no lint. The preset turns the
     // rules off on any import error too (a broken install, a missing dependency of the plugin, a Node it does not
     // support), so a plugin that is there is loaded as the preset loads it, from the app's copy of the library.
-    const lib = appLibraryDir();
+    const lib = packageDir(LIB);
     const off = lib && pluginProblem(realOrNull(lib) ?? lib);
     if (off)
       problems.push(
