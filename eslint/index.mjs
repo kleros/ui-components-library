@@ -130,7 +130,7 @@ const ROUTE_PAGE =
 // Names agents guess for parts the library has under another name.
 const GUESSED = {
   Pagination: "StandardPagination", Alert: "AlertMessage", Badge: "StatusBadge (kit)", Loader: "Spinner (kit)",
-  LoadingSkeleton: "Skeleton (kit)", ProgressBar: "LinearProgress", Timer: "Countdown (kit)", Container: "Stack / Page (kit)",
+  LoadingSkeleton: "Skeleton (kit)", ProgressBar: "LinearProgress", Timer: "Countdown (kit)", Container: "Container / Page (kit)",
   Wizard: "WizardShell (kit)", Stepper: "WizardShell (kit)", MiniChart: "Sparkline (kit)", TrendChart: "Sparkline (kit)",
   DetailsList: "KeyValueList (kit)", FactsList: "KeyValueList (kit)", DefinitionList: "KeyValueList (kit)",
 };
