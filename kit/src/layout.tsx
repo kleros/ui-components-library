@@ -166,6 +166,10 @@ export interface PageProps extends Omit<React.HTMLAttributes<HTMLElement>, "titl
   gap?: Space;
 }
 
+// Page's centred column (max width and gutters). Container, and through it AppHeader, AppFooter and Band, use the same
+// classes, so they line up with Page.
+const CONTAINER = "mx-auto w-full max-w-6xl px-4 lg:px-8";
+
 /**
  * Page container: centred, max width, responsive gutters, vertical padding. Renders a `main` element.
  * @intent page, container, wrapper, max width, centred layout, gutters, page title, screen
@@ -173,7 +177,7 @@ export interface PageProps extends Omit<React.HTMLAttributes<HTMLElement>, "titl
  */
 export function Page({ title, actions, gap = 8, children, className, ...props }: Readonly<PageProps>) {
   return (
-    <main className={cn("mx-auto flex w-full max-w-6xl flex-col px-4 py-8 lg:px-8", GAP[gap], className)} {...props}>
+    <main className={cn(CONTAINER, "flex flex-col py-8", GAP[gap], className)} {...props}>
       {(title !== undefined || actions !== undefined) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           {title !== undefined && <h1 className="text-klerosUIComponentsPrimaryText text-2xl font-semibold">{title}</h1>}
@@ -182,6 +186,84 @@ export function Page({ title, actions, gap = 8, children, className, ...props }:
       )}
       {children}
     </main>
+  );
+}
+
+export type ContainerProps = React.HTMLAttributes<HTMLDivElement>;
+
+/**
+ * Page's centred column (same max width and gutters, no vertical padding) on a `div`, so a header, footer or band lines up with `Page`.
+ * `AppHeader`, `AppFooter` and `Band` already put their content in one; use it for other full-width rows.
+ * @intent container, centred column, content width, max width, gutters, line up with page, wrapper
+ * @example <div className="bg-klerosUIComponentsLightBackground"><Container className="py-4">...</Container></div>
+ */
+export function Container({ className, ...props }: Readonly<ContainerProps>) {
+  return <div className={cn(CONTAINER, className)} {...props} />;
+}
+
+export type BandProps = React.HTMLAttributes<HTMLElement>;
+
+/**
+ * Full-width `section` (a hero, a stripe, a call to action) whose content sits in a `Container`; className styles the full-width row (background, padding). Vertical padding py-8 by default.
+ * `Page` stops at its max width, so put a Band beside the Page (between `AppHeader` and `Page`), not inside it.
+ * @intent band, full-width section, full bleed, hero, stripe, coloured section, banner row, landing section
+ * @example <Band className="bg-klerosUIComponentsLightBackground py-12"><h1>Tidewatch</h1></Band>
+ */
+export function Band({ children, className, ...props }: Readonly<BandProps>) {
+  return (
+    <section className={cn("w-full py-8", className)} {...props}>
+      <Container>{children}</Container>
+    </section>
+  );
+}
+
+export interface AppHeaderProps extends React.HTMLAttributes<HTMLElement> {
+  /** The app's name or logo, usually a link home. */
+  brand?: React.ReactNode;
+  /** Links to the app's screens: kit `Link` with `active`, or a router's Link with `linkClass`. Rendered in a `nav` named "Main"; on a phone it wraps under the brand. */
+  nav?: React.ReactNode;
+  /** Controls on the right, e.g. `ThemeToggle` or a connect button. */
+  actions?: React.ReactNode;
+}
+
+/**
+ * Site header: brand, nav and actions slots (each optional) in one row, in a `Container` so it lines up with `Page`; the nav wraps under the brand on a phone.
+ * Renders a `header` with a bottom border. Put it above the `Page`, outside it (in App), so a screen that returns its
+ * own Page keeps it.
+ * @intent app header, site header, top bar, nav bar, navigation, masthead, brand, logo, menu, header with links
+ * @example <AppHeader brand="Tidewatch" nav={<Link href="/" active>Home</Link>} actions={<ThemeToggle />} />
+ */
+export function AppHeader({ brand, nav, actions, className, ...props }: Readonly<AppHeaderProps>) {
+  // On a phone the nav takes a line of its own after the brand and actions (order-last, full width).
+  return (
+    <header className={cn("border-klerosUIComponentsStroke border-b", className)} {...props}>
+      <Container className="flex flex-wrap items-center gap-x-6 gap-y-2 py-4">
+        {brand !== undefined && <div className="text-klerosUIComponentsPrimaryText text-lg font-semibold">{brand}</div>}
+        {nav !== undefined && (
+          <nav aria-label="Main" className="flex flex-wrap items-center gap-4 max-sm:order-last max-sm:w-full">
+            {nav}
+          </nav>
+        )}
+        {actions !== undefined && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
+      </Container>
+    </header>
+  );
+}
+
+export type AppFooterProps = React.HTMLAttributes<HTMLElement>;
+
+/**
+ * Site footer: one wrapping row of small secondary text and links (kit `Link`, `ExternalLink`), in a `Container` so it lines up with `Page`.
+ * Renders a `footer` with a top border and `mt-auto`, so in a full-height column (the starter's
+ * `<Stack gap={0} className="min-h-screen">`) it sits at the bottom of a short page.
+ * @intent app footer, site footer, page footer, credits, footer links, copyright, bottom bar
+ * @example <AppFooter><span>© Kleros</span><ExternalLink href="https://docs.kleros.io">Docs</ExternalLink></AppFooter>
+ */
+export function AppFooter({ children, className, ...props }: Readonly<AppFooterProps>) {
+  return (
+    <footer className={cn("border-klerosUIComponentsStroke text-klerosUIComponentsSecondaryText mt-auto border-t text-sm", className)} {...props}>
+      <Container className="flex flex-wrap items-center gap-x-6 gap-y-2 py-6">{children}</Container>
+    </footer>
   );
 }
 

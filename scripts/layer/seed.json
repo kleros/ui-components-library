@@ -260,7 +260,7 @@
     [
       "ExternalLink",
       "external link, explorer link, tx link, etherscan, open in new tab",
-      "href, children"
+      "href, children, arrow (false hides the trailing arrow icon); target and rel can be overridden"
     ],
     [
       "HelpTooltip",
