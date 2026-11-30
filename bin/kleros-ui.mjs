@@ -2401,59 +2401,21 @@ function eslintRun(args) {
 const BASELINE = "kleros-ui-baseline.json";
 // The file is { version, lint, tsc, css }; an older one may lack css or tsc, or be the lint counts alone.
 // The preset's two restrictions report as kleros-ui/no-restricted-syntax and kleros-ui/no-restricted-imports, so an
-// app's own no-restricted-* options are not replaced. ui:baseline writes "version"; a baseline without it was recorded
-// before the preset took these ids, and its counts under the core ids were the preset's, so they are read under the
-// new ids (`legacyLintIds` marks it for check).
+// app's own no-restricted-* options are not replaced.
 const RENAMED_LINT_IDS = { "no-restricted-syntax": "kleros-ui/no-restricted-syntax", "no-restricted-imports": "kleros-ui/no-restricted-imports" };
 const readBaseline = () => {
   const raw = readJson(BASELINE, null);
-  const b = raw && (raw.lint || raw.tsc || raw.css) ? raw : raw ? { lint: raw } : null;
-  if (!b || b.version) return b;
-  const lint = {};
-  for (const [key, n] of Object.entries(b.lint || {})) {
-    const cut = key.lastIndexOf("|");
-    const id = RENAMED_LINT_IDS[key.slice(cut + 1)];
-    const to = id ? `${key.slice(0, cut)}|${id}` : key;
-    lint[to] = (lint[to] || 0) + n;
-  }
-  return { ...b, lint: b.lint && lint, legacyLintIds: true };
+  return raw && (raw.lint || raw.tsc || raw.css) ? raw : raw ? { lint: raw } : null;
 };
-// With a baseline from before the rename, errors under the core no-restricted-syntax and no-restricted-imports come
-// from the app's own config (the preset under the core ids replaced its options, so they were never counted) or from a
-// preset that fell back to the core ids. They are reported, not failed, until ui:baseline records them, as cssCheck
-// does for a baseline from before the CSS scan, so an upgrade does not stop an existing app on its existing code.
 function lintCheck(base, current) {
   if (!current) return false;
   const parsed = parsedAll(current);
-  const stale = staleDisables(current);
-  for (const s of stale.notes) console.log(`note: ${s}`);
-  if (!base.legacyLintIds) return newAgainst("lint", base.lint, current) && parsed;
-  const own = Object.keys(current.counts).filter((k) => /\|no-restricted-(?:syntax|imports)$/.test(k));
-  const n = own.reduce((a, k) => a + current.counts[k], 0);
-  if (n)
-    console.log(
-      `lint: ${plural(n, "error")} under no-restricted-syntax or no-restricted-imports in ${plural(own.length, "file")}, not failing: ${BASELINE} predates the lint preset's own rule ids (it has no "version"): the preset reports its errors as kleros-ui/no-restricted-syntax and kleros-ui/no-restricted-imports and keeps the app's own options for the core rules. Run npm run ui:baseline once; check then fails on new ones.`,
-    );
-  const counts = { ...current.counts };
-  for (const k of own) delete counts[k];
-  // A preset error that an old comment no longer silences is the rename's doing too, so with a baseline from before
-  // the rename it is reported (the notes above name each comment), not failed.
-  let m = 0;
-  for (const [k, c] of stale.covered) {
-    const cut = Math.min(c, counts[k] || 0);
-    counts[k] = (counts[k] || 0) - cut;
-    m += cut;
-  }
-  if (m)
-    console.log(
-      `lint: ${plural(m, "error")} under an eslint-disable comment that names the old rule id (the notes above), not failing: ${BASELINE} predates the lint preset's own rule ids (it has no "version"). Change those comments, then run npm run ui:baseline once.`,
-    );
-  return newAgainst("lint", base.lint, { counts, messages: current.messages }) && parsed;
+  for (const s of staleDisables(current)) console.log(`note: ${s}`);
+  return newAgainst("lint", base.lint, current) && parsed;
 }
 // An eslint-disable comment that names no-restricted-syntax or -imports (as one written for the preset under the core
 // ids does) names the app's own rules, so it does not silence the preset (kleros-ui/...) and ESLint calls it unused.
-// such comment over a preset error: a note naming the comment, the error and the id to write, and `covered`, the count
-// per error key (and per unused-directive error, when the app makes those errors) that the comment meant to hide.
+// For each such comment over a preset error: a note naming the comment, the error and the id to write.
 // The rule ids an eslint-enable comment that starts on lines[i] names ([] for a bare one), or null when none starts
 // there, as ESLint 9 reads it: a block comment only (it ignores `// eslint-enable`), read to its
 // */ across lines, the " -- " description cut from the whole comment, and quotes around an id dropped.
@@ -2464,11 +2426,7 @@ const enableIds = (lines, i) => {
   return ids.split(",").map((x) => x.trim().replace(/^(["']?)(.*)\1$/s, "$2")).filter(Boolean);
 };
 function staleDisables(current) {
-  const covered = new Map();
   const notes = [];
-  const fatal = new Set();
-  // An error under two old comments is excused once.
-  const seen = new Set();
   for (const s of current?.stale ?? []) {
     const id = RENAMED_LINT_IDS[s.id];
     let lines;
@@ -2500,14 +2458,6 @@ function staleDisables(current) {
     }
     const hits = current.errors.filter((e) => e.file === s.file && e.ruleId === id && e.line >= from && e.line <= to);
     if (!hits.length) continue;
-    // The unused directive's own error (the app's reportUnusedDisableDirectives "error") is the rename's doing only
-    // when the comment covers a preset error; one per comment, whichever ids it names.
-    const at = `${s.file}:${s.line}:${s.column}`;
-    if (s.severity === 2 && !fatal.has(at)) {
-      fatal.add(at);
-      covered.set(`${s.file}|fatal`, (covered.get(`${s.file}|fatal`) || 0) + 1);
-    }
-    for (const e of hits) if (!seen.has(e)) seen.add(e) && covered.set(e.key, (covered.get(e.key) || 0) + 1);
     // Renaming the disable alone leaves its eslint-enable naming the old id, so the new disable then runs
     // to the end of the file.
     const write = enable ? `Write ${id} in that comment and in the eslint-enable at ${enable} instead` : `Write ${id} in that comment instead`;
@@ -2515,7 +2465,7 @@ function staleDisables(current) {
       `${s.file}:${s.line} eslint-disable${form} names ${s.id}, which does not silence the lint preset: it reports ${hits.map((e) => `${s.file}:${e.line}`).join(", ")} as ${id}. ${write}, or better, use what the lint message names (a reviewer asks about every eslint-disable on a raw control: agent/REVIEW.md, part 5).`,
     );
   }
-  return { covered, notes };
+  return notes;
 }
 // Each eslint-disable comment in a file's text, as ESLint 9 reads one: a block comment, or a line comment for -line and
 // -next-line only; the rule ids before " -- ", the reason after it. Text like one inside a string is read as one too.
@@ -2535,8 +2485,7 @@ const disablesIn = (text) =>
     };
   });
 // npx --no -- : never download a missing eslint or tsc, and keep their flags away from npm.
-// Also each error's place (`errors`) and each unused eslint-disable directive that names a renamed id
-// (`stale`, a warning by ESLint 9's default, an error when the app sets reportUnusedDisableDirectives to "error").
+// Also each error's place (`errors`) and each unused eslint-disable directive that names a renamed id (`stale`).
 // `disables` lists every eslint-disable comment in the files ESLint read. One that names no rule, or names a preset rule
 // (kleros-ui/, better-tailwindcss/), with no reason after " -- " is an error of its own, "eslint-disable", which a
 // baseline holds as it holds the rest.
@@ -2568,7 +2517,7 @@ function lintCounts({ dirs } = {}) {
       // A comment naming several unused rules is one message, "... from 'a' or 'b')." (or "'a', 'b', or 'c'").
       const unused = m.ruleId ? null : String(m.message).match(/^Unused eslint-disable directive \(no problems were reported from ('.*')\)/)?.[1];
       for (const old of unused ? [...unused.matchAll(/'([^']+)'/g)].map((x) => x[1]) : [])
-        if (RENAMED_LINT_IDS[old]) stale.push({ file, line: m.line, column: m.column, id: old, severity: m.severity });
+        if (RENAMED_LINT_IDS[old]) stale.push({ file, line: m.line, column: m.column, id: old });
       if (m.severity !== 2) continue;
       // A parse error is never counted: see parseErrors.
       if (m.fatal) {
@@ -2578,7 +2527,7 @@ function lintCounts({ dirs } = {}) {
       const key = `${file}|${m.ruleId ?? "fatal"}`;
       counts[key] = (counts[key] || 0) + 1;
       (messages[key] ||= []).push(`${file}:${m.line}:${m.column} ${m.message} (${m.ruleId ?? "fatal"})`);
-      errors.push({ file, key, line: m.line, ruleId: m.ruleId });
+      errors.push({ file, line: m.line, ruleId: m.ruleId });
     }
     for (const d of disablesIn(readOr(f.filePath))) {
       disables.push(`${file}:${d.line} ${d.text}`);
@@ -2698,7 +2647,7 @@ function baseline() {
     console.error(`kleros-ui baseline: a folder in "cssDirs" of ${CONFIG} does not exist (above). Nothing was recorded.`);
     process.exit(1);
   }
-  // "version" says the lint counts use the kleros-ui/ rule ids (readBaseline).
+  // "version": the release that recorded it.
   writeJson(BASELINE, { version: pkg.version, lint: lint.counts, tsc: tsc.counts, css: css.counts });
   console.log(
     `kleros-ui: recorded ${total(lint.counts)} existing lint errors (ESLint on ${dirNames(targets.dirs)}), ${total(tsc.counts)} type errors and ${total(css.counts)} CSS findings in ${BASELINE}; check now fails only on new ones`,
