@@ -699,8 +699,7 @@ function init({ fromCreate = false } = {}) {
   if (react.length) console.log(`kleros-ui: warning: ${reactProblem(react)}. npm run ui:check fails until the app is on React 18.`);
   // As check finds it: from the app's copy of the library, so a plugin a workspace root declares counts. Before the app
   // installs the library there is no copy to look from, and the app's package.json decides.
-  const libDir = packageDir(LIB);
-  if (libDir ? pluginProblem(realOrNull(libDir) ?? libDir) : !declared(pj, TW_PLUGIN))
+  if (packageDir(LIB) ? pluginProblem() : !declared(pj, TW_PLUGIN))
     console.log(`kleros-ui: the lint preset's Tailwind rules need ${TW_PLUGIN} as a devDependency; npm run ui:check fails until it is there`);
   if (!fromCreate) {
     for (const l of build.lines) console.log(l);
@@ -2574,8 +2573,7 @@ function baseline() {
   }
   // check fails while the preset's Tailwind class rules are off, so a baseline taken then would hold none of their
   // findings, and the app's existing classes would fail check as new once the plugin is in.
-  const libDir = packageDir(LIB);
-  const off = hasTailwind() && libDir && pluginProblem(realOrNull(libDir) ?? libDir);
+  const off = hasTailwind() && pluginProblem();
   if (off) {
     console.error(
       `kleros-ui baseline: ${TW_PLUGIN} ${off}, so the lint preset's Tailwind class rules are off and the baseline would leave out their findings. Add it as a devDependency with the app's package manager (or reinstall it), then run npm run ui:baseline again. Nothing was recorded.`,
@@ -2757,11 +2755,14 @@ const realOrNull = (p) => {
     return null;
   }
 };
-// Why the lint preset in the library at `lib` runs without its Tailwind class rules, or null. The preset imports the
-// plugin and takes its default export, and turns the rules off when that throws or gives nothing; a Node child does the
-// same from `lib`, so the plugin resolves as it does for the preset and its code does not run in check.
+// Why the lint preset in the app's copy of the library runs without its Tailwind class rules, or null (or with no copy).
+// The preset imports the plugin and takes its default export, and turns the rules off when that throws or gives nothing;
+// a Node child does the same from the copy's real path, so the plugin resolves as for the preset and does not run here.
 const TW_PLUGIN = "eslint-plugin-better-tailwindcss";
-function pluginProblem(lib) {
+function pluginProblem() {
+  const found = packageDir(LIB);
+  if (!found) return null;
+  const lib = realOrNull(found) ?? found;
   if (!packageDir(TW_PLUGIN, lib)) return `does not resolve from the app's copy of ${LIB}`;
   // NODE_OPTIONS is the app's: a --require or --import path in it is relative to the app, not to `lib`, and the probe
   // needs none of it. The error is read from its own marked line, not from whatever else Node printed.
@@ -3003,8 +3004,7 @@ async function setupProblems(notes = [], held = false) {
     // plugin stays an optional peer, as an app that only renders the components needs no lint. The preset turns the
     // rules off on any import error too (a broken install, a missing dependency of the plugin, a Node it does not
     // support), so a plugin that is there is loaded as the preset loads it, from the app's copy of the library.
-    const lib = packageDir(LIB);
-    const off = lib && pluginProblem(realOrNull(lib) ?? lib);
+    const off = pluginProblem();
     if (off)
       problems.push(
         `${TW_PLUGIN} ${off}, so the lint preset's Tailwind class rules (palette colours, spacing steps, radius, type size and weight, dark: overrides) are off, and kleros-ui check fails until they are on. ${off.startsWith("does not resolve") ? `Add it as a devDependency with the app's package manager (AGENTS.md ${EXISTING_APPS} does, before ui:baseline)` : "Reinstall it with the app's package manager, or install a version that supports this Node"}`,
