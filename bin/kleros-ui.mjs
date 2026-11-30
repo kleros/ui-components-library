@@ -118,6 +118,16 @@ const config = () => {
     throw new Error(`kleros-ui: ${CONFIG} is not valid JSON (${e.message}). Fix it (no comments, no trailing commas), then run the command again.`);
   }
 };
+// config(), or null when kleros-ui.json cannot be read: `css <path>` scans on without it (cssCounts says why).
+const configOrNull = () => {
+  try {
+    return config();
+  } catch {
+    return null;
+  }
+};
+// The Tailwind entry kleros-ui.json names, else the starter's.
+const cssEntryOf = (c = config()) => c?.cssEntry || "src/index.css";
 const declared = (pj, name) => Boolean(pj.dependencies?.[name] || pj.devDependencies?.[name]);
 const toPosix = (p) => p.split(sep).join("/");
 
@@ -369,7 +379,7 @@ const globEscape = (d) => d.replace(/[*?[\](){}#]/g, "[$&]");
 const dirGlob = (d) => (d === "." ? "**/*.{js,jsx,ts,tsx}" : `${globEscape(d)}/**/*.{js,jsx,ts,tsx}`);
 function presetOptions() {
   const { dirs } = lintTargets();
-  return { cssEntry: config().cssEntry || "src/index.css", files: dirs.length === 1 && dirs[0] === "src" ? null : dirs.map(dirGlob) };
+  return { cssEntry: cssEntryOf(), files: dirs.length === 1 && dirs[0] === "src" ? null : dirs.map(dirGlob) };
 }
 const presetCall = (o) => `klerosUI({ cssEntry: ${JSON.stringify(o.cssEntry)}${o.files ? `, files: [${o.files.map((g) => JSON.stringify(g)).join(", ")}]` : ""} })`;
 // The klerosUI({ ... }) call in a lint config init wrote, read back whatever quotes, line breaks and trailing commas a
@@ -1818,7 +1828,7 @@ function libraryTokens(file) {
 function themeInfo() {
   const c = config();
   if (c.theme === undefined) return null;
-  const entry = appPath(c.cssEntry || "src/index.css");
+  const entry = appPath(cssEntryOf(c));
   if (typeof c.theme !== "string" || !c.theme.trim()) return { file: null, given: c.theme, entry, names: null };
   // A folder is no theme file either: the scan then treats the app as one with no theme, plus that finding.
   if (existsSync(c.theme) && !statSync(c.theme).isFile()) return { file: null, folder: appPath(c.theme), given: c.theme, entry, names: null };
@@ -1921,13 +1931,7 @@ function tokenMessage(prop, theme) {
   // lead to its refusal; the message names the two lines to add instead.
   if (taken(DEFAULT_THEME)) {
     // `css <path>` scans on with a kleros-ui.json that is not JSON, so this read must not throw.
-    let cssEntry;
-    try {
-      cssEntry = config().cssEntry;
-    } catch {
-      // cssCounts has said why on stderr
-    }
-    const entry = appPath(cssEntry || "src/index.css");
+    const entry = appPath(cssEntryOf(configOrNull()));
     return `${what}, and ${CONFIG} declares no theme file. ${DEFAULT_THEME} is there, so ${NPX} theme would refuse to write it: declare it with "theme": "${DEFAULT_THEME}" in ${CONFIG}, add @import "${importPath(entry, DEFAULT_THEME)}"; to ${entry} right after @import "${LIB_THEME}";, then set ${set} only there.`;
   }
   return `${what}, and this app has no theme file: run ${NPX} theme (it writes ${DEFAULT_THEME} and imports it), then set ${set} only there.`;
@@ -2021,12 +2025,7 @@ function scanCss(text, { file = "", theme = null, entry = null, scanned = null, 
 // or not, since Tailwind inlines any file an @import names.
 function cssTargets(args = []) {
   if (args.length) {
-    let theme;
-    try {
-      theme = config().theme;
-    } catch {
-      // cssCounts says why on stderr
-    }
+    const theme = configOrNull()?.theme;
     const keep = typeof theme === "string" && theme.trim() ? args.filter((a) => appPath(a) === appPath(theme)) : [];
     return { paths: args, named: args, why: "named on the command line", keep };
   }
@@ -2156,13 +2155,9 @@ function cssCounts(targets = cssTargets()) {
   // The configured Tailwind entry: scanned as the entry even when it reaches tailwindcss only through an @import of a
   // stylesheet this scan also reads.
   const scanned = new Set(files.map((f) => resolve(f)));
-  let entry = theme?.entry ?? null;
-  if (!entry)
-    try {
-      entry = appPath(config().cssEntry || "src/index.css");
-    } catch {
-      // a broken kleros-ui.json: said above for the files named, and the whole-app scan stopped on it
-    }
+  // None with a broken kleros-ui.json: said above for the files named, and the whole-app scan stopped on it.
+  const c = configOrNull();
+  const entry = theme?.entry ?? (c && appPath(cssEntryOf(c)));
   // The scanned stylesheets the entry reaches through its relative @imports, at any depth (through files this scan
   // skips too), each with the last of the entry's own @imports that leads there (its offset and its path), and the
   // offset of the entry's import of the theme file: a stylesheet reached after that import loads after the theme.
@@ -2263,7 +2258,7 @@ function themeCommand(args) {
   if (c.theme !== undefined && (typeof c.theme !== "string" || !c.theme.trim()))
     throw new Error(`kleros-ui theme: "theme" in ${CONFIG} is ${JSON.stringify(c.theme)}, not a path; set it to the theme file's path from the app root, such as "${DEFAULT_THEME}", or remove it`);
   const file = appPath(c.theme ?? DEFAULT_THEME);
-  const entry = appPath(c.cssEntry || "src/index.css");
+  const entry = appPath(cssEntryOf(c));
   const fail = (why) => {
     throw new Error(`kleros-ui theme: ${why} Nothing was written.`);
   };
@@ -2655,7 +2650,7 @@ function cssCheck(base, css, { build = false } = {}) {
 const SLOW_SCAN_MS = 3000;
 const firstLine = (e) => String(e?.message ?? e).split("\n")[0];
 async function sourceProblems(notes = []) {
-  const entry = config().cssEntry || "src/index.css";
+  const entry = cssEntryOf();
   let css;
   try {
     css = readFileSync(entry, "utf8");
@@ -2983,7 +2978,7 @@ async function setupProblems(notes = [], held = false) {
     // The @source, theme import and style.css order checks read the entry kleros-ui.json names, and skip an app with
     // none (no stylesheet yet). One that is missing, or does not import tailwindcss, while another stylesheet does
     // would skip them silently: a problem.
-    const entry = c.cssEntry || "src/index.css";
+    const entry = cssEntryOf(c);
     let css = null;
     try {
       css = stripComments(readFileSync(entry, "utf8"), false);
