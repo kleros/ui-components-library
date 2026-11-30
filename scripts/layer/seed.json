@@ -255,7 +255,7 @@
     [
       "DataTable",
       "table, data table, rows, columns, list table, loading rows, empty table",
-      "columns: DataTableColumn<T>[] (key, header, render, align, width: px or a CSS width, so columns keep their place while loading), rows, rowKey, isLoading, empty, onRowPress (a click, or Enter or Space on the focused row; a click on a link or button in the row is left to it)"
+      "columns: DataTableColumn<T>[] (key, header, render, align, width: px or a CSS width, so columns keep their place while loading), rows, rowKey, isLoading, empty, onRowPress (a click, or Enter or Space on the focused row; a click on a link or button in the row is left to it); page it with core StandardPagination"
     ],
     [
       "ExternalLink",

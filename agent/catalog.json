@@ -571,7 +571,7 @@
         "loading rows",
         "empty table"
       ],
-      "props": "columns: DataTableColumn<T>[] (key, header, render, align, width: px or a CSS width, so columns keep their place while loading), rows, rowKey, isLoading, empty, onRowPress (a click, or Enter or Space on the focused row; a click on a link or button in the row is left to it)"
+      "props": "columns: DataTableColumn<T>[] (key, header, render, align, width: px or a CSS width, so columns keep their place while loading), rows, rowKey, isLoading, empty, onRowPress (a click, or Enter or Space on the focused row; a click on a link or button in the row is left to it); page it with core StandardPagination"
     },
     {
       "name": "ExternalLink",
@@ -633,7 +633,7 @@
         "router link",
         "anchor"
       ],
-      "description": "In-app link (a styled `a`), for nav items and links between screens; `active` marks the current page (aria-current=\"page\"). With a router, use its Link with `linkClass(active)`."
+      "description": "In-app link (a styled `a`), for nav items and links between screens; `active` marks the current page (aria-current=\"page\"). With a router, use its Link with `linkClass(active)` and `aria-current=\"page\"` on the current one."
     },
     {
       "name": "applyInitialTheme",
@@ -788,7 +788,7 @@
         "page title",
         "screen"
       ],
-      "description": "Page container: centred, max width, responsive gutters, vertical padding. Renders a `main` element."
+      "description": "Page container with an optional `title` and `actions`: centred, max width, responsive gutters, vertical padding. Renders a `main` element."
     },
     {
       "name": "Container",
@@ -817,7 +817,7 @@
         "banner row",
         "landing section"
       ],
-      "description": "Full-width `section` (a hero, a stripe, a call to action) whose content sits in a `Container`; className styles the full-width row (background, padding). Vertical padding py-8 by default."
+      "description": "Full-width `section` (a hero, a stripe, a call to action) whose content sits in a `Container`; className styles the full-width row (background, padding). Vertical padding py-8 by default. Put it beside the `Page`, not inside it; text on a coloured Band needs its own token class."
     },
     {
       "name": "AppHeader",
@@ -834,7 +834,7 @@
         "menu",
         "header with links"
       ],
-      "description": "Site header: brand, nav and actions slots (each optional) in one row, in a `Container` so it lines up with `Page`; the nav wraps under the brand on a phone."
+      "description": "Site header, above the `Page` and outside it: brand, nav and actions slots (each optional) in one row, in a `Container` so it lines up with `Page`; the nav wraps under the brand on a phone."
     },
     {
       "name": "AppFooter",
@@ -848,7 +848,7 @@
         "copyright",
         "bottom bar"
       ],
-      "description": "Site footer: one wrapping row of small secondary text and links (kit `Link`, `ExternalLink`), in a `Container` so it lines up with `Page`."
+      "description": "Site footer, below the `Page` and outside it: one wrapping row of small secondary text and links (kit `Link`, `ExternalLink`), in a `Container` so it lines up with `Page`."
     },
     {
       "name": "FormStack",
@@ -863,7 +863,7 @@
         "form buttons",
         "cancel submit"
       ],
-      "description": "Vertical stack of form fields with an optional actions row. Use inside the core `Form` or a plain `form`; in a `WizardShell` step, pass the fields alone (the shell is the form and its FormStack)."
+      "description": "Vertical stack of form fields with an optional actions row (secondary button first, primary last). Use inside the core `Form` or a plain `form`; in a `WizardShell` step, pass the fields alone (the shell is the form and its FormStack)."
     },
     {
       "name": "ErrorState",
@@ -895,7 +895,7 @@
         "wagmi",
         "async state"
       ],
-      "description": "Handles the loading, error, empty and loaded states of one request in a single place."
+      "description": "Handles the loading, error, empty and loaded states of one request in a single place: spread the query (`{...query}`), pass `onRetry={refetch}` and `empty={{ title }}`, and render the data in `{(data) => ...}`."
     },
     {
       "name": "StatusBadge",
@@ -913,7 +913,7 @@
         "warning",
         "error"
       ],
-      "description": "Small pill for a status, such as a case period or a transaction state."
+      "description": "Small pill for a status, such as a case period or a transaction state. `tone`: success, warning, error, info, neutral or accent; leave its dot on."
     },
     {
       "name": "useCountdown",
@@ -946,7 +946,7 @@
         "fixed now",
         "mock time"
       ],
-      "description": "Time left until a deadline (a number is milliseconds: a unix-seconds chain or subgraph timestamp needs `* 1000`), in a `time` element with the UTC time as its tooltip: live, or static text from a fixed `now` (mocks, stories, screenshots)."
+      "description": "Time left until a deadline (a number is milliseconds: a unix-seconds chain or subgraph timestamp needs `* 1000`), in a `time` element with the UTC time as its tooltip: live, or static text from a fixed `now` (mocks, stories, screenshots). Keep one that has `onEnd` mounted while its refetch loads."
     },
     {
       "name": "readToken",
@@ -961,7 +961,7 @@
         "css variable",
         "getComputedStyle"
       ],
-      "description": "Current value of a colour token as a CSS colour string, for charts and canvas that cannot use Tailwind classes."
+      "description": "Current value of a colour token as a CSS colour string, for charts and canvas that cannot use Tailwind classes; read it again when `useDarkMode()` changes."
     }
   ],
   "knownGaps": [

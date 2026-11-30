@@ -28,34 +28,7 @@ is the old v2 API. It is short: read it whole.
 |---|---|---|
 | Core | `@kleros/ui-components-library` | 43 components, plus `<Name>Props` and item types for most of them (`TabsItem`, `DropdownSelectItem`, `TimelineItem`) |
 | Kit | `@kleros/ui-components-library/kit` | Layout: `Page`, `Container`, `Band`, `AppHeader`, `AppFooter`, `Section`, `Stack`, `Inline`, `Grid`, `FormStack`. State: `QueryState`, `Skeleton`, `Spinner`, `EmptyState`, `ErrorState`, `InfoCard`. Status: `StatusBadge`. Data: `StatCard`, `AddressDisplay`, `TokenAmount`, `DataTable`, `KeyValueList`, `Countdown`/`useCountdown`. Charts: `Sparkline`. Forms: `FormField`, `WizardShell`. App: `Link`, `linkClass`, `ExternalLink`, `HelpTooltip`, `ThemeToggle`, `applyInitialTheme`, `ChainGuard`. Helpers: `parseUnits`, `formatAmount`, `shortenAddress`, `useDarkMode`, `readToken`, `toneClasses`, `cn` |
-| Recipes | `recipes/*.tsx` in this package | `evidence-list.tsx` (searchable paginated list, submit modal), `vote-form.tsx` (radio group, token amount, async submit), `case-page.tsx` (stat row, tabs, timeline). Copy one into your app and change it; never import from `recipes/` |
-
-- Page: `<Page title=... actions=...>`. Blocks: `<Section title=... actions=...>`. Vertical: `<Stack gap={4}>`. Rows of
-  buttons or tags: `<Inline gap={2}>`. Card grids and stat rows: `<Grid minItemWidth={240} gap={4}>`.
-- App shell: `<AppHeader brand=... nav=... actions=...>` above the `Page` and `<AppFooter>` below it. A full-width row
-  is a `<Band>` beside the `Page`; any other row that lines up with `Page` is a `<Container>`. Text on a coloured
-  `Band` needs its own token class. A recipe that returns its own `Page` (`case-page.tsx`) replaces only the starter's
-  `Page`; the other recipes go inside it.
-- Links: kit `<Link href=... active={...}>`. With a router, its own link with `className={linkClass(active)}` and
-  `aria-current="page"` on the current one. Other sites: `ExternalLink`.
-- Forms: `<FormStack actions={...}>` with the secondary button first; core fields with `label`, `variant="error"` and
-  `message`; `Button isLoading`; the result in `AlertMessage`. Multi-step: `WizardShell`, whose steps hold fields, not
-  a form.
-- Every data view, real or mock: `<QueryState {...query} onRetry={refetch} empty={{ title }}>{(data) => ...}</QueryState>`.
-  Mock data passes its array with `isLoading={false}`: no fake delay, no fake error.
-- Status or period: `<StatusBadge tone="success|warning|error|info|neutral|accent">`, with its dot. Court periods:
-  evidence info, commit neutral, vote accent, appeal warning, execution success.
-- Votes, tallies, rulings and appeals: always list ruling 0, "Refuse to arbitrate", with its count and share, even at 0
-  votes. Add it yourself only when no answer has id 0.
-- Time left: `<Countdown deadline={date} />` or `useCountdown(deadline)`. Under a fixed clock (mocks, stories, tests,
-  screenshots), pass `now`. Keep a `Countdown` with `onEnd` mounted while its refetch loads.
-- Charts: `Sparkline`. On your own SVG chart, `stroke-`/`fill-klerosUIComponents*` classes. `readToken()` only for
-  canvas and chart libraries; read it again when `useDarkMode()` changes.
-- Don't rebuild these by hand: `StatCard`, `KeyValueList`, `DataTable` with core `StandardPagination`, `Skeleton`,
-  `Spinner`, `EmptyState`, `AddressDisplay`, `TokenAmount`, `HelpTooltip`, `InfoCard`, `ChainGuard`, `ThemeToggle`,
-  and core `Copiable`, `Accordion`, `Steps`, `Modal`.
-- A local component may not take a library name (`Page`, `Button`): import the library's. A Next.js route that uses
-  kit `Page` names its own component otherwise (`export default function CasePage()`).
+| Recipes | `recipes/*.tsx` in this package | `evidence-list.tsx` (searchable paginated list, submit modal), `vote-form.tsx` (radio group, token amount, async submit), `case-page.tsx` (stat row, tabs, timeline; it returns its own `Page`, which replaces the starter's; the other two go inside the starter's). Copy one into your app and change it; never import from `recipes/` |
 
 ## Styling: Tailwind only
 - Tailwind utility classes in `className`, the kit's layout parts and the library's components. Nothing else: no
@@ -94,6 +67,9 @@ is the old v2 API. It is short: read it whole.
 - These do not exist: `Alert` (it is `AlertMessage`), `RadioGroup` (`Radio`), `DatePicker` (`Datepicker`),
   `Pagination` (`StandardPagination`), `Field` (`TextField`), `Textarea` (`TextArea`), `ThemeProvider`, `lightTheme`,
   `darkTheme`, styled-components.
+- Votes, tallies, rulings and appeals: always list ruling 0, "Refuse to arbitrate", with its count and share, even at 0
+  votes. Add it yourself only when no answer has id 0.
+- Court periods as `StatusBadge` tones: evidence info, commit neutral, vote accent, appeal warning, execution success.
 - On a type error, read the component's `.d.ts` under `dist/lib/` or `dist/kit/`.
 
 ## Existing apps

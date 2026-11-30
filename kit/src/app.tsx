@@ -60,7 +60,7 @@ export interface LinkProps extends React.AnchorHTMLAttributes<HTMLAnchorElement>
 }
 
 /**
- * In-app link (a styled `a`), for nav items and links between screens; `active` marks the current page (aria-current="page"). With a router, use its Link with `linkClass(active)`.
+ * In-app link (a styled `a`), for nav items and links between screens; `active` marks the current page (aria-current="page"). With a router, use its Link with `linkClass(active)` and `aria-current="page"` on the current one.
  * PrimaryBlue, underlined on hover and when active, with a focus ring. For a link to another site use `ExternalLink`.
  * @intent link, in-app link, nav link, navigation link, menu link, current page, active link, router link, anchor
  * @example <Link href="#/cases" active={route === "cases"}>Cases</Link>

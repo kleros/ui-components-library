@@ -123,7 +123,7 @@ function formatParts(p: CountdownParts, format: "short" | "long"): string {
 }
 
 /**
- * Time left until a deadline (a number is milliseconds: a unix-seconds chain or subgraph timestamp needs `* 1000`), in a `time` element with the UTC time as its tooltip: live, or static text from a fixed `now` (mocks, stories, screenshots).
+ * Time left until a deadline (a number is milliseconds: a unix-seconds chain or subgraph timestamp needs `* 1000`), in a `time` element with the UTC time as its tooltip: live, or static text from a fixed `now` (mocks, stories, screenshots). Keep one that has `onEnd` mounted while its refetch loads.
  * Use instead of hand-written setInterval timers. Live by default. With `now` (a fixed clock for mocks, stories, tests and screenshots), it renders static text computed from that moment and starts no timer.
  * @intent countdown, deadline, time left, timer, remaining time, ends in, clock, fixed clock, fixed now, mock time
  * @example <Countdown deadline={Number(dispute.periodEnd) * 1000} format="long" onEnd={refetch} /> // unix seconds

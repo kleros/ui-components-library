@@ -63,7 +63,7 @@ export interface QueryStateProps<T> {
 }
 
 /**
- * Handles the loading, error, empty and loaded states of one request in a single place.
+ * Handles the loading, error, empty and loaded states of one request in a single place: spread the query (`{...query}`), pass `onRetry={refetch}` and `empty={{ title }}`, and render the data in `{(data) => ...}`.
  * Fits TanStack Query and wagmi results directly: `<QueryState {...query}>` works because they expose `{ isLoading, isPending, isError, data }`.
  * @intent loading, error, empty, data fetching, query state, skeleton, retry, tanstack query, react-query, wagmi, async state
  * @example

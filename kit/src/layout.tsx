@@ -171,7 +171,7 @@ export interface PageProps extends Omit<React.HTMLAttributes<HTMLElement>, "titl
 const CONTAINER = "mx-auto w-full max-w-6xl px-4 lg:px-8";
 
 /**
- * Page container: centred, max width, responsive gutters, vertical padding. Renders a `main` element.
+ * Page container with an optional `title` and `actions`: centred, max width, responsive gutters, vertical padding. Renders a `main` element.
  * @intent page, container, wrapper, max width, centred layout, gutters, page title, screen
  * @example <Page title="Dashboard" actions={<Button text="Stake" />}><Section title="Overview">...</Section></Page>
  */
@@ -204,8 +204,8 @@ export function Container({ className, ...props }: Readonly<ContainerProps>) {
 export type BandProps = React.HTMLAttributes<HTMLElement>;
 
 /**
- * Full-width `section` (a hero, a stripe, a call to action) whose content sits in a `Container`; className styles the full-width row (background, padding). Vertical padding py-8 by default.
- * `Page` stops at its max width, so put a Band beside the Page (between `AppHeader` and `Page`), not inside it.
+ * Full-width `section` (a hero, a stripe, a call to action) whose content sits in a `Container`; className styles the full-width row (background, padding). Vertical padding py-8 by default. Put it beside the `Page`, not inside it; text on a coloured Band needs its own token class.
+ * `Page` stops at its max width, so the Band goes between `AppHeader` and `Page`.
  * @intent band, full-width section, full bleed, hero, stripe, coloured section, banner row, landing section
  * @example <Band className="bg-klerosUIComponentsLightBackground py-12"><h1>Tidewatch</h1></Band>
  */
@@ -227,7 +227,7 @@ export interface AppHeaderProps extends React.HTMLAttributes<HTMLElement> {
 }
 
 /**
- * Site header: brand, nav and actions slots (each optional) in one row, in a `Container` so it lines up with `Page`; the nav wraps under the brand on a phone.
+ * Site header, above the `Page` and outside it: brand, nav and actions slots (each optional) in one row, in a `Container` so it lines up with `Page`; the nav wraps under the brand on a phone.
  * Renders a `header` with a bottom border. Put it above the `Page`, outside it (in App), so a screen that returns its
  * own Page keeps it.
  * @intent app header, site header, top bar, nav bar, navigation, masthead, brand, logo, menu, header with links
@@ -253,7 +253,7 @@ export function AppHeader({ brand, nav, actions, className, ...props }: Readonly
 export type AppFooterProps = React.HTMLAttributes<HTMLElement>;
 
 /**
- * Site footer: one wrapping row of small secondary text and links (kit `Link`, `ExternalLink`), in a `Container` so it lines up with `Page`.
+ * Site footer, below the `Page` and outside it: one wrapping row of small secondary text and links (kit `Link`, `ExternalLink`), in a `Container` so it lines up with `Page`.
  * Renders a `footer` with a top border and `mt-auto`, so in a full-height column (the starter's
  * `<Stack gap={0} className="min-h-screen">`) it sits at the bottom of a short page.
  * @intent app footer, site footer, page footer, credits, footer links, copyright, bottom bar
@@ -273,7 +273,7 @@ export interface FormStackProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 /**
- * Vertical stack of form fields with an optional actions row. Use inside the core `Form` or a plain `form`; in a `WizardShell` step, pass the fields alone (the shell is the form and its FormStack).
+ * Vertical stack of form fields with an optional actions row (secondary button first, primary last). Use inside the core `Form` or a plain `form`; in a `WizardShell` step, pass the fields alone (the shell is the form and its FormStack).
  * Actions: pass them secondary first, primary last, as a fragment or in one wrapper (`<Inline gap={2}>`). They sit right-aligned in one row. On a phone (below Tailwind's `sm`, 640 px) they are full width: one row when they fit, otherwise one per line with the primary on top, never two rows of different widths.
  * @intent form layout, fields, form actions, submit row, vertical form, field spacing, form buttons, cancel submit
  * @example <FormStack actions={<><Button variant="secondary" text="Cancel" /><Button text="Save" type="submit" /></>}><TextField label="Name" /></FormStack>
