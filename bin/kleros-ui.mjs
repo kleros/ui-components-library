@@ -1116,13 +1116,13 @@ function create({ dir: target, lib, install }) {
     // npm did not start (none in PATH): nothing to do with the library spec.
     if (r.error) {
       console.error(
-        `kleros-ui create: ${spawnFailed("npm", r.error)}, so nothing was installed in ${target}; the starter's files are in place. Install there with your package manager, then run npx -p @kleros/ui-components-library kleros-ui init --from-create there.`,
+        `kleros-ui create: ${spawnFailed("npm", r.error)}, so nothing was installed in ${target}; the starter's files are in place. Install there with your package manager, then run npx -p @kleros/ui-components-library kleros-ui init --from-create there. ${readGuide(`node_modules/${LIB}`)}`,
       );
       process.exit(1);
     }
     if (r.status !== 0) {
       console.error(
-        `kleros-ui create: npm install failed in ${target}; the starter's files are in place. Fix the cause (a version not on the registry: set ${LIB} in its package.json to the tarball, as file:<path from the app>), then run npm install and npx -p @kleros/ui-components-library kleros-ui init --from-create there.`,
+        `kleros-ui create: npm install failed in ${target}; the starter's files are in place. Fix the cause (a version not on the registry: set ${LIB} in its package.json to the tarball, as file:<path from the app>), then run npm install and npx -p @kleros/ui-components-library kleros-ui init --from-create there. ${readGuide(`node_modules/${LIB}`)}`,
       );
       process.exit(1);
     }
@@ -1131,7 +1131,7 @@ function create({ dir: target, lib, install }) {
     const own = join(dir, "node_modules", LIB);
     if (!existsSync(join(own, "package.json")) && (taken(own) || !installedAbove(dir))) {
       console.error(
-        `kleros-ui create: npm install exited 0, but ${LIB} is not installed in ${target}: npm could not use the spec ${spec}. Set ${LIB} in its package.json to a version (e.g. ${OWN_SPEC}) or to the tarball as file:<path>, then run npm install and npx -p @kleros/ui-components-library kleros-ui init --from-create there.`,
+        `kleros-ui create: npm install exited 0, but ${LIB} is not installed in ${target}: npm could not use the spec ${spec}. Set ${LIB} in its package.json to a version (e.g. ${OWN_SPEC}) or to the tarball as file:<path>, then run npm install and npx -p @kleros/ui-components-library kleros-ui init --from-create there. ${readGuide(`node_modules/${LIB}`)}`,
       );
       process.exit(1);
     }

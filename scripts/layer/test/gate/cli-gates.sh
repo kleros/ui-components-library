@@ -423,7 +423,8 @@ rm -rf "$Z"
 # runs init from that copy and exits 0. (b) It exits 0 and installs nothing: create says the library is not installed.
 # (c) It exits 1: create gives the install-failed hint. (d) With only node in PATH, create, check and baseline exit 1
 # and name npm or npx, with no stack and no hint about the library spec. (baseline runs with the starter's build taken
-# out: in an app whose build runs check --build it refuses first, G2.5.)
+# out: in an app whose build runs check --build it refuses first, G2.5.) (G1.1, B1) Each of create's three messages in
+# (b) to (d) ends with the line to read agent/AGENTS.md whole, once: tw-codex-sandbox's npm install failed.
 K=$(mktemp -d -p "$WORK")
 mkdir -p "$K/ok" "$K/none" "$K/fail" "$K/only"
 printf '#!/bin/sh\necho "npm $*" > npm-args.txt\nmkdir -p node_modules/@kleros && ln -s "%s" node_modules/@kleros/ui-components-library\n' "$LIB" > "$K/ok/npm"
@@ -439,6 +440,8 @@ ONLY="env -u npm_config_package PATH=$K/only node $LIB/bin/kleros-ui.mjs"
   && { PATH="$K/fail:$PATH" $CREATE c >c.txt 2>&1; [[ $? -eq 1 ]]; } && grep -q "^kleros-ui create: npm install failed in c; the starter's files are in place" c.txt \
   && { $ONLY create d >d.txt 2>&1; [[ $? -eq 1 ]]; } && grep -q '^kleros-ui create: could not start npm (ENOENT), so nothing was installed in d' d.txt \
   && ! grep -q 'not on the registry' d.txt && [[ -f d/src/App.tsx ]] \
+  && [[ "$(grep -hc 'init --from-create there\. Coding agents: before any UI, read node_modules/@kleros/ui-components-library/agent/AGENTS\.md whole\.$' b.txt c.txt d.txt)" == $'1\n1\n1' ]] \
+  && [[ "$(cat b.txt c.txt d.txt | grep -c 'AGENTS.md whole')" == 3 ]] \
   && (cd a && { $ONLY check >../e.txt 2>&1; [[ $? -eq 1 ]]; } \
     && node -e 'const fs = require("fs"), p = JSON.parse(fs.readFileSync("package.json", "utf8")); delete p.scripts.build; fs.writeFileSync("package.json", JSON.stringify(p))' \
     && { $ONLY baseline >../f.txt 2>&1; [[ $? -eq 1 ]]; } && [[ ! -e kleros-ui-baseline.json ]]) \
@@ -446,7 +449,7 @@ ONLY="env -u npm_config_package PATH=$K/only node $LIB/bin/kleros-ui.mjs"
   && grep -q '^ui:check failed (tsc failed, lint failed, ' e.txt \
   && grep -q '^kleros-ui: could not start npx (ENOENT), so eslint did not run' f.txt && grep -q '^kleros-ui baseline: ESLint and tsc failed (above). Nothing was recorded.' f.txt \
   && ! grep -qE 'TypeError|^ +at ' a.txt b.txt c.txt d.txt e.txt f.txt) \
-  && echo "gate: PR #127 second review (F8, F12/F13): with a stub npm first in PATH, create runs npm install and then init from the app's installed copy; an install that exits 0 without the library, or exits 1, stops create with its own message; with no npm or npx in PATH, create, check and baseline exit 1 naming the command that did not start, with no stack"
+  && echo "gate: PR #127 second review (F8, F12/F13): with a stub npm first in PATH, create runs npm install and then init from the app's installed copy; an install that exits 0 without the library, or exits 1, stops create with its own message, which ends with the line to read agent/AGENTS.md whole; with no npm or npx in PATH, create, check and baseline exit 1 naming the command that did not start, with no stack"
 rm -rf "$K"
 
 # PR #127 second review (R2-F24): an app with no src/ (a Next.js app/ router) lints its code folders. init passes them
@@ -906,7 +909,8 @@ done
 rm -rf "$WORK"/n1-*
 
 # 3.11 pilots (G1.1, B1): create and init end with one line that sends a coding agent to the library's agent/AGENTS.md,
-# read whole, before any UI: its path from the app, printed once (init under create leaves the line to create).
+# read whole, before any UI: its path from the app, printed once (init under create leaves the line to create). The
+# install-failure messages end with it too (the F8 gate above).
 G=$(mktemp -d -p "$WORK")
 stubs "$G/e"
 GUIDE_LINE="Coding agents: before any UI, read node_modules/@kleros/ui-components-library/agent/AGENTS.md whole."
