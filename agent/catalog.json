@@ -583,7 +583,7 @@
         "etherscan",
         "open in new tab"
       ],
-      "props": "href, children"
+      "props": "href, children, arrow (false hides the trailing arrow icon); target and rel can be overridden"
     },
     {
       "name": "HelpTooltip",
@@ -618,6 +618,22 @@
         "wallet gate"
       ],
       "props": "isConnected, isConnecting (a spinner instead of the connect or switch prompt while the wallet connects or reconnects), chainId, requiredChainId, chainName, onConnect, onSwitchChain, children"
+    },
+    {
+      "name": "Link",
+      "importPath": "@kleros/ui-components-library/kit",
+      "intent": [
+        "link",
+        "in-app link",
+        "nav link",
+        "navigation link",
+        "menu link",
+        "current page",
+        "active link",
+        "router link",
+        "anchor"
+      ],
+      "description": "In-app link (a styled `a`), for nav items and links between screens; `active` marks the current page (aria-current=\"page\"). With a router, use its Link with `linkClass(active)`."
     },
     {
       "name": "applyInitialTheme",
@@ -773,6 +789,66 @@
         "screen"
       ],
       "description": "Page container: centred, max width, responsive gutters, vertical padding. Renders a `main` element."
+    },
+    {
+      "name": "Container",
+      "importPath": "@kleros/ui-components-library/kit",
+      "intent": [
+        "container",
+        "centred column",
+        "content width",
+        "max width",
+        "gutters",
+        "line up with page",
+        "wrapper"
+      ],
+      "description": "Page's centred column (same max width and gutters, no vertical padding) on a `div`, so a header, footer or band lines up with `Page`."
+    },
+    {
+      "name": "Band",
+      "importPath": "@kleros/ui-components-library/kit",
+      "intent": [
+        "band",
+        "full-width section",
+        "full bleed",
+        "hero",
+        "stripe",
+        "coloured section",
+        "banner row",
+        "landing section"
+      ],
+      "description": "Full-width `section` (a hero, a stripe, a call to action) whose content sits in a `Container`; className styles the full-width row (background, padding). Vertical padding py-8 by default."
+    },
+    {
+      "name": "AppHeader",
+      "importPath": "@kleros/ui-components-library/kit",
+      "intent": [
+        "app header",
+        "site header",
+        "top bar",
+        "nav bar",
+        "navigation",
+        "masthead",
+        "brand",
+        "logo",
+        "menu",
+        "header with links"
+      ],
+      "description": "Site header: brand, nav and actions slots (each optional) in one row, in a `Container` so it lines up with `Page`; the nav wraps under the brand on a phone."
+    },
+    {
+      "name": "AppFooter",
+      "importPath": "@kleros/ui-components-library/kit",
+      "intent": [
+        "app footer",
+        "site footer",
+        "page footer",
+        "credits",
+        "footer links",
+        "copyright",
+        "bottom bar"
+      ],
+      "description": "Site footer: one wrapping row of small secondary text and links (kit `Link`, `ExternalLink`), in a `Container` so it lines up with `Page`."
     },
     {
       "name": "FormStack",
