@@ -1,8 +1,7 @@
 import React, {
   Suspense,
   lazy,
-  useEffect,
-  useState,
+  useSyncExternalStore,
   type ComponentProps,
 } from "react";
 
@@ -13,39 +12,78 @@ import { cn } from "../../utils";
 
 type FileViewerProps = ComponentProps<typeof Viewer>;
 
-const LazyViewer = lazy(() => import("./index"));
+const frame = cn(
+  "bg-klerosUIComponentsWhiteBackground shadow-default",
+  "rounded-base max-h-[80vh] overflow-auto",
+);
+
+/** Shown in the viewer's place when its code could not be downloaded. */
+function LoadFailed({ className }: Readonly<FileViewerProps>) {
+  return (
+    <div
+      role="alert"
+      className={cn(
+        frame,
+        "text-klerosUIComponentsPrimaryText p-6 text-sm",
+        className,
+      )}
+    >
+      The file viewer could not be loaded. Reload the page to try again.
+    </div>
+  );
+}
+
+// A failed download (offline, or a chunk a new deploy removed) resolves to the
+// message above: a rejected import would throw to the app's error boundary,
+// and with none React unmounts the whole app. Only the download is caught; an
+// error the viewer throws while rendering still reaches the app.
+const LazyViewer = lazy(() =>
+  import("./index").catch(() => ({ default: LoadFailed })),
+);
+
+// False in a server render and in the render that hydrates it, true in every
+// other render, so a viewer mounted later does not show the placeholder for a
+// frame when its code is already there.
+const subscribe = () => () => {};
+const useInBrowser = () =>
+  useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  );
 
 /**
  * Displays a file from a URL inside the application: PDFs, images, Markdown
  * and plain text, plus HTML, Office, CSV and video files named in `allow`.
  *
- * The viewer's code (about 1.4 MB) loads in the browser on first render, not
- * when the library is imported. Until it arrives, and in a server render, this
- * is an empty box with the same frame and your `className`.
+ * The viewer's code (about 0.9 MB, 240 kB gzipped) loads in the browser on
+ * first render, not when the library is imported. Until it arrives, and in a
+ * server render, this is a pulsing box with the viewer's frame and your
+ * `className`.
  *
  * Security: rejects `javascript:`, `vbscript:`, `file:`, and other unlisted
  * schemes up front so a hostile `url` can't deliver code execution through
  * the underlying viewer or its fallback download link.
  */
 function FileViewer(props: Readonly<FileViewerProps>) {
-  // The viewer's module reads `document` when it loads, so it is imported
-  // after mount only: a server render, and the first client render that has
-  // to match it, show the placeholder.
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  // The viewer's module reads `document` when it loads, so a server render
+  // must not import it.
+  const inBrowser = useInBrowser();
 
   const placeholder = (
     <div
-      aria-busy="true"
+      role="status"
       className={cn(
-        "bg-klerosUIComponentsWhiteBackground shadow-default",
-        "rounded-base max-h-[80vh] overflow-auto",
+        frame,
+        "min-h-24 animate-pulse motion-reduce:animate-none",
         props.className,
       )}
-    />
+    >
+      <span className="sr-only">Loading file</span>
+    </div>
   );
 
-  return mounted ? (
+  return inBrowser ? (
     <Suspense fallback={placeholder}>
       <LazyViewer {...props} />
     </Suspense>
