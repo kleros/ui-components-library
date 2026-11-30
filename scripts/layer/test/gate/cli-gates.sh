@@ -912,3 +912,18 @@ GUIDE_LINE="Coding agents: before any UI, read node_modules/@kleros/ui-component
   && [[ -f node_modules/@kleros/ui-components-library/agent/AGENTS.md ]]) \
   && echo "gate: 3.11 pilots (G1.1): create and init end with one line naming the guide's path from the app (node_modules/@kleros/ui-components-library/agent/AGENTS.md), to read whole before any UI, printed once"
 rm -rf "$G"
+
+# 3.11 pilots (G1.3, B3): new says to edit its scaffold, not replace it, and what to keep: the JSDoc on every prop, the
+# className prop merged last (cn when the root is not a kit layout part), and the kind's own part (data: QueryState;
+# form: FormStack with Button isLoading); it names NEW-COMPONENT.md by its path from the app. The Next line stays last.
+G=$(mktemp -d -p "$WORK")
+stubs "$G"
+KEEP="^Edit the scaffold, don't replace it: keep the JSDoc on every prop and the className prop, merged last (with cn when the root is not a kit layout part)"
+(cd "$G" && echo '{"name":"n","type":"module","scripts":{}}' > package.json \
+  && $CLI new GateUi --kind ui --intent "gate ui" >ui.txt && $CLI new GateData --kind data --intent "gate data" >data.txt && $CLI new GateForm --kind form >form.txt \
+  && for k in ui data form; do [[ "$(grep -c "$KEEP" $k.txt)" == "1" ]] && grep -qF "The rules: node_modules/@kleros/ui-components-library/agent/NEW-COMPONENT.md." $k.txt \
+    && tail -1 $k.txt | grep -q '^Next: fill in Gate' || exit 1; done \
+  && grep "$KEEP" data.txt | grep -qF ", and QueryState (loading, empty and error)." && grep "$KEEP" form.txt | grep -qF ", and FormStack with Button isLoading." \
+  && ! grep -q 'QueryState\|isLoading' ui.txt && [[ -f node_modules/@kleros/ui-components-library/agent/NEW-COMPONENT.md ]]) \
+  && echo "gate: 3.11 pilots (G1.3): new says to edit the scaffold, not replace it, keeping the JSDoc on every prop, className merged last (cn when the root is not a kit layout part) and the kind's QueryState (data) or FormStack with Button isLoading (form), and names NEW-COMPONENT.md by its path from the app"
+rm -rf "$G"

@@ -1341,6 +1341,11 @@ function newComponent({ name, kind, intent }) {
   console.log(`kleros-ui: created ${dir}/ (${written.sort((a, b) => order(a) - order(b)).join(", ")}) and a ${CONFIG} entry${words}.${stories ? "" : " No stories: this app has no Storybook."}`);
   if (react) console.log(`kleros-ui: ${name}.tsx starts with ${react}, since ${tsProject()} (or a config it extends) sets "jsx": "react", which needs React in scope.`);
   if (!hasTailwind()) console.log(`kleros-ui: this app has no Tailwind yet, and the scaffold's classes need it: ${libPath()}/agent/AGENTS.md ${EXISTING_APPS}.`);
+  // The fill-in rules agents dropped when they rewrote a scaffold whole (NEW-COMPONENT.md, "Fill in"), with the kind's own part.
+  const part = { data: ", and QueryState (loading, empty and error)", form: ", and FormStack with Button isLoading" }[kind] ?? "";
+  console.log(
+    `Edit the scaffold, don't replace it: keep the JSDoc on every prop and the className prop, merged last (with cn when the root is not a kit layout part)${part}. The rules: ${libPath()}/agent/NEW-COMPONENT.md.`,
+  );
   console.log(
     intent
       ? `Next: fill in ${name}.tsx${stories ? ` and ${name}.stories.tsx` : ""}, use ${name} in each place it shows, then npm run ui:check.`
