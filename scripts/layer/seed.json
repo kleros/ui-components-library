@@ -18,7 +18,7 @@
     [
       "Modal",
       "modal, dialog, popup, overlay, confirm",
-      "isOpen, onOpenChange(open), fluid (sizes to its content; default fixed 328x200); no title prop"
+      "isOpen, onOpenChange(open), fluid (sizes to its content; default fixed 328x200); no title prop; a width class sets the dialog's width, with a 1rem phone gutter: className=\"w-full max-w-xl\""
     ],
     [
       "Tag",
@@ -158,7 +158,7 @@
     [
       "FileViewer",
       "file viewer, document viewer, pdf preview, attachment",
-      "url, fileName"
+      "url, fileName, allow (off by default: \"html\", \"office\", \"csv\", \"video\"; on: PDF, images, SVG, Markdown, plain text), className; load it with React.lazy (about 1.4 MB)"
     ],
     [
       "AlertMessage",
