@@ -420,6 +420,14 @@ printf '#!/bin/sh\nexit 0\n' > "$K/none/npm"
 printf '#!/bin/sh\necho "npm error: stub" >&2\nexit 1\n' > "$K/fail/npm"
 chmod +x "$K/ok/npm" "$K/none/npm" "$K/fail/npm" && ln -s "$(command -v node)" "$K/only/node"
 ONLY="env -u npm_config_package PATH=$K/only node $LIB/bin/kleros-ui.mjs"
+# 30 Nov pilots (N8, N9): an npx the system will not run (a file with no execute bit: EACCES, as a sandbox's EPERM), and
+# an npx that finds no tsc and says so in npm's words, which name tsc@2.0.4, a package that is not TypeScript.
+mkdir -p "$K/deny" "$K/nots" "$K/js" && printf 'x' > "$K/deny/npx" && chmod 644 "$K/deny/npx"
+ln -s "$(command -v node)" "$K/deny/node" && ln -s "$(command -v node)" "$K/nots/node"
+printf '#!/bin/sh\ncase " $* " in *" tsc "*) p=tsc@2.0.4;; *) p=eslint@10.16.0;; esac\necho "npm error npx canceled due to missing packages and no YES option: [\\"$p\\"]" >&2\nexit 1\n' > "$K/nots/npx"
+chmod +x "$K/nots/npx"
+DENY="env -u npm_config_package PATH=$K/deny node $LIB/bin/kleros-ui.mjs"
+NOTS="env -u npm_config_package PATH=$K/nots node $LIB/bin/kleros-ui.mjs"
 (cd "$K" && PATH="$K/ok:$PATH" $CREATE a >a.txt 2>&1 && grep -qx 'kleros-ui: npm install in a' a.txt && grep -qx 'npm install --no-fund --no-audit' a/npm-args.txt \
   && ! grep -q 'has no kleros-ui CLI' a.txt && grep -q '"ui:check"' a/package.json \
   && grep -qF 'look it up in node_modules/@kleros/ui-components-library/agent/CATALOG.md' a/AGENTS.md \
@@ -431,13 +439,20 @@ ONLY="env -u npm_config_package PATH=$K/only node $LIB/bin/kleros-ui.mjs"
   && [[ "$(grep -hc 'init --from-create there\. Coding agents: before any UI, read node_modules/@kleros/ui-components-library/agent/AGENTS\.md whole\.$' b.txt c.txt d.txt)" == $'1\n1\n1' ]] \
   && [[ "$(cat b.txt c.txt d.txt | grep -c 'AGENTS.md whole')" == 3 ]] \
   && (cd a && { $ONLY check >../e.txt 2>&1; [[ $? -eq 1 ]]; } \
+    && { $DENY check >../g.txt 2>&1; [[ $? -eq 1 ]]; } && { $NOTS check >../h.txt 2>&1; [[ $? -eq 1 ]]; } \
     && node -e 'const fs = require("fs"), p = JSON.parse(fs.readFileSync("package.json", "utf8")); delete p.scripts.build; fs.writeFileSync("package.json", JSON.stringify(p))' \
     && { $ONLY baseline >../f.txt 2>&1; [[ $? -eq 1 ]]; } && [[ ! -e kleros-ui-baseline.json ]]) \
-  && grep -q '^kleros-ui: could not start npx (ENOENT), so tsc did not run' e.txt && grep -q '^kleros-ui: could not start npx (ENOENT), so eslint did not run' e.txt \
+  && grep -q '^kleros-ui: could not start npx (ENOENT), so tsc did not run\. npx comes with npm: put the folder that holds them in PATH$' e.txt && grep -q '^kleros-ui: could not start npx (ENOENT), so eslint did not run' e.txt \
+  && grep -q '^kleros-ui: could not start npx (EACCES), so tsc did not run\. The system refused to run it (a permission or a sandbox): PATH is not the cause$' g.txt \
+  && ! grep -q 'put the folder' g.txt \
+  && grep -q '^kleros-ui: typescript is not installed here, so tsc did not run\. kleros-ui check works on TypeScript apps only: add typescript as a devDependency and a tsconfig\.json\.$' h.txt \
+  && ! grep -q 'tsc@2' h.txt && grep -q 'eslint@10\.16\.0' h.txt && ! grep -q 'has no TypeScript' a.txt \
+  && (cd js && printf "$TOOLS\n" js > package.json && $CLI init >../i.txt 2>&1) \
+  && grep -q '^kleros-ui: this app has no TypeScript (no tsconfig\.json, or typescript is not installed)\. kleros-ui check works on TypeScript apps only: add typescript as a devDependency and a tsconfig\.json\. npm run ui:check fails until they are there\.$' i.txt \
   && grep -q '^ui:check failed (tsc failed, lint failed, ' e.txt \
   && grep -q '^kleros-ui: could not start npx (ENOENT), so eslint did not run' f.txt && grep -q '^kleros-ui baseline: ESLint and tsc failed (above). Nothing was recorded.' f.txt \
-  && ! grep -qE 'TypeError|^ +at ' a.txt b.txt c.txt d.txt e.txt f.txt) \
-  && echo "gate: PR #127 second review (F8, F12/F13): with a stub npm first in PATH, create runs npm install and then init from the app's installed copy; an install that exits 0 without the library, or exits 1, stops create with its own message, which ends with the line to read agent/AGENTS.md whole; with no npm or npx in PATH, create, check and baseline exit 1 naming the command that did not start, with no stack"
+  && ! grep -qE 'TypeError|^ +at ' a.txt b.txt c.txt d.txt e.txt f.txt g.txt h.txt i.txt) \
+  && echo "gate: PR #127 second review (F8, F12/F13): with a stub npm first in PATH, create runs npm install and then init from the app's installed copy; an install that exits 0 without the library, or exits 1, stops create with its own message, which ends with the line to read agent/AGENTS.md whole; with no npm or npx in PATH, create, check and baseline exit 1 naming the command that did not start, with no stack; the PATH hint is for a missing npx alone, and an npx the system refuses to run (EACCES) is said to be that; with no tsc to run, check says typescript is not installed and that it works on TypeScript apps only, without npm's line about tsc@2.0.4, and init says the same in an app with no tsconfig.json"
 rm -rf "$K"
 
 # PR #127 second review (R2-F24): an app with no src/ (a Next.js app/ router) lints its code folders. init passes them

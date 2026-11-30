@@ -691,6 +691,8 @@ function init({ fromCreate = false } = {}) {
   // is missing.
   if (!hasTailwind(pj))
     console.log(`kleros-ui: this app has no Tailwind (tailwindcss is not in package.json). Add it first: ${existingApps()}. npm run ui:check fails until it is there.`);
+  if (!existsSync(tsProject()) || !(declared(pj, "typescript") || packageDir("typescript")))
+    console.log(`kleros-ui: this app has no TypeScript (no tsconfig.json, or typescript is not installed). ${TS_ONLY}. npm run ui:check fails until they are there.`);
   const react = reactProblems();
   if (react.length) console.log(`kleros-ui: warning: ${reactProblem(react)}. npm run ui:check fails until the app is on React 18.`);
   // As check finds it: from the app's copy of the library, so a plugin a workspace root declares counts. Before the app
@@ -2302,9 +2304,15 @@ function themeCommand(args) {
 
 // ---- check ----
 // A command that did not start (spawnSync's error, such as ENOENT with no npm or npx in PATH) is one line that names
-// it, not a crash or a misleading hint.
+// it, not a crash or a misleading hint. The PATH hint is for ENOENT alone: under EPERM or EACCES npx was found and the
+// system refused to run it (a sandbox did, in a 30 Nov pilot, and the agent spent two minutes on PATH).
 const spawnFailed = (cmd, e) => `could not start ${cmd} (${e.code || e.message})`;
-const npxFailed = (e, tool) => `kleros-ui: ${spawnFailed("npx", e)}, so ${tool} did not run. npx comes with npm: put the folder that holds them in PATH`;
+const REFUSED = " The system refused to run it (a permission or a sandbox): PATH is not the cause";
+const NPX_HINT = { ENOENT: " npx comes with npm: put the folder that holds them in PATH", EPERM: REFUSED, EACCES: REFUSED };
+const npxFailed = (e, tool) => `kleros-ui: ${spawnFailed("npx", e)}, so ${tool} did not run.${NPX_HINT[e.code] || ""}`;
+// check and baseline type-check with tsc, so an app with no TypeScript cannot pass: said in these words by init and by
+// check, where npm's own line named tsc@2.0.4, a package that has nothing to do with TypeScript.
+const TS_ONLY = "kleros-ui check works on TypeScript apps only: add typescript as a devDependency and a tsconfig.json";
 // The folders to lint as ESLint operands: a folder named like an option (`--help`) gets "./" so ESLint lints it.
 const lintOperands = (dirs) => dirs.map((d) => (d.startsWith("-") ? `./${d}` : d));
 // ESLint as check and baseline run it: on kleros-ui.eslint.config.* (-c) when init wrote one, else on the app's own
@@ -2516,7 +2524,12 @@ function tscCounts() {
     return null;
   }
   if (r.status !== 0 && !Object.keys(counts).length) {
-    process.stderr.write(r.stderr || r.stdout || "tsc failed\n");
+    const out = r.stderr || r.stdout || "";
+    // `npx --no` found no tsc to run. Offline, npx fails on the registry instead, so an app with no typescript in any
+    // node_modules above it gets the line too, after npx's own output.
+    const noTsc = /npx canceled due to missing packages/.test(out);
+    if (!noTsc) process.stderr.write(out || "tsc failed\n");
+    if (noTsc || !packageDir("typescript")) console.error(`kleros-ui: typescript is not installed here, so tsc did not run. ${TS_ONLY}.`);
     return null;
   }
   return { counts, messages };
