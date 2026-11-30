@@ -17,6 +17,9 @@ interface AlertProps extends VariantProp {
 function Alert({ variant, title, msg, className }: Readonly<AlertProps>) {
   return (
     <div
+      // A live region, so a screen reader announces the message when it appears:
+      // an error or a warning interrupts, a success or an info message waits.
+      role={variant === "error" || variant === "warning" ? "alert" : "status"}
       className={cn(
         "bg-klerosUIComponentsWhiteBackground rounded-base border",
         "grid grid-cols-[24px_auto] items-center gap-4 px-6 pt-4 pb-5",
