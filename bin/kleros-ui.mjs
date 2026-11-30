@@ -671,35 +671,18 @@ function workspaceRoot(pj) {
   return listed ? "its pnpm-workspace.yaml has a packages: list" : null;
 }
 
-// Yarn 2+ runs no prebuild. From the app's folder up, the first folder that says which package manager it uses: a
-// "packageManager" in its package.json (yarn@2 or later is Yarn 2+), a .yarnrc.yml or a yarn.lock in Yarn 2's format
-// (Yarn 2+: Court's web/ has its own .yarnrc.yml), or a package-lock.json, pnpm-lock.yaml or Yarn 1 yarn.lock (not).
-function yarnBerry() {
-  for (let d = process.cwd(); ; d = dirname(d)) {
-    const pm = /"packageManager"\s*:\s*"([^"@]+)@(\d+)/.exec(readOr(join(d, "package.json")));
-    if (pm) return pm[1] === "yarn" && pm[2] !== "1";
-    if (existsSync(join(d, ".yarnrc.yml")) || /^__metadata:/m.test(readOr(join(d, "yarn.lock")))) return true;
-    if (["package-lock.json", "pnpm-lock.yaml", "yarn.lock"].some((f) => existsSync(join(d, f))) || dirname(d) === d) return false;
-  }
-}
-// init wires the check into an existing app's build as create does, with the check that honours the baseline
-// (`kleros-ui check`, not --build), so findings ui:baseline recorded do not stop the build: a prebuild where npm, pnpm
-// and Yarn 1 run one, else (Yarn 2+, or an own prebuild, which is kept) in front of build itself. A build, or a prebuild
-// that runs, that already has the check is left as it is, and so are the other build* scripts, which init names.
+// init wires the check into an existing app's build, with the check that honours the baseline (`kleros-ui check`, not
+// --build), so findings ui:baseline recorded do not stop the build. It goes in front of build itself, which every
+// package manager runs (Yarn 2+ and --ignore-scripts run no prebuild); an own prebuild is kept. A build that already
+// runs the check is left as it is, and so are the other build* scripts, which init names.
 // The lines init prints about it, and whether npm run build runs the check now.
 function wireBuild(scripts) {
-  const [b, p] = [scripts.build, scripts.prebuild].map(scriptText);
-  const berry = b.trim() && yarnBerry();
+  const b = scriptText(scripts.build);
   const lines = [];
   if (!b.trim()) lines.push("kleros-ui: no build script here, so no build runs ui:check");
-  else if (!UI_CHECK.test(b) && (berry || !UI_CHECK.test(p))) {
-    if (berry || p.trim()) scripts.build = `kleros-ui check && ${b}`;
-    else scripts.prebuild = "kleros-ui check";
-    lines.push(
-      berry || p.trim()
-        ? `kleros-ui: put "kleros-ui check && " in front of your build script, so npm run build runs ui:check first (${berry ? "Yarn 2+ runs no prebuild" : "your prebuild is kept"})`
-        : 'kleros-ui: added "prebuild": "kleros-ui check", so npm run build runs ui:check first (npm, pnpm and Yarn 1 run a prebuild)',
-    );
+  else if (!UI_CHECK.test(b)) {
+    scripts.build = `kleros-ui check && ${b}`;
+    lines.push('kleros-ui: put "kleros-ui check && " in front of your build script, so npm run build runs ui:check first');
   }
   const others = Object.keys(scripts).filter((k) => /^build./.test(k) && !UI_CHECK.test(scriptText(scripts[k])));
   if (others.length) lines.push(`kleros-ui: left ${others.join(", ")} as ${others.length > 1 ? "they are; they do" : "it is; it does"} not run ui:check`);
