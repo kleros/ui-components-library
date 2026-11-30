@@ -2398,12 +2398,6 @@ function themeCommand(args) {
 // it, not a crash or a misleading hint.
 const spawnFailed = (cmd, e) => `could not start ${cmd} (${e.code || e.message})`;
 const npxFailed = (e, tool) => `kleros-ui: ${spawnFailed("npx", e)}, so ${tool} did not run. npx comes with npm: put the folder that holds them in PATH`;
-// `tool` names what npx runs, for that line.
-function run(cmd, args, env, tool) {
-  const r = spawnSync(cmd, args, { stdio: "inherit", shell: false, env });
-  if (r.error) console.error(npxFailed(r.error, tool));
-  return r.status === 0;
-}
 // The folders to lint as ESLint operands: a folder named like an option (`--help`) gets "./" so ESLint lints it.
 const lintOperands = (dirs) => dirs.map((d) => (d.startsWith("-") ? `./${d}` : d));
 // ESLint as check and baseline run it: on kleros-ui.eslint.config.* (-c) when init wrote one, else on the app's own
@@ -2441,8 +2435,7 @@ const readBaseline = () => {
 // from the app's own config (the preset under the core ids replaced its options, so they were never counted) or from a
 // preset that fell back to the core ids. They are reported, not failed, until ui:baseline records them, as cssCheck
 // does for a baseline from before the CSS scan, so an upgrade does not stop an existing app on its existing code.
-function lintCheck(base, dirs) {
-  const current = lintCounts({ dirs });
+function lintCheck(base, current) {
   if (!current) return false;
   const parsed = parsedAll(current);
   const stale = staleDisables(current);
@@ -2541,11 +2534,11 @@ function staleDisables(current) {
 // Also each error's place (`errors`) and each unused eslint-disable directive that names a renamed id
 // (`stale`, a warning by ESLint 9's default, an error when the app sets reportUnusedDisableDirectives to "error").
 // `dirs` are the folders to lint (lintTargets).
-function lintCounts({ quiet = false, dirs } = {}) {
+function lintCounts({ dirs } = {}) {
   const lint = eslintRun([...lintOperands(dirs), "-f", "json"]);
   const r = spawnSync("npx", lint.args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, env: lint.env });
   if (r.error) {
-    if (!quiet) console.error(npxFailed(r.error, "eslint"));
+    console.error(npxFailed(r.error, "eslint"));
     return null;
   }
   let results;
@@ -2553,7 +2546,7 @@ function lintCounts({ quiet = false, dirs } = {}) {
     results = JSON.parse(r.stdout);
     if (!Array.isArray(results)) throw new Error("not a list of results");
   } catch {
-    if (!quiet) process.stderr.write(r.stderr || r.stdout || "eslint printed no JSON report\n");
+    process.stderr.write(r.stderr || r.stdout || "eslint printed no JSON report\n");
     return null;
   }
   const counts = {};
@@ -2580,7 +2573,7 @@ function lintCounts({ quiet = false, dirs } = {}) {
       errors.push({ file, key, line: m.line, ruleId: m.ruleId });
     }
   }
-  return { counts, messages, errors, stale, parse };
+  return { counts, messages, errors, stale, parse, files: results.length };
 }
 // ESLint reports nothing else in a file it cannot parse, so a baseline that counted the parse error would pass any
 // look violation in that file. So a parse error is never baselined: baseline refuses, and check fails on it, with a
@@ -2683,12 +2676,16 @@ function baseline() {
   }
 }
 // Prints each file|rule (or file|code|message) whose count grew, with its current messages; true when none grew.
+// `fresh` adds up the new findings per label, for check's totals.
+const fresh = {};
 function newAgainst(label, base, current) {
   if (!current) return false;
+  fresh[label] ??= 0;
   let ok = true;
   for (const [key, n] of Object.entries(current.counts)) {
     if (n <= (base[key] || 0)) continue;
     ok = false;
+    fresh[label] += n - (base[key] || 0);
     console.log(`${label}: ${n - (base[key] || 0)} new (baseline ${base[key] || 0}):`);
     for (const line of current.messages[key]) console.log(`  ${line}`);
   }
@@ -2700,8 +2697,7 @@ function newAgainst(label, base, current) {
 // `check --build` (the starter's build runs it first) ignores the baseline, here and for lint and tsc (check()),
 // so a new app's findings cannot be baselined away before its build. init does not add it, so Court is unchanged.
 // A cssDirs path that does not exist (cssCounts names it) fails too: the stylesheets meant there went unscanned.
-function cssCheck(base, { build = false } = {}) {
-  const css = cssCounts();
+function cssCheck(base, css, { build = false } = {}) {
   const found = !css.lost;
   if (build) return newAgainst("css", {}, css) && found;
   if (base && !base.css) {
@@ -3132,23 +3128,19 @@ async function check({ build = false } = {}) {
   // written, so it is the version that runs here, and npx uses the app's copy when that is the one.
   if (!existsSync(CONFIG)) console.log(`kleros-ui: no ${CONFIG} here, so this app was set up by hand: run npx -p ${LIB}@${pkg.version} kleros-ui init first`);
   const base = build ? null : readBaseline();
-  const okTsc = base?.tsc ? newAgainst("tsc", tscKeys(base.tsc), tscCounts()) : run("npx", ["--no", "--", "tsc", "--noEmit", "-p", tsProject()], undefined, "tsc");
-  // With no baseline ESLint prints its own report; when it fails, a second run in JSON finds the eslint-disable
-  // comments that name the old ids and the files ESLint cannot parse, so an app with no baseline learns why too.
-  const lintWhy = (current) => {
-    for (const s of staleDisables(current).notes) console.log(`note: ${s}`);
-    if (current) parsedAll(current);
-    return false;
-  };
+  // tsc and ESLint run through their counts with no baseline too (an empty one), so check has the numbers for its
+  // last lines, and their findings print as the CSS scan's do.
+  const tsc = tscCounts();
+  const okTsc = newAgainst("tsc", tscKeys(base?.tsc), tsc);
   // The folders ESLint lints, named; a lintDirs folder that is not there fails, as a missing cssDirs one does.
   const targets = lintTargets();
   const dirs = targets.dirs.filter((d) => !targets.missing.includes(d));
   console.log(`lint: ESLint on ${dirNames(targets.dirs)} (${targets.why})`);
   for (const d of targets.missing) console.log(`lint: ${d} is not a folder here, so ESLint did not lint it ("lintDirs" in ${CONFIG})`);
-  const plain = eslintRun(lintOperands(dirs));
-  const lintRan = !dirs.length ? false : base?.lint ? lintCheck(base, dirs) : run("npx", plain.args, plain.env, "eslint") || lintWhy(lintCounts({ quiet: true, dirs }));
-  const okLint = lintRan && !targets.missing.length;
-  const okCss = cssCheck(base, { build });
+  const lint = dirs.length ? lintCounts({ dirs }) : null;
+  const okLint = lintCheck(base?.lint ? base : { lint: {} }, lint) && !targets.missing.length;
+  const css = cssCounts();
+  const okCss = cssCheck(base, css, { build });
   // setupProblems' own notes in both modes, after the --build ones.
   const own = [];
   const all = await setupProblems(own);
@@ -3161,6 +3153,17 @@ async function check({ build = false } = {}) {
   const state = (x) => (x ? "ok" : "failed");
   const name = build ? "kleros-ui check --build" : "ui:check";
   console.log(ok ? `${name} passed` : `${name} failed (tsc ${state(okTsc)}, lint ${state(okLint)}, css ${state(okCss)}, setup ${problems.length} problem(s))`);
+  // After a pass, what ran and what it cannot see; after a failure, the total per check (a parse error counts as a
+  // lint error; a tool that gave no report, said above, has no count).
+  const count = (label, word, more = 0) => `${label} ${label in fresh ? plural(fresh[label] + more, `new ${word}`) : "not counted (above)"}`;
+  if (!ok) console.log(`${name} totals: ${count("tsc", "error")}, ${count("lint", "error", lint?.parse.length)}, ${count("css", "finding")}, setup ${plural(problems.length, "problem")}`);
+  else {
+    const held = base ? total(tsc.counts) + total(lint.counts) + total(css.counts) : 0;
+    const local = (config().components || []).filter((x) => x?.status !== "existing").length;
+    console.log(
+      `${name} ran tsc (${tsProject()}), ESLint on ${dirNames(dirs)} (${plural(lint.files, "file")}), the CSS scan (${plural(css.files, "stylesheet")}) and the setup check (${plural(local, "local component")} in ${CONFIG})${held ? `; ${BASELINE} holds ${plural(held, "existing finding")}` : ""}. Not checked: the right part for each role, the look, keyboard use: then go through ${libPath()}/agent/REVIEW.md.`,
+    );
+  }
   if (!ok && build) console.log("kleros-ui: the build stops here, before vite. Fix what is listed above; agent/AGENTS.md in the package says how.");
   process.exitCode = ok ? 0 : 1;
 }

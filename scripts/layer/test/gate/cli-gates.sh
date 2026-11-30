@@ -976,3 +976,34 @@ spec() { node -p 'require(process.argv[1]).dependencies["@kleros/ui-components-l
   && { $CLI check >c.txt 2>&1; [[ $? -eq 1 ]]; } && grep -qxF "setup: AGENTS.md has no kleros-ui block: run npx -p @kleros/ui-components-library@$V kleros-ui init" c.txt) \
   && echo "gate: 3.11 pilots (G1.7): create writes $OWN by default and for the bare package name (exact for a prerelease, ^ for a release), the set-up hints theme and check print name @kleros/ui-components-library@$V, and the block's in-app commands stay unpinned"
 rm -rf "$G"
+
+# 3.11 pilots (G2): a stub tsc and eslint that report what the fixture's tsc-out.txt (tsc then exits 2) and
+# eslint-out.json hold, with the library linked as stubs() links it.
+counted() {
+  stubs "$1"
+  printf '#!/bin/sh\ncase " $* " in *" -f json "*) if [ -f eslint-out.json ]; then cat eslint-out.json; else echo "[]"; fi;; esac\nexit 0\n' > "$1/node_modules/.bin/eslint"
+  printf '#!/bin/sh\nif [ -f tsc-out.txt ]; then cat tsc-out.txt; exit 2; fi\nexit 0\n' > "$1/node_modules/.bin/tsc"
+}
+
+# 3.11 pilots (G2.1, B2, A K6): after "ui:check passed", one line says what ran, with counts (the tsconfig, the files
+# ESLint read in its folders, the stylesheets, the local components, the findings the baseline holds) and what the
+# check cannot see, and sends the agent to agent/REVIEW.md. A failure ends with the total per check, under --build
+# too. tsc and ESLint report through their counts with no baseline as well, as the CSS scan does.
+G=$(mktemp -d -p "$WORK")
+counted "$G"
+RAN='ui:check ran tsc (tsconfig.json), ESLint on src/ (%s), the CSS scan (%s) and the setup check (0 local components in kleros-ui.json)%s. Not checked: the right part for each role, the look, keyboard use: then go through node_modules/@kleros/ui-components-library/agent/REVIEW.md.'
+TSC_ERR='src/App.tsx(1,7): error TS2322: Type "string" is not assignable to type "number".'
+TOTALS='totals: tsc 1 new error, lint 3 new errors, css 1 new finding, setup 0 problems'
+(cd "$G" && printf "$TOOLS\n" g > package.json && $CLI init >/dev/null && mkdir -p src && cp "$LIB/templates/poc/src/index.css" "$LIB/templates/poc/src/main.tsx" src/ \
+  && $CLI check >o1.txt 2>&1 && grep -qx 'ui:check passed' o1.txt && grep -qxF "$(printf "$RAN" "0 files" "1 stylesheet" "")" o1.txt && ! grep -q 'totals' o1.txt \
+  && node -e 'const m = (line, ruleId, message) => ({ ruleId, severity: 2, line, column: 1, message });
+console.log(JSON.stringify([{ filePath: process.cwd() + "/src/App.tsx", messages: [m(1, "kleros-ui/no-restricted-syntax", "Raw <button>."), m(2, "kleros-ui/no-restricted-syntax", "Raw <button>."), m(3, "better-tailwindcss/no-restricted-classes", "Palette colour.")] }]))' > eslint-out.json \
+  && echo "$TSC_ERR" > tsc-out.txt && printf '.x { margin: 0; }\n' > src/extra.css \
+  && { $CLI check >o2.txt 2>&1; [[ $? -eq 1 ]]; } && grep -qx 'ui:check failed (tsc failed, lint failed, css failed, setup 0 problem(s))' o2.txt \
+  && [[ "$(tail -1 o2.txt)" == "ui:check $TOTALS" ]] && grep -qx 'tsc: 1 new (baseline 0):' o2.txt && grep -qxF "  $TSC_ERR" o2.txt \
+  && grep -qx 'lint: 2 new (baseline 0):' o2.txt && grep -qx '  src/App.tsx:3:1 Palette colour. (better-tailwindcss/no-restricted-classes)' o2.txt && ! grep -q '^ui:check ran' o2.txt \
+  && { $CLI check --build >o3.txt 2>&1; [[ $? -eq 1 ]]; } && grep -qx "kleros-ui check --build $TOTALS" o3.txt \
+  && $CLI baseline >/dev/null && $CLI check >o4.txt 2>&1 && grep -qx 'ui:check passed' o4.txt \
+  && grep -qxF "$(printf "$RAN" "1 file" "2 stylesheets" "; kleros-ui-baseline.json holds 5 existing findings")" o4.txt) \
+  && echo "gate: 3.11 pilots (G2.1): after ui:check passed, one line names what ran with counts (tsconfig, files linted, stylesheets, local components, findings the baseline holds) and what it cannot see, then agent/REVIEW.md; a failure ends with the new findings per check, under --build too; tsc and ESLint findings print as the CSS scan's"
+rm -rf "$G"
