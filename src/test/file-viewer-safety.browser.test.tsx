@@ -7,8 +7,8 @@
  * image URLs point at 127.0.0.1:9 (Chromium refuses that port), and the
  * Office iframe src is captured and replaced with about:blank.
  */
-import React from "react";
-import { render } from "@testing-library/react";
+import React, { useState } from "react";
+import { act, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import FileViewer from "../lib/file-viewer";
@@ -107,6 +107,42 @@ describe("FileViewer, Markdown", () => {
     await expect
       .poll(() => container.querySelector("#md-renderer h1")?.textContent)
       .toBe("Second");
+  });
+
+  // The doc viewer drops the loaded file whenever it gets its document list
+  // or config again; the viewer must load it again, not go blank.
+  it("keeps a .md file shown when only fileName changes", async () => {
+    const url = serve("same.md", "# Same", "text/plain");
+    const { container, rerender } = render(<FileViewer url={url} />);
+    await settled(container);
+
+    rerender(<FileViewer url={url} fileName="same.md" />);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await expect
+      .poll(() => container.querySelector("#md-renderer h1")?.textContent)
+      .toBe("Same");
+  });
+
+  it("keeps a .md file shown when the parent re-renders with an inline config", async () => {
+    const url = serve("inline.md", "# Inline", "text/plain");
+    let bump = () => {};
+    const Parent = () => {
+      const [count, setCount] = useState(0);
+      bump = () => setCount((n) => n + 1);
+      return (
+        <div data-count={count}>
+          <FileViewer url={url} config={{ pdfVerticalScrollByDefault: true }} />
+        </div>
+      );
+    };
+    const { container } = render(<Parent />);
+    await settled(container);
+
+    act(() => bump());
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await expect
+      .poll(() => container.querySelector("#md-renderer h1")?.textContent)
+      .toBe("Inline");
   });
 
   it("keeps a linked image as one link to the link's target", async () => {
@@ -257,6 +293,34 @@ describe("FileViewer, renderers off by default", () => {
 });
 
 describe("FileViewer, allow", () => {
+  it("does not re-render the doc viewer when the parent re-renders", async () => {
+    let renders = 0;
+    const Fallback = () => {
+      renders += 1;
+      return <p>{FALLBACK}</p>;
+    };
+    // stable config; `allow` is a new array on each render, as written inline
+    const config = { noRenderer: { overrideComponent: Fallback } };
+    const url = serve("thing.foo", "x", "application/x-foo");
+    let bump = () => {};
+    const Parent = () => {
+      const [count, setCount] = useState(0);
+      bump = () => setCount((n) => n + 1);
+      return (
+        <div data-count={count}>
+          <FileViewer url={url} config={config} allow={["csv"]} />
+        </div>
+      );
+    };
+    const { container } = render(<Parent />);
+    await settled(container);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const before = renders;
+
+    for (let i = 0; i < 5; i++) act(() => bump());
+    expect(renders).toBe(before);
+  });
+
   it("html renders the file in the doc viewer's sandboxed iframe", async () => {
     const container = await renderSettled(
       <FileViewer

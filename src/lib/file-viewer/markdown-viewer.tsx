@@ -81,6 +81,23 @@ const MarkdownDocRenderer: DocRenderer = ({
     text = fileData;
   }
 
+  // Gateways (Kleros' among them) serve .md as text/plain, so a .md name
+  // stays Markdown; any other text/plain file is shown as plain text.
+  const isPlainText =
+    currentDocument.fileType === "text/plain" &&
+    ![currentDocument.fileName, currentDocument.uri.split(/[?#]/)[0]].some(
+      (name) => name && /\.(md|markdown)$/i.test(name),
+    );
+  if (isPlainText)
+    return (
+      <div
+        id="txt-renderer"
+        className="text-klerosUIComponentsPrimaryText p-4 [overflow-wrap:anywhere] whitespace-pre-wrap"
+      >
+        {text}
+      </div>
+    );
+
   return (
     <div
       id="md-renderer"
@@ -96,9 +113,7 @@ const MarkdownDocRenderer: DocRenderer = ({
   );
 };
 
-// "md" is set by FileViewer for a .md name, whatever the server's type; any
-// other text/plain file goes to the doc viewer's plain-text renderer.
-MarkdownDocRenderer.fileTypes = ["md", "text/markdown"];
+MarkdownDocRenderer.fileTypes = ["text/plain", "text/markdown"];
 MarkdownDocRenderer.weight = 1;
 
 export default MarkdownDocRenderer;

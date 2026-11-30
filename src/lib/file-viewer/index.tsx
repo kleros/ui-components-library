@@ -9,7 +9,6 @@ import DocViewer, {
   PDFRenderer,
   PNGRenderer,
   TIFFRenderer,
-  TXTRenderer,
   VideoRenderer,
   WebPRenderer,
   type IConfig,
@@ -70,7 +69,6 @@ const DEFAULT_RENDERERS = [
   TIFFRenderer,
   SvgDocRenderer,
   MarkdownDocRenderer,
-  TXTRenderer,
 ];
 
 const OPT_IN_RENDERERS = {
@@ -222,24 +220,19 @@ function FileViewer({
   );
   const safe = isSafeUrl(url, allowedDataMimesSet);
 
-  // The doc viewer picks a renderer by the HEAD response's Content-Type only,
-  // and gateways (Kleros' among them) serve .md as text/plain. A .md name is
-  // typed here, which skips the HEAD; other text/plain stays plain text.
-  const docs = useMemo(() => {
-    const isMarkdown = [fileName, url.split(/[?#]/)[0]].some(
-      (name) => name && /\.(md|markdown)$/i.test(name),
-    );
-    return [{ uri: url, fileName, fileType: isMarkdown ? "md" : undefined }];
-  }, [url, fileName]);
+  const docs = useMemo(() => [{ uri: url, fileName }], [url, fileName]);
 
-  // The doc viewer reads its renderers on mount only, and does not reload a
-  // new document whose type is preset (.md) and unchanged, so a change to
-  // `allow` or `url` remounts it through `key`.
-  const viewerKey = `${(allow ?? []).join()} ${url}`;
-  const pluginRenderers = [
-    ...DEFAULT_RENDERERS,
-    ...(allow ?? []).flatMap((type) => OPT_IN_RENDERERS[type] ?? []),
-  ];
+  // The doc viewer reads its renderers on mount only, so a change to `allow`
+  // remounts it through `key`.
+  const allowKey = (allow ?? []).join();
+  const pluginRenderers = useMemo(
+    () => [
+      ...DEFAULT_RENDERERS,
+      ...(allow ?? []).flatMap((type) => OPT_IN_RENDERERS[type] ?? []),
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- allowKey is allow
+    [allowKey],
+  );
 
   const mergedConfig = useMemo<IConfig>(
     () => ({
@@ -264,7 +257,7 @@ function FileViewer({
     >
       {safe ? (
         <DocViewer
-          key={viewerKey}
+          key={allowKey}
           documents={docs}
           pluginRenderers={pluginRenderers}
           config={mergedConfig}
@@ -296,10 +289,6 @@ function FileViewer({
             "[&_#image-renderer]:![background-position:0_0,0_10px,10px_-10px,-10px_0px]",
             "[&_#image-img]:!max-w-full",
             "[&_#image-img]:!max-h-[80vh]",
-            // plain text keeps its line breaks and wraps long lines
-            "[&_#txt-renderer]:whitespace-pre-wrap",
-            "[&_#txt-renderer]:[overflow-wrap:anywhere]",
-            "[&_#txt-renderer]:text-klerosUIComponentsPrimaryText",
             "[&_[class*='--loading']]:text-klerosUIComponentsSecondaryText",
           )}
         />
