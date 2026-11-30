@@ -16,10 +16,10 @@ const meta = {
   parameters: a11yExceptions(
     {
       rule: "nested-interactive",
-      selector: "#expand-button",
+      selector: "button[aria-controls]",
       reason:
         "Library defect: a custom `expandButton` is rendered inside the item's header button.",
-      source: "src/lib/accordion/accordion-item.tsx:75",
+      source: "src/lib/accordion/accordion-item.tsx:84",
     },
     WHITE_ON_BLUE_LIGHT,
   ),
