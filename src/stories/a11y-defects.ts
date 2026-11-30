@@ -101,14 +101,14 @@ export const TOOLTIP_TRIGGER_NESTED = {
   selector: 'div[role="button"]',
   reason:
     "Library defect: the Tooltip trigger is a role=button div around controls.",
-  source: "src/lib/tooltip/index.tsx:47",
+  source: "src/lib/tooltip/index.tsx:50",
 } satisfies A11yException;
 
 export const TOOLTIP_TRIGGER_UNNAMED = {
   rule: "aria-command-name",
   selector: 'div[role="button"]',
   reason: "Library defect: the Tooltip trigger's role=button div has no name.",
-  source: "src/lib/tooltip/index.tsx:47",
+  source: "src/lib/tooltip/index.tsx:50",
 } satisfies A11yException;
 
 export const PARTY_VARIANT_COLOUR_DARK = {
