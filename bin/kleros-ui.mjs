@@ -2399,14 +2399,11 @@ function eslintRun(args) {
 // Lint baseline: error counts per file and rule, so an existing app's code (Court's, say) passes as it is
 // and check fails only where a file gains errors. Works on any ESLint 9 (bulk suppressions need 9.24).
 const BASELINE = "kleros-ui-baseline.json";
-// The file is { version, lint, tsc, css }; an older one may lack css or tsc, or be the lint counts alone.
+// The file is { version, lint, tsc, css }, as ui:baseline writes it.
 // The preset's two restrictions report as kleros-ui/no-restricted-syntax and kleros-ui/no-restricted-imports, so an
 // app's own no-restricted-* options are not replaced.
 const RENAMED_LINT_IDS = { "no-restricted-syntax": "kleros-ui/no-restricted-syntax", "no-restricted-imports": "kleros-ui/no-restricted-imports" };
-const readBaseline = () => {
-  const raw = readJson(BASELINE, null);
-  return raw && (raw.lint || raw.tsc || raw.css) ? raw : raw ? { lint: raw } : null;
-};
+const readBaseline = () => readJson(BASELINE, null);
 function lintCheck(base, current) {
   if (!current) return false;
   const parsed = parsedAll(current);
@@ -2674,21 +2671,13 @@ function newAgainst(label, base, current) {
   }
   return ok;
 }
-// The app's CSS: with no baseline (a new app) every finding fails; with a baseline that has css counts, only new ones
-// do. A baseline from before the CSS scan has no css counts: report, don't fail, so an existing app such as Court is
-// not blocked by an upgrade; `ui:baseline` records them.
+// The app's CSS: with no baseline (a new app) every finding fails; with a baseline, only new ones do.
 // `check --build` (the starter's build runs it first) ignores the baseline, here and for lint and tsc (check()),
 // so a new app's findings cannot be baselined away before its build. init does not add it, so Court is unchanged.
 // A cssDirs path that does not exist (cssCounts names it) fails too: the stylesheets meant there went unscanned.
 function cssCheck(base, css, { build = false } = {}) {
   const found = !css.lost;
   if (build) return newAgainst("css", {}, css) && found;
-  if (base && !base.css) {
-    const n = total(css.counts);
-    if (n) console.log(`css: ${plural(n, "finding")} in the app's CSS, not failing: ${BASELINE} predates the CSS scan. Run npm run ui:baseline once; check then fails on new ones.`);
-    fresh.css = 0;
-    return found;
-  }
   return newAgainst("css", base?.css || {}, css) && found;
 }
 // An @source that points at no folder makes Tailwind scan nothing there, with no error, so the kit's
