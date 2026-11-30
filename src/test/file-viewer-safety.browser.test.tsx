@@ -1,0 +1,192 @@
+/**
+ * FileViewer with untrusted files: Markdown links and images, and plain text.
+ *
+ * No external network: every file is a fetch stub with an explicit
+ * Content-Type (the doc viewer types a file by its HEAD response), remote
+ * image URLs point at 127.0.0.1:9 (Chromium refuses that port).
+ */
+import React from "react";
+import { render } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import FileViewer from "../lib/file-viewer";
+import {
+  observed,
+  remoteRequests,
+  startObservers,
+} from "../stories/network-observer";
+
+// Chromium refuses port 9 (ERR_UNSAFE_PORT): nothing leaves the browser.
+const REMOTE_IMAGE = "https://127.0.0.1:9/pixel.png";
+
+let stopObservers: () => void;
+
+beforeEach(() => {
+  stopObservers = startObservers();
+});
+
+afterEach(() => {
+  stopObservers();
+});
+
+/** Serves `body` with `type` as Content-Type for any URL ending in `file`. */
+const serve = (file: string, body: string, type: string) => {
+  observed.stubs.set(
+    file,
+    async () =>
+      new Response(body, { status: 200, headers: { "content-type": type } }),
+  );
+  return `./${file}`;
+};
+
+/** Waits until the viewer left its loading state and rendered something. */
+const settled = (container: HTMLElement) =>
+  expect
+    .poll(
+      () =>
+        !container.querySelector("#loading-renderer") &&
+        !!container.querySelector("#proxy-renderer")?.firstElementChild,
+      { timeout: 8000 },
+    )
+    .toBe(true);
+
+const renderSettled = async (ui: React.ReactElement) => {
+  const { container } = render(ui);
+  await settled(container);
+  return container;
+};
+
+const MARKDOWN = [
+  "# Untrusted markdown fixture",
+  "",
+  "[https link](https://evil.example/phish)",
+  "",
+  "[http link](http://evil.example/phish)",
+  "",
+  "[mailto link](mailto:victim@example.com)",
+  "",
+  "[irc link](irc://irc.evil.example/chan)",
+  "",
+  "[xmpp link](xmpp:evil@evil.example)",
+  "",
+  "[javascript link](javascript:alert(1))",
+  "",
+  "[relative link](./other.md)",
+  "",
+  `![tracking pixel](${REMOTE_IMAGE})`,
+  "",
+  "![](http://127.0.0.1:9/no-alt.png)",
+  "",
+].join("\n");
+
+describe("FileViewer, Markdown", () => {
+  // Kleros' gateway serves .md as text/plain: the file name decides.
+  it("renders a .md file served as text/plain as Markdown", async () => {
+    const container = await renderSettled(
+      <FileViewer url={serve("evidence.md", MARKDOWN, "text/plain")} />,
+    );
+
+    expect(container.querySelector("#md-renderer h1")?.textContent).toBe(
+      "Untrusted markdown fixture",
+    );
+  });
+
+  it("renders a file served as text/markdown as Markdown", async () => {
+    const container = await renderSettled(
+      <FileViewer url={serve("served.md", "# Heading", "text/markdown")} />,
+    );
+
+    expect(container.querySelector("#md-renderer h1")?.textContent).toBe(
+      "Heading",
+    );
+  });
+
+  it("keeps only http, https and mailto links, opened in a new tab", async () => {
+    const container = await renderSettled(
+      <FileViewer url={serve("links.md", MARKDOWN, "text/plain")} />,
+    );
+    const links = Array.from(
+      container.querySelectorAll<HTMLAnchorElement>("#md-renderer a"),
+    )
+      .filter((a) => a.textContent?.endsWith("link"))
+      .map((a) => ({
+        text: a.textContent,
+        href: a.getAttribute("href"),
+        target: a.getAttribute("target"),
+        rel: a.getAttribute("rel"),
+      }));
+
+    const newTab = { target: "_blank", rel: "noopener noreferrer" };
+    expect(links).toEqual([
+      { text: "https link", href: "https://evil.example/phish", ...newTab },
+      { text: "http link", href: "http://evil.example/phish", ...newTab },
+      { text: "mailto link", href: "mailto:victim@example.com", ...newTab },
+    ]);
+    // the other links stay as their text
+    for (const text of ["irc link", "xmpp link", "javascript link"])
+      expect(container.textContent).toContain(text);
+    expect(container.textContent).toContain("relative link");
+  });
+
+  it("shows images as a link with the alt text and host, never loads them", async () => {
+    const container = await renderSettled(
+      <FileViewer url={serve("images.md", MARKDOWN, "text/plain")} />,
+    );
+    // give an <img> time to start loading if one was rendered
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const imageLinks = Array.from(
+      container.querySelectorAll<HTMLAnchorElement>("#md-renderer a"),
+    )
+      .filter((a) => a.textContent?.startsWith("Image"))
+      .map((a) => [a.textContent, a.getAttribute("href"), a.rel, a.target]);
+
+    expect(container.querySelectorAll("img")).toHaveLength(0);
+    expect(remoteRequests()).not.toContain(REMOTE_IMAGE);
+    expect(imageLinks).toEqual([
+      [
+        "Image: tracking pixel (127.0.0.1:9)",
+        REMOTE_IMAGE,
+        "noopener noreferrer",
+        "_blank",
+      ],
+      [
+        "Image (127.0.0.1:9)",
+        "http://127.0.0.1:9/no-alt.png",
+        "noopener noreferrer",
+        "_blank",
+      ],
+    ]);
+  });
+});
+
+describe("FileViewer, plain text", () => {
+  const TEXT = [
+    "# Not a heading",
+    "",
+    "**not bold** [not a link](https://evil.example/txt)",
+    `![not an image](${REMOTE_IMAGE})`,
+    "x".repeat(400),
+  ].join("\n");
+
+  it("shows text/plain as escaped text with its line breaks, wrapped", async () => {
+    const container = await renderSettled(
+      <div style={{ width: 400 }}>
+        <FileViewer url={serve("notes.txt", TEXT, "text/plain")} />
+      </div>,
+    );
+    const text = container.querySelector("#txt-renderer") as HTMLElement;
+
+    expect(text).not.toBeNull();
+    expect(container.querySelector("#md-renderer")).toBeNull();
+    expect(
+      container.querySelectorAll("#proxy-renderer h1, strong, a, img"),
+    ).toHaveLength(0);
+    expect(text.textContent).toBe(TEXT);
+    // line breaks are kept and the long line wraps inside the viewer
+    expect(text.innerText.split("\n").slice(0, 4)).toEqual(
+      TEXT.split("\n").slice(0, 4),
+    );
+    expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth);
+    expect(remoteRequests()).not.toContain(REMOTE_IMAGE);
+  });
+});

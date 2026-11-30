@@ -1,6 +1,45 @@
 import React from "react";
 import { type DocRenderer } from "@cyntler/react-doc-viewer";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, { type Components } from "react-markdown";
+
+import { cn } from "../../utils";
+
+// The file is untrusted. Links keep only http, https and mailto (any other URL
+// becomes "" and its link plain text) and open in a new tab. Images are never
+// loaded, so a tracking pixel sends nothing: each shows as a link with its alt
+// text and host.
+const urlTransform = (url: string) =>
+  /^(https?|mailto):/i.test(url) ? url : "";
+
+const hostOf = (url: string) => {
+  try {
+    return /^https?:/i.test(url) ? new URL(url).host : "";
+  } catch {
+    return "";
+  }
+};
+
+const components: Components = {
+  a: ({ href, children }) =>
+    href ? (
+      <a href={href} target="_blank" rel="noopener noreferrer">
+        {children}
+      </a>
+    ) : (
+      <>{children}</>
+    ),
+  img: ({ src, alt }) => {
+    const label = alt ? `Image: ${alt}` : "Image";
+    const host = hostOf(src ?? "");
+    return host ? (
+      <a href={src} target="_blank" rel="noopener noreferrer">
+        {label} ({host})
+      </a>
+    ) : (
+      <>{label}</>
+    );
+  },
+};
 
 const decodeBase64Utf8 = (base64: string): string => {
   const binary = atob(base64);
@@ -41,14 +80,21 @@ const MarkdownDocRenderer: DocRenderer = ({
   return (
     <div
       id="md-renderer"
-      className="text-klerosUIComponentsPrimaryText [&_code]:text-klerosUIComponentsSecondaryText p-4 [&_a]:text-base"
+      className={cn(
+        "text-klerosUIComponentsPrimaryText [&_code]:text-klerosUIComponentsSecondaryText p-4",
+        "[&_a]:text-base [&_a]:underline",
+      )}
     >
-      <ReactMarkdown>{text}</ReactMarkdown>
+      <ReactMarkdown urlTransform={urlTransform} components={components}>
+        {text}
+      </ReactMarkdown>
     </div>
   );
 };
 
-MarkdownDocRenderer.fileTypes = ["md", "text/plain"];
+// "md" is set by FileViewer for a .md name, whatever the server's type; any
+// other text/plain file goes to the doc viewer's plain-text renderer.
+MarkdownDocRenderer.fileTypes = ["md", "text/markdown"];
 MarkdownDocRenderer.weight = 1;
 
 export default MarkdownDocRenderer;
