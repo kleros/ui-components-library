@@ -27,7 +27,7 @@
         "surface",
         "tile"
       ],
-      "props": "fluid (sizes to content and container; default fixed 328x200), round, hover; padding with className=\"p-6\""
+      "props": "fluid (sizes to content and container; default fixed 328x200), round, hover; a panel is Card fluid with className=\"p-4\" or \"p-6\", never Card round"
     },
     {
       "name": "Box",
@@ -37,7 +37,7 @@
         "container",
         "rounded panel"
       ],
-      "props": "fixed 328x200 by default: className=\"h-auto w-full\""
+      "props": "fixed 328x200 by default: className=\"h-auto w-full\"; for a panel use Card fluid, not Box"
     },
     {
       "name": "Modal",
@@ -61,7 +61,7 @@
         "filter chip",
         "pill"
       ],
-      "props": "text (required: the label, or the accessible name when children are passed), children (shown instead of text, e.g. a dot and a label), active, toggle (announces active as pressed), onPress (react-aria Button); for coloured statuses use kit StatusBadge"
+      "props": "text (required: the label, or the accessible name when children are passed; a word or two), children (shown instead of text, e.g. a dot and a label), active, toggle (announces active as pressed), onPress (react-aria Button); for coloured statuses use kit StatusBadge"
     },
     {
       "name": "Tabs",
@@ -115,7 +115,7 @@
         "options",
         "choose one"
       ],
-      "props": "options: {label, value}[], groupLabel, onChange(value)"
+      "props": "options: {label, value}[], groupLabel, value (unset is null, never \"\"), onChange(value)"
     },
     {
       "name": "CustomRadio",
@@ -157,7 +157,7 @@
         "wizard steps",
         "progress steps"
       ],
-      "props": "items: {title, subitems?}[], currentItemIndex. Step indicator only; for a multi-step form use kit WizardShell"
+      "props": "items: {title, subitems?}[], currentItemIndex, horizontal (with className=\"w-full\"). Step indicator only; for a multi-step form use kit WizardShell"
     },
     {
       "name": "Timeline",
@@ -201,7 +201,7 @@
         "rich accordion header",
         "custom expand button"
       ],
-      "props": "items: {title (any node), body, expandButton?}[], defaultExpanded, expandButton({expanded, toggle}) for every item. For a text title with an icon use Accordion. The expand button sits inside the header's button, so return an icon, not a Button"
+      "props": "items: {title (any node), body, expandButton?}[], defaultExpanded, expandButton({expanded, toggle}) for every item. For a text title with an icon use Accordion. expandButton returns an icon, not a Button"
     },
     {
       "name": "Breadcrumb",
@@ -268,7 +268,7 @@
         "long text",
         "description input"
       ],
-      "props": "label, onChange(value: string)"
+      "props": "label, onChange(value: string); className=\"w-full\" with inputProps={{ className: \"w-full\" }} fills the column"
     },
     {
       "name": "NumberField",
@@ -289,7 +289,7 @@
         "18 decimals input",
         "eth input"
       ],
-      "props": "value (from \"\"; pass back the v.toFixed() string kept from onChange, so a remounted field shows it again), onChange(v: BigNumber in display units): convert with kit parseUnits(amount || \"0\") on submit, not in onChange (the field swallows its throw); minValue=\"0\", validate (at most the token's decimals), showFieldError; for money isWheelDisabled and a small step"
+      "props": "value (from \"\"; pass back the v.toFixed() string kept from onChange), onChange(v: BigNumber in display units): convert with kit parseUnits(amount || \"0\") on submit, not in onChange; minValue=\"0\", validate (at most the token's decimals), showFieldError; for money isWheelDisabled and a small step"
     },
     {
       "name": "Datepicker",
@@ -312,7 +312,7 @@
         "choose",
         "menu select"
       ],
-      "props": "items: {id, text, itemValue}[], callback(item); the trigger is 240 px and no prop widens it; its list calls Date.now() (SimpleBar), so a fixed-clock app uses Radio for a short list"
+      "props": "items: {id, text, itemValue}[], callback(item); the trigger is 240 px and no prop widens it; in a fixed-clock app (mocks, stories, screenshots) use Radio for a short list"
     },
     {
       "name": "DropdownCascader",
@@ -557,7 +557,7 @@
         "18 decimals",
         "format amount"
       ],
-      "props": "value (the token's smallest unit, wei for ETH: bigint or integer string; a decimal amount goes through parseUnits first), symbol, decimals, maxFractionDigits (default 4; a non-zero amount below its last digit shows as <0.0001, <0.01 for 2, not 0)"
+      "props": "value (the token's smallest unit, wei for ETH: bigint or integer string; a decimal amount goes through parseUnits first), symbol, decimals (the token's own, passed to parseUnits too, once they have loaded), maxFractionDigits (default 4; a non-zero amount below its last digit shows as <0.0001, <0.01 for 2, not 0); never read formatAmount back as a number"
     },
     {
       "name": "DataTable",
@@ -571,7 +571,7 @@
         "loading rows",
         "empty table"
       ],
-      "props": "columns: DataTableColumn<T>[] (key, header, render, align, width: px or a CSS width, so columns keep their place while loading), rows, rowKey, isLoading, empty, onRowPress (a click, or Enter or Space on the focused row; a click on a link or button in the row is left to it); page it with core StandardPagination"
+      "props": "columns: DataTableColumn<T>[] (key, header, render, align, width: px or a CSS width), rows, rowKey, isLoading, empty, onRowPress (a click, or Enter or Space on the focused row; a click on a link or button in the row is left to it); page it with core StandardPagination"
     },
     {
       "name": "ExternalLink",
@@ -606,7 +606,7 @@
         "light mode",
         "theme switch"
       ],
-      "props": "no props; follows the .dark class (useDarkMode), so it stays in step with other code; the word Dark toggles it too; call kit applyInitialTheme() in main.tsx before the first render (?theme=light or ?theme=dark, else the system setting)"
+      "props": "no props; follows the .dark class (useDarkMode); call kit applyInitialTheme() in main.tsx before the first render"
     },
     {
       "name": "ChainGuard",

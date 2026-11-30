@@ -19,7 +19,8 @@ is the old v2 API. It is short: read it whole.
    `npx -p @kleros/ui-components-library kleros-ui new <Name> --kind ui|data|form --intent "search words, comma-separated"`
    and use it in each place. Read `agent/NEW-COMPONENT.md` before your first `new`.
 3. Run `npm run ui:check` until it passes, then go through `agent/REVIEW.md`. Fix what the check lists: don't silence
-   it with `eslint-disable`, and don't run `ui:baseline` to make it pass.
+   it with `eslint-disable`, and don't run `ui:baseline` to make it pass. On a type error, read the component's
+   `.d.ts` under `dist/lib/` or `dist/kit/`.
 4. When a part cannot do what you need, leave it and say so in your summary. Never invent a token, a palette or a
    spacing value.
 
@@ -53,24 +54,6 @@ is the old v2 API. It is short: read it whole.
 
 ## Traps
 `tsc` and the lint do not catch these.
-- `Button` and `Tag`: `text` is required. It is the label, or the accessible name when you pass children. `onPress`,
-  `isDisabled`. A field's `onChange` gives the value, not an event.
-- A panel is `Card fluid`. Never `Box`, never `Card round`. Padding 4 or 6.
-- `Modal`: pass `fluid`; control it with `isOpen` and `onOpenChange(open)`. No `onClose`, no title prop.
-- `Radio`: an unset value is `null`, never `""`.
-- Horizontal `Steps`: pass `className="w-full"`.
-- `TextArea`: pass `className="w-full"` and `inputProps={{ className: "w-full" }}` to fill the column.
-- `Tag`: labels of a word or two.
-- `TokenAmount`: `value` is in the token's smallest unit, as a `bigint` or an integer string. A decimal amount goes
-  through kit `parseUnits` first. Pass a token's `decimals` to both, once they have loaded. Never read `formatAmount`
-  back as a number.
-- These do not exist: `Alert` (it is `AlertMessage`), `RadioGroup` (`Radio`), `DatePicker` (`Datepicker`),
-  `Pagination` (`StandardPagination`), `Field` (`TextField`), `Textarea` (`TextArea`), `ThemeProvider`, `lightTheme`,
-  `darkTheme`, styled-components.
 - Votes, tallies, rulings and appeals: always list ruling 0, "Refuse to arbitrate", with its count and share, even at 0
   votes. Add it yourself only when no answer has id 0.
 - Court periods as `StatusBadge` tones: evidence info, commit neutral, vote accent, appeal warning, execution success.
-- On a type error, read the component's `.d.ts` under `dist/lib/` or `dist/kit/`.
-
-## Existing apps
-The steps are in `agent/EXISTING-APPS.md`.
