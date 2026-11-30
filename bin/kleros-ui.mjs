@@ -1,22 +1,6 @@
 #!/usr/bin/env node
 // kleros-ui: the library's own CLI, shipped inside @kleros/ui-components-library so it matches the installed version.
-//   npx -p @kleros/ui-components-library kleros-ui create <dir> [--lib <spec>] [--no-install]
-//                                      a new app: copy the starter, set the library spec, npm install, then init
-//   npx -p @kleros/ui-components-library kleros-ui init                 wire the app: agent block + pointers, kleros-ui.json, lint preset, ui:check
-//   npx -p @kleros/ui-components-library kleros-ui new <Name> [--kind ui|data|form] [--intent "words, more words"]   scaffold an app component with props,
-//                                      index.ts and a registry entry, and stories when the app has Storybook;
-//                                      --intent fills the entry's intent words
-//   npx -p @kleros/ui-components-library kleros-ui check [--build]      tsc + lint + app CSS + setup checks (the definition of done); --build is what
-//                                      the starter's build runs first: a stale or missing agent block is a
-//                                      note, and no baseline applies
-//   npx -p @kleros/ui-components-library kleros-ui css [path ...]       the app CSS scan alone: redefined library tokens and colour literals; Tailwind
-//                                      only, !important and library internals; the theme file's
-//                                      shape and its import in the entry
-//   npx -p @kleros/ui-components-library kleros-ui theme                set up the app's one theme file: writes src/theme.css (or the path
-//                                      kleros-ui.json's "theme" names) with the library's token names as comments, sets
-//                                      "theme", and imports it in the Tailwind entry right after the library's theme.css
-//   npx -p @kleros/ui-components-library kleros-ui baseline             record an existing app's lint, type and CSS findings, so check fails only on new ones
-//   npx -p @kleros/ui-components-library kleros-ui sync                 rewrite the agent block for the installed version
+// Its commands: the usage line at the end of this file, which kleros-ui prints with no command, and the README.
 // Node built-ins only. check also loads the app's own @tailwindcss/node and @tailwindcss/oxide, from the app.
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
