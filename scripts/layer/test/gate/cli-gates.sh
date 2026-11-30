@@ -705,7 +705,7 @@ rm -rf "$MK"
 TL=$(mktemp -d -p "$WORK")
 stubs "$TL"
 LT=@kleros/ui-components-library/theme.css
-# The README's Setup b block and AGENTS.md's block for an app with no Tailwind, as written there, with the line theme adds.
+# The README's Setup step 2 block and AGENTS.md's block for an app with no Tailwind, as written there, with the line theme adds.
 block() { awk -v from="$2" 'index($0, from) == 1 {f = 1} f && /^   ```css$/ {g = 1; next} g && /^   ```$/ {exit} g {sub(/^   /, ""); print}' "$1" | sed "\\#^@import \"$LT\";\$#a @import \"./theme.css\";"; }
 # One layout with the condition: its finding at $1 with the condition $2, the only one, and check's css step fails on it.
 cond() { ! $CLI css >o.txt 2>&1 && grep -qF "$1 @import \"$LT\" $2: import the library's theme.css at the top level, plainly, without a layer, media or supports condition, as the guide writes it" o.txt \
@@ -715,7 +715,7 @@ cond() { ! $CLI css >o.txt 2>&1 && grep -qF "$1 @import \"$LT\" $2: import the l
   && printf 'import "@kleros/ui-components-library/style.css";\nimport "./index.css";\n' > src/main.tsx \
   && $CLI init >/dev/null && $CLI theme >/dev/null && grep -qx '@import "./theme.css";' src/index.css \
   && $CLI css >o1.txt 2>&1 && grep -q '^css: 0 findings' o1.txt && $CLI check >c1.txt 2>&1 && grep -qx 'ui:check passed' c1.txt \
-  && block "$LIB/README.md" '   b. Your Tailwind entry' > src/index.css && [[ "$(grep -c '^@import' src/index.css)" == "3" ]] \
+  && block "$LIB/README.md" '2. Your Tailwind entry' > src/index.css && [[ "$(grep -c '^@import' src/index.css)" == "3" ]] \
   && $CLI css >o2.txt 2>&1 && grep -q '^css: 0 findings' o2.txt \
   && block "$LIB/agent/AGENTS.md" '3. Create `src/index.css` with the starter' > src/index.css && [[ "$(grep -c '^@import' src/index.css)" == "3" ]] \
   && $CLI css >o3.txt 2>&1 && grep -q '^css: 0 findings' o3.txt \

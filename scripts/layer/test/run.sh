@@ -173,29 +173,27 @@ E=$(mktemp -d -p "$WORK")
   && grep -q '"ui:baseline"' package.json) \
   && echo "gate: init in an existing app leaves eslint.config.mjs as it was and writes kleros-ui.eslint.config.mjs, which imports it (no parser warning), and records existing component folders and files"
 rm -rf "$E"
-grep -q "kleros-ui create" "$LIB/README.md" && grep -q "npx -p @kleros/ui-components-library kleros-ui init" "$LIB/README.md" && grep -q "templates/poc" "$LIB/README.md" \
+grep -q "kleros-ui create" "$LIB/README.md" && grep -q "npx -p @kleros/ui-components-library kleros-ui init" "$LIB/README.md" && grep -q "from the starter" "$LIB/README.md" \
   && ! grep -q "node_modules/@kleros/ui-components-library/templates" "$LIB/README.md" && grep -q "agent/AGENTS.md" "$LIB/README.md" \
   && grep -q "React 19 is not supported" "$LIB/README.md" \
   && node -e 'const p = require(process.argv[1]); if (["react", "react-dom", "react-is"].some((k) => k in (p.dependencies || {}) || !(k in p.peerDependencies)) || "prepare" in (p.scripts || {})) process.exit(1)' "$LIB/package.json" \
   && node -e 'const p = require(process.argv[1]).peerDependencies; process.exit(["tailwindcss", "@tailwindcss/postcss"].every((k) => p[k] === "^4.0.11") ? 0 : 1)' "$LIB/package.json" \
-  && grep -qF 'Tailwind CSS 4 (peer range `^4.0.11`)' "$LIB/README.md" && grep -qF 'The kit and the lint preset need' "$LIB/README.md" && grep -qF '4.1.17 or later: before 4.1, the' "$LIB/README.md" \
-  && echo "gate: README leads with create and names the starter, init, the agent guide and React 18; React is a peer only; the Tailwind peers stay ^4.0.11 (no break for core-only apps) and the README names the kit's 4.1.17 floor; no prepare script"
+  && grep -qF 'Tailwind CSS 4: `^4.0.11` for the components, 4.1.17 or later for the kit and the lint preset' "$LIB/README.md" \
+  && echo "gate: README leads with create from the starter and names init, the agent guide and React 18; React is a peer only; the Tailwind peers stay ^4.0.11 (no break for core-only apps) and the README names the kit's 4.1.17 floor; no prepare script"
 # d.10: D33, D31, the starter's prebuild, and no install or prepare script in the pack.
 # d.11 (T6): D34's text is now the theme file: Theme usage sets token values only there, in @layer base, through
 # npx -p @kleros/ui-components-library kleros-ui theme (still no bare "Override them like this"), and Setup 1b's entry is the four lines plus the theme
 # import when the app has a theme.
 ! grep -q "Apps without Tailwind" "$LIB/README.md" && ! grep -q "Override them like this" "$LIB/README.md" \
-  && grep -q "^1. New app: let the package.s CLI write this setup; do not write it by hand" "$LIB/README.md" \
+  && grep -q "^.create. writes this. An existing app adds it:" "$LIB/README.md" && grep -q "^1. In your JS entry, before your own CSS" "$LIB/README.md" \
   && grep -qx "   @custom-variant dark (&:where(.dark, .dark \*));" "$LIB/README.md" \
-  && grep -q "^   b. Your Tailwind entry (.src/index.css.): these four lines, plus your theme import when the app has a theme" "$LIB/README.md" \
-  && grep -qF 'With a theme, `npx -p @kleros/ui-components-library kleros-ui theme` adds one line' "$LIB/README.md" && grep -qF '`@import "./theme.css";`' "$LIB/README.md" \
-  && grep -q "^An app with colours of its own sets new token values in one theme file, and nowhere else" "$LIB/README.md" \
-  && grep -qx "@layer base {" "$LIB/README.md" && grep -q "issues/120" "$LIB/README.md" \
+  && grep -q "^2. Your Tailwind entry (.src/index.css.): these four lines, plus your theme import when the app has one" "$LIB/README.md" \
+  && grep -qF 'Your own colours go in one theme file that `kleros-ui theme` writes' "$LIB/README.md" && grep -qF '[agent/AGENTS.md](agent/AGENTS.md)' "$LIB/README.md" \
   && ( for f in "$LIB/dist/ui-components-library.d.ts" "$LIB/dist/lib/index.d.ts" "$LIB"/dist/kit/*.d.ts; do head -1 "$f" | grep -q "^// @kleros/ui-components-library: .*agent/AGENTS.md" && ! head -1 "$f" | grep -q "kleros-ui init\|kleros-ui create" || exit 1; done ) \
   && node -e 'const d = require(process.argv[1]).description; process.exit(/agent\/AGENTS\.md/.test(d) && !/kleros-ui (init|create)/.test(d) ? 0 : 1)' "$LIB/package.json" \
   && node -e 'const s = require(process.argv[1]).scripts; process.exit(s.build === "kleros-ui check --build && vite build" && !("prebuild" in s) ? 0 : 1)' "$LIB/templates/poc/package.json" \
   && node -e 'const s = require(process.argv[1]).scripts || {}; process.exit(Object.keys(s).some((k) => /install|prepare/.test(k)) ? 1 : 0)' "$LIB/package.json" \
-  && echo "gate: d.10: README Setup step 1 points to create, with the four-line Tailwind entry plus the theme import when the app has a theme, no Apps without Tailwind (D33), and Theme usage sets token values only in the theme file npx -p @kleros/ui-components-library kleros-ui theme writes, inside @layer base, with no bare override (D34, T6); the description and every type entry point at the guide and name no command (D31, PR #127 review F17); the starter build runs kleros-ui check --build first; install scripts: none"
+  && echo "gate: d.10: README Setup says create writes it, with the four-line Tailwind entry plus the theme import when the app has one, no Apps without Tailwind (D33), and sends colours to the one theme file kleros-ui theme writes, with no bare override (D34, T6; the rules are in AGENTS.md Themes); the description and every type entry point at the guide and name no command (D31, PR #127 review F17); the starter build runs kleros-ui check --build first; install scripts: none"
 # PR #131 review (P1): the build carries no JSX runtime of its own: React 18's, bundled, threw on import under React 19
 # ("reading 'ReactCurrentOwner'"). Every dist file imports react/jsx-runtime from the app, and exports["."] lists
 # types first.
@@ -214,31 +212,30 @@ grep -q "kleros-ui create" "$LIB/README.md" && grep -q "npx -p @kleros/ui-compon
   && grep -q "theme file" "$LIB/agent/LOOK.md" && ! grep -q "no children" "$LIB/README.md" \
   && echo "gate: d.11 (T6, R1): AGENTS.md has a Themes section (npx -p @kleros/ui-components-library kleros-ui theme, a light-only value keeps the library's dark one, contrast is the app's with #120, one theme per app), LOOK.md names the theme file, and agent/REVIEW.md, the reviewers' five-part checklist, ships and is named by the README and AGENTS.md"
 rm -f "$WORK/themes.md"
-# d.11 (DO-1, DO-5, CL-B1-1): a token set from code (a style object or style.setProperty) is named in AGENTS.md, the
-# README and REVIEW.md part 3, whose command, run as printed on a sample diff, lists those added lines and skips a var()
-# use, a class name and a context line; REVIEW.md part 1 gives the hoisted @source an existing app writes by hand; the
-# README and AGENTS.md tell an app whose eslint-disable comments name the core ids that they do not silence the preset.
+# d.11 (DO-1, DO-5, CL-B1-1): a token set from code (a style object or style.setProperty) is named in AGENTS.md and
+# REVIEW.md part 3, whose command, run as printed on a sample diff, lists those added lines and skips a var()
+# use, a class name and a context line; REVIEW.md part 1 gives the hoisted @source an existing app writes by hand;
+# AGENTS.md tells an app whose eslint-disable comments name the core ids that they do not silence the preset.
 REVIEW_AWK=$(awk '/^## 3\./ { on = 1 } on && /git diff main\.\.\.HEAD/ { print; exit }' "$LIB/agent/REVIEW.md" | sed 's/^ *//; s/^git diff [^|]*| //')
 # d.11 r2 (D2-2): it skips Tailwind's bg-(--token) read too, lists a class that sets a token, and the class route is
-# named in AGENTS.md, the README and part 3, which also says to run the command in the app's folder.
+# named in AGENTS.md and part 3, which also says to run the command in the app's folder.
 printf '%s\n' '+  el.style.setProperty("--klerosUIComponentsPrimaryBlue", "#05a");' '+  <div style={{ "--color-klerosUIComponentsPrimaryText": "#000" }} />' \
   '+  <p className="text-klerosUIComponentsPrimaryText" style={{ color: "var(--klerosUIComponentsPrimaryText)" }} />' ' const old = "--klerosUIComponentsStroke";' \
   '+  <p className="bg-(--klerosUIComponentsPrimaryBlue) text-(--color-klerosUIComponentsPrimaryText)" />' \
   '+  <p className="[--klerosUIComponentsPrimaryBlue:var(--klerosUIComponentsSecondaryBlue)]" />' > "$WORK/diff.txt"
 [[ "$(sh -c "$REVIEW_AWK" < "$WORK/diff.txt" | grep -c 'setProperty\|--color-klerosUIComponentsPrimaryText\|\[--klerosUIComponentsPrimaryBlue:')" == "3" ]] && [[ "$(sh -c "$REVIEW_AWK" < "$WORK/diff.txt" | wc -l)" == "3" ]] \
-  && grep -q "style.setProperty" "$LIB/agent/REVIEW.md" && grep -q "style.setProperty" "$LIB/agent/AGENTS.md" && grep -q "style.setProperty" "$LIB/README.md" \
-  && grep -qF '[--klerosUIComponentsPrimaryBlue:' "$LIB/agent/REVIEW.md" && grep -qF '[--klerosUIComponentsPrimaryBlue:' "$LIB/agent/AGENTS.md" && grep -qF '[--klerosUIComponentsPrimaryBlue:' "$LIB/README.md" \
+  && grep -q "style.setProperty" "$LIB/agent/REVIEW.md" && grep -q "style.setProperty" "$LIB/agent/AGENTS.md" \
+  && grep -qF '[--klerosUIComponentsPrimaryBlue:' "$LIB/agent/REVIEW.md" && grep -qF '[--klerosUIComponentsPrimaryBlue:' "$LIB/agent/AGENTS.md" \
   && grep -q "Run this in the app.s folder (where .kleros-ui.json. is" "$LIB/agent/REVIEW.md" \
   && awk '/^## 1\./ { on = 1; next } /^## / { on = 0 } on' "$LIB/agent/REVIEW.md" | grep -q '\.\./\.\./node_modules/@kleros/ui-components-library' \
   && grep -qF 'Apps whose `eslint-disable` comments name `no-restricted-syntax` or `no-restricted-imports`' "$LIB/agent/AGENTS.md" \
-  && grep -qF 'Apps whose `eslint-disable` comments name `no-restricted-syntax` or `no-restricted-imports`' "$LIB/README.md" \
   && UPGRADE_GREP=$(grep -o "grep -rnE '[^']*' src" "$LIB/agent/AGENTS.md") && mkdir -p "$WORK/upgrade/src" \
   && printf '%s\n' '/* eslint-disable no-restricted-syntax */' 'x' '/* eslint-enable no-restricted-syntax */' '/* eslint-disable kleros-ui/no-restricted-syntax */' '/* eslint-enable kleros-ui/no-restricted-syntax */' '// eslint-disable-next-line kleros-ui/no-restricted-syntax, no-restricted-imports' > "$WORK/upgrade/src/Old.tsx" \
   && [[ "$(cd "$WORK/upgrade" && sh -c "$UPGRADE_GREP" | cut -d: -f2 | tr '\n' ' ')" == "1 3 6 " ]] \
   && awk '/^## 1\./ { on = 1; next } /^## / { on = 0 } on' "$LIB/agent/REVIEW.md" | grep -q 'eslint.config.\*.*`\.mts`' \
   && awk '/^## 1\./ { on = 1; next } /^## / { on = 0 } on' "$LIB/agent/REVIEW.md" | grep -qF 'kleros-ui.eslint.config.mjs' \
   && awk '/^## Existing apps$/ { on = 1; next } /^## / { on = 0 } on' "$LIB/agent/AGENTS.md" | grep -q "Tailwind 3 or 4.0: move to 4.1.17 or later" \
-  && echo "gate: d.11 (DO-1, DO-5, CL-B1-1, D2-2; r3 fix D3-2, D3-4, S3-1): AGENTS.md, the README and REVIEW.md part 3 name a token set from code (style.setProperty) or by a class ([--token:...]), and part 3's command, run as printed in the app's folder, lists those added lines and skips var() and bg-(--token) uses; part 1 gives the hoisted @source an existing app writes and names the .ts and .mts lint configs init manages; the README and AGENTS.md tell an app whose eslint-disable comments name the core ids about them, and AGENTS.md's grep, run as printed, lists the old-id disable, its eslint-enable and a mixed line, and skips rewritten ones; Existing apps sets Tailwind 4.1.17 as the floor"
+  && echo "gate: d.11 (DO-1, DO-5, CL-B1-1, D2-2; r3 fix D3-2, D3-4, S3-1): AGENTS.md and REVIEW.md part 3 name a token set from code (style.setProperty) or by a class ([--token:...]), and part 3's command, run as printed in the app's folder, lists those added lines and skips var() and bg-(--token) uses; part 1 gives the hoisted @source an existing app writes and names the .ts and .mts lint configs init manages; AGENTS.md tells an app whose eslint-disable comments name the core ids about them, and AGENTS.md's grep, run as printed, lists the old-id disable, its eslint-enable and a mixed line, and skips rewritten ones; Existing apps sets Tailwind 4.1.17 as the floor"
 rm -rf "$WORK/diff.txt" "$WORK/upgrade"
 (cd "$T" && ! $CLI find progress bar >find.txt 2>&1 && grep -q '^usage: kleros-ui create' find.txt && ! grep -q '^    at ' find.txt \
   && grep -q "^| LinearProgress" "$LIB/agent/CATALOG.md" \
