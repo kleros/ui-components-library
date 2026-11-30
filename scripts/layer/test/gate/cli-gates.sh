@@ -874,19 +874,17 @@ rm -rf "$G"
 # 3.11 pilots (G1.4, B34, H-b): init wires the baseline-honouring check into an existing app's build: "kleros-ui check
 # && " in front of build under every package manager (npm with a package-lock.json, an own prebuild kept, and a Yarn 4
 # workspace app with packageManager in the root's package.json only), no prebuild added, the other build* scripts named,
-# one CI line. A build that runs the check, one whose prebuild runs it (create's), and a second init, change nothing;
-# with no build script, nothing is added.
+# one CI line. A build that runs the check, and a second init, change nothing; with no build script, nothing is added.
 # check with no kleros-ui.json says first that the app was set up by hand: run init.
 G=$(mktemp -d -p "$WORK")
-mkdir -p "$G/npm" "$G/pre" "$G/prewired" "$G/mono/web" "$G/wired" "$G/none"
+mkdir -p "$G/npm" "$G/pre" "$G/mono/web" "$G/wired" "$G/none"
 echo '{"name":"npm","type":"module","scripts":{"build":"tsc --noEmit && vite build","build-devnet":"vite build --mode devnet","build:ok":"kleros-ui check && vite build"}}' > "$G/npm/package.json"
 echo '{"name":"pre","type":"module","scripts":{"prebuild":"node gen.js","build":"vite build"}}' > "$G/pre/package.json"
-echo '{"name":"prewired","type":"module","scripts":{"prebuild":"kleros-ui check --build","build":"vite build"}}' > "$G/prewired/package.json"
 echo '{"name":"mono","private":true,"packageManager":"yarn@4.9.2","workspaces":["web"]}' > "$G/mono/package.json"
 echo '{"name":"web","type":"module","scripts":{"build":"vite build"}}' > "$G/mono/web/package.json"
 echo '{"name":"wired","type":"module","scripts":{"build":"npm run ui:check && vite build"}}' > "$G/wired/package.json"
 echo '{"name":"none","type":"module","scripts":{}}' > "$G/none/package.json"
-for d in npm pre prewired wired; do echo '{}' > "$G/$d/package-lock.json"; done
+for d in npm pre wired; do echo '{}' > "$G/$d/package-lock.json"; done
 scripts() { node -e 'const s = require(process.argv[1]).scripts; console.log(JSON.stringify([s.prebuild ?? null, s.build ?? null]))' "$PWD/package.json"; }
 twice() { $CLI init >i1.txt 2>&1 && B=$(md5sum < package.json) && $CLI init >i2.txt 2>&1 && [[ "$(md5sum < package.json)" == "$B" ]]; }
 UNTIL='; until ui:check passes, npm run build stops at it (.*agent/EXISTING-APPS\.md has the setup steps)$'
@@ -895,14 +893,13 @@ PUT='kleros-ui: put "kleros-ui check && " in front of your build script, so npm 
   && grep -qx 'kleros-ui: left build-devnet as it is; it does not run ui:check' i1.txt && grep -qx 'kleros-ui: in CI, run npm run ui:check as a step of its own too' i1.txt \
   && grep -q "$UNTIL" i1.txt && ! grep -q 'in front of' i2.txt) \
   && (cd "$G/pre" && twice && [[ "$(scripts)" == '["node gen.js","kleros-ui check && vite build"]' ]] && grep -qxF "$PUT" i1.txt) \
-  && (cd "$G/prewired" && twice && [[ "$(scripts)" == '["kleros-ui check --build","vite build"]' ]] && ! grep -q 'in front of' i1.txt) \
   && (cd "$G/mono/web" && twice && [[ "$(scripts)" == '[null,"kleros-ui check && vite build"]' ]] && grep -qxF "$PUT" i1.txt && ! grep -q 'in front of' i2.txt) \
   && (cd "$G/wired" && twice && [[ "$(scripts)" == '[null,"npm run ui:check && vite build"]' ]] && ! grep -q 'prebuild\|in front of' i1.txt && grep -q "$UNTIL" i1.txt) \
   && (cd "$G/none" && twice && [[ "$(scripts)" == '[null,null]' ]] && grep -qx 'kleros-ui: no build script here, so no build runs ui:check' i1.txt && ! grep -q "$UNTIL" i1.txt) \
   && stubs "$G/hand" && (cd "$G/hand" && echo '{"name":"hand","type":"module"}' > package.json && { $CLI check >c1.txt 2>&1; [[ $? -eq 1 ]]; } \
     && [[ "$(head -1 c1.txt)" == "kleros-ui: no kleros-ui.json here, so this app was set up by hand: run npx -p @kleros/ui-components-library@$(node -p "require('$LIB/package.json').version") kleros-ui init first" ]] \
     && $CLI init >/dev/null 2>&1 && { $CLI check >c2.txt 2>&1; [[ -s c2.txt ]]; } && ! grep -q 'set up by hand' c2.txt) \
-  && echo "gate: 3.11 pilots (G1.4): init puts the baseline-honouring kleros-ui check in front of an existing app's build under npm (an own prebuild kept) and in a Yarn 4 workspace, adding no prebuild, names the other build* scripts it left and the CI step, says the build stops at ui:check until it passes, and changes no build that runs the check or whose prebuild runs it (nor on a second init); check with no kleros-ui.json says first to run init"
+  && echo "gate: 3.11 pilots (G1.4): init puts the baseline-honouring kleros-ui check in front of an existing app's build under npm (an own prebuild kept) and in a Yarn 4 workspace, adding no prebuild, names the other build* scripts it left and the CI step, says the build stops at ui:check until it passes, and changes no build that runs the check (nor on a second init); check with no kleros-ui.json says first to run init"
 rm -rf "$G"
 
 # 3.11 pilots (G1.7, B32): create pins a prerelease exactly (a caret on 3.11.0-beta.1 also takes beta.2 and 3.11.0),

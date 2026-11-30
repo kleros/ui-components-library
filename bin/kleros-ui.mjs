@@ -628,14 +628,13 @@ function workspaceRoot(pj) {
 // init wires the check into an existing app's build, with the check that honours the baseline (`kleros-ui check`, not
 // --build), so findings ui:baseline recorded do not stop the build. It goes in front of build itself, which every
 // package manager runs (Yarn 2+ and --ignore-scripts run no prebuild); an own prebuild is kept. A build that already
-// runs the check is left as it is, and so is one whose prebuild runs it (create adds that prebuild when it keeps an
-// app's own build), so no build runs the check twice. The other build* scripts are left too, and init names them.
+// runs the check is left as it is, and so are the other build* scripts, which init names.
 // The lines init prints about it, and whether npm run build runs the check now.
 function wireBuild(scripts) {
   const b = scriptText(scripts.build);
   const lines = [];
   if (!b.trim()) lines.push("kleros-ui: no build script here, so no build runs ui:check");
-  else if (!UI_CHECK.test(b) && !UI_CHECK.test(scriptText(scripts.prebuild))) {
+  else if (!UI_CHECK.test(b)) {
     scripts.build = `kleros-ui check && ${b}`;
     lines.push('kleros-ui: put "kleros-ui check && " in front of your build script, so npm run build runs ui:check first');
   }
