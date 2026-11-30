@@ -24,7 +24,7 @@
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd -P)
 REPO=$(cd "$HERE/../../.." && pwd -P)
-EXPECTED=74
+EXPECTED=75
 TSC=$REPO/node_modules/.bin/tsc
 die() { echo "test:layer: $*" >&2; exit 1; }
 [[ -x "$TSC" ]] || die "$TSC is missing: run yarn install first"
@@ -309,6 +309,16 @@ mkdir "$M/cell"
   && node -e 'const p = require(process.argv[1]); const d = p.dependencies, v = p.devDependencies; process.exit(p.name === "cell" && p.type === "module" && d["@kleros/ui-components-library"] === "file:vendor/x.tgz" && d.react === "^18.2.0" && d["react-dom"] && v.vite && v.eslint && p.scripts.build && p.scripts["ui:check"] ? 0 : 1)' "$M/cell/package.json") \
   && echo "gate: create . merges into an existing package.json, keeps its library spec and React, adds the rest and runs init"
 rm -rf "$M"
+# (b2) G1.8 (pilots of 25 Nov, A S1, B96): the tsconfig create writes type-checks ES2022 library methods. On es2020,
+# [1, 2].at(-1) failed a new app's ui:check with TS2550 (and replaceAll, from ES2021, too). A config that extends the
+# app's compiles one file; types: [] since vite/client is not installed here.
+E=$(mktemp -d -p "$WORK")
+(cd "$E" && $CREATE app --no-install >/dev/null \
+  && printf 'export const last = [1, 2].at(-1);\nexport const words = "a-b".replaceAll("-", " ");\n' > app/es2022.ts \
+  && echo '{ "extends": "./tsconfig.json", "compilerOptions": { "types": [] }, "include": ["es2022.ts"] }' > app/tsconfig.es2022.json \
+  && nice "$TSC" -p app/tsconfig.es2022.json >tsc.txt 2>&1) \
+  && echo "gate: the tsconfig create writes type-checks ES2022 library methods ([1, 2].at(-1), replaceAll), which es2020 failed with TS2550"
+rm -rf "$E"
 # (c) The CSS scan in ui:check: a redefined token and colour literals in declaration values, never #ids in selectors or
 # anything in comments (fixture lines 1-3); 0 on the starter's CSS. d.9: the fixture is also a CSS file outside the
 # Tailwind entry, and the summary counts the new kinds; d.9 review: each of its 9 rules is a Tailwind-only finding, so
