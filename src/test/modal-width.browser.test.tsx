@@ -143,6 +143,11 @@ describe("Modal width, phone 390x844", () => {
     const box = await open(vp, SHORT);
     expect([box.width, box.height, box.left]).toEqual([328, 200, 31]);
   });
+
+  it("non-fluid 'h-auto w-auto' with long content wraps inside a 16 px gutter", async () => {
+    const box = await open(vp, LONG, { className: "h-auto w-auto" });
+    expect([box.width, box.left, box.right]).toEqual([358, 16, 16]);
+  });
 });
 
 it("non-fluid default stays 328 px on a 320 px screen, as in 3.11.0-beta.1", async () => {

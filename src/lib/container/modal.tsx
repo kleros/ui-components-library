@@ -42,10 +42,12 @@ function Modal({
       {/* Spans the overlay so a width class on the dialog (w-full max-w-xl)
           resolves against the screen minus a 1rem gutter each side. It lets
           clicks through, so a click beside the dialog still dismisses it, and
-          keeps react-aria's default class. */}
+          keeps react-aria's default class. A one-column grid, not flex: a
+          content-sized dialog wraps inside the gutter, a fixed width keeps
+          its size. */}
       <AriaModal
         {...props}
-        className="react-aria-Modal pointer-events-none flex w-full justify-center px-4"
+        className="react-aria-Modal pointer-events-none grid w-full grid-cols-1 justify-items-center px-4"
       >
         <Dialog
           aria-label={ariaLabel ?? "Modal"}
@@ -53,7 +55,7 @@ function Modal({
             "bg-klerosUIComponentsWhiteBackground pointer-events-auto outline-none",
             fluid
               ? "h-auto max-h-[90dvh] w-auto max-w-[calc(100vw-2rem)] overflow-auto"
-              : "h-[200px] w-[328px] shrink-0",
+              : "h-[200px] w-[328px]",
             "rounded-base box-border",
             className,
           )}
