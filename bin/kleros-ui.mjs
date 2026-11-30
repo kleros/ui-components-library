@@ -202,7 +202,7 @@ function currentBlock() {
 // True when the block says "no Tailwind yet" and the app has it, or the other way round.
 function staleTailwindStep() {
   const text = currentBlock();
-  return text !== null && !text.includes("styles its own code with styled-components") && text.includes(NO_TAILWIND_STEP) === hasTailwind();
+  return text !== null && text.includes(NO_TAILWIND_STEP) === hasTailwind();
 }
 
 // Where this package sits as seen from the app: the first node_modules/@kleros/ui-components-library from the app's
@@ -3037,15 +3037,12 @@ async function setupProblems(notes = [], held = false) {
   if (!m) problems.push(`AGENTS.md has no kleros-ui block: run npx -p ${LIB}@${pkg.version} kleros-ui init`);
   // A block from another release of the same major only needs sync, so a library update warns and does not fail CI;
   // one from another major fails, as its rules can name what the installed major does not have. A same-major block's
-  // text is still held to this release's: the old styled-components one and a stale step 0 fail as they do here.
+  // text is still held to this release's: a stale step 0 fails as it does here.
   else {
     const sameMajor = m[1].split(".")[0] === pkg.version.split(".")[0];
     if (m[1] !== pkg.version)
       (sameMajor ? notes : problems).push(`AGENTS.md block is for ${m[1]}, installed ${pkg.version}: run npx -p @kleros/ui-components-library kleros-ui sync`);
-    if (!sameMajor);
-    else if (currentBlock().includes("styles its own code with styled-components"))
-      problems.push("AGENTS.md block is the old styled-components one: run npx -p @kleros/ui-components-library kleros-ui sync (Tailwind only for all)");
-    else if (tailwind && staleTailwindStep()) problems.push("AGENTS.md block still says this app has no Tailwind: run npx -p @kleros/ui-components-library kleros-ui sync");
+    if (sameMajor && tailwind && staleTailwindStep()) problems.push("AGENTS.md block still says this app has no Tailwind: run npx -p @kleros/ui-components-library kleros-ui sync");
   }
   const dir = c.componentsDir || "src/components";
   const existing = new Set((c.components || []).filter((x) => x.status === "existing").map((x) => x.name));

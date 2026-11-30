@@ -296,19 +296,16 @@ echo '{"name":"x","type":"module","dependencies":{"react":"^18.3.1","react-dom":
 rm -rf "$W"
 
 # PR #127 review, before the pilot: an AGENTS.md block from another release of the installed major is a note (a library
-# update does not fail CI until someone runs sync); one from another major is a setup problem. A same-major block's text
-# is still checked: the old styled-components one (Court's 3.10.1-d.6 block) fails setup.
+# update does not fail CI until someone runs sync); one from another major is a setup problem.
 W=$(mktemp -d -p "$WORK")
 echo '{"name":"x","type":"module","dependencies":{"react":"^18.3.1"},"scripts":{}}' > "$W/package.json"
 stubs "$W"
 MAJ=$(node -p "require('$LIB/package.json').version.split('.')[0]")
 (cd "$W" && $CLI init >/dev/null 2>&1 && sed -i "s/kleros-ui:start [^ ]*/kleros-ui:start $MAJ.0.0-old/" AGENTS.md \
     && { $CLI check >same.txt 2>&1; grep -q "^note: AGENTS.md block is for $MAJ.0.0-old, installed " same.txt && ! grep -q "^setup: AGENTS.md block is for" same.txt; } \
-    && printf '<!-- kleros-ui:start %s.0.0-old -->\nThis app styles its own code with styled-components.\n<!-- kleros-ui:end -->\n' "$MAJ" > AGENTS.md \
-    && { $CLI check >sc.txt 2>&1; grep -q "^setup: AGENTS.md block is the old styled-components one" sc.txt; } \
     && sed -i "s/kleros-ui:start [^ ]*/kleros-ui:start $((MAJ - 1)).99.0/" AGENTS.md \
     && { $CLI check >other.txt 2>&1; [[ $? -eq 1 ]] && grep -q "^setup: AGENTS.md block is for $((MAJ - 1)).99.0, installed " other.txt; }) \
-  && echo "gate: an AGENTS.md block from another release of the installed major is a note in check, and its text is still checked (an old styled-components block fails); one from another major fails setup"
+  && echo "gate: an AGENTS.md block from another release of the installed major is a note in check; one from another major fails setup"
 rm -rf "$W"
 
 # PR #127 review, before the pilot: with no eslint-plugin-better-tailwindcss where the app's copy of the library finds
@@ -641,9 +638,9 @@ node "$CR07/route-page.mjs" "$LIB/eslint/index.mjs" "$(cd "$P/tools" && pwd -P)"
 rm -rf "$CR07"
 
 # Review of the pilot-ready branch (F4, F5): a kleros-ui marker is one only at the start of a line and outside a fenced
-# code block, where init and sync write it. Above a 3.10.0 block (the old styled-components one), AGENTS.md quotes a
+# code block, where init and sync write it. Above a 3.10.0 block (with a stale step 0), AGENTS.md quotes a
 # start marker alone in a ~~~ fence, first, so the second-start refusal sees it, then a start/end pair in inline code and
-# in a ``` fence: check reads the real block's release and text (a note for 3.10.0, the styled-components problem), sync
+# in a ``` fence: check reads the real block's release and text (a note for 3.10.0, the stale step 0 problem), sync
 # exits 0 and writes this release's block in place of the real one, the quoted lines and the text after the block stay
 # byte for byte, check then has no block line, and a second sync changes nothing. With CRLF line endings, sync does the
 # same.
@@ -651,10 +648,10 @@ W=$(mktemp -d -p "$WORK")
 stubs "$W"
 V=$(node -p "require('$LIB/package.json').version")
 printf '# Guide\n\n~~~\n<!-- kleros-ui:start %s -->\n~~~\n\nkleros-ui owns the text between `<!-- kleros-ui:start %s -->` and `<!-- kleros-ui:end -->`; edit around it.\n\n```md\n<!-- kleros-ui:start %s -->\nexample\n<!-- kleros-ui:end -->\n```\n\n' "$V" "$V" "$V" > "$W/quoted.md"
-printf '<!-- kleros-ui:start 3.10.0 -->\nold block: this app styles its own code with styled-components.\n<!-- kleros-ui:end -->\n\nTeam notes.\n' > "$W/real.md"
+printf '<!-- kleros-ui:start 3.10.0 -->\nold block.\n0. This app has no Tailwind yet.\n<!-- kleros-ui:end -->\n\nTeam notes.\n' > "$W/real.md"
 Q=$(wc -l < "$W/quoted.md")
 (cd "$W" && printf "$TOOLS\n" m > package.json && $CLI init >/dev/null 2>&1 && cat quoted.md real.md > AGENTS.md \
-    && { $CLI check >c1.txt 2>&1; grep -q "^note: AGENTS.md block is for 3.10.0, installed $V" c1.txt && grep -q "AGENTS.md block is the old styled-components one" c1.txt; } \
+    && { $CLI check >c1.txt 2>&1; grep -q "^note: AGENTS.md block is for 3.10.0, installed $V" c1.txt && grep -q "AGENTS.md block still says this app has no Tailwind" c1.txt; } \
     && $CLI sync >s.txt 2>&1 && grep -qx "kleros-ui: block updated to $V" s.txt \
     && head -n "$Q" AGENTS.md | cmp -s - quoted.md && sed -n "$((Q + 1))p" AGENTS.md | grep -qx "<!-- kleros-ui:start $V -->" \
     && ! grep -q "old block" AGENTS.md && tail -n 2 AGENTS.md | cmp -s - <(tail -n 2 real.md) \
