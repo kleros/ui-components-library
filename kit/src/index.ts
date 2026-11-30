@@ -9,8 +9,8 @@ export type { StatCardProps, AddressDisplayProps, TokenAmountProps, DataTablePro
 // Charts: one-series trend line on theme token classes
 export { Sparkline } from "./chart.js";
 export type { SparklineProps } from "./chart.js";
-export { ExternalLink, HelpTooltip, ThemeToggle, useDarkMode, applyInitialTheme, ChainGuard } from "./app.js";
-export type { ExternalLinkProps, HelpTooltipProps, ChainGuardProps } from "./app.js";
+export { ExternalLink, Link, linkClass, HelpTooltip, ThemeToggle, useDarkMode, applyInitialTheme, ChainGuard } from "./app.js";
+export type { ExternalLinkProps, LinkProps, HelpTooltipProps, ChainGuardProps } from "./app.js";
 // Layout primitives: spacing and page structure
 export { Stack, Inline, Grid, Section, Page, FormStack } from "./layout.js";
 export type { Space, StackProps, InlineProps, GridProps, SectionProps, PageProps, FormStackProps } from "./layout.js";

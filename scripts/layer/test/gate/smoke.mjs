@@ -111,6 +111,10 @@ const cases = {
   ChainGuardConnecting: h(kit.ChainGuard, { isConnected: false, isConnecting: true, requiredChainId: 42161, chainName: "Arbitrum One", onConnect() {}, onSwitchChain() {} }, "secret"),
   ChainGuardConnectingOnChain: h(kit.ChainGuard, { isConnected: true, isConnecting: true, chainId: 42161, requiredChainId: 42161, chainName: "Arbitrum One", onConnect() {}, onSwitchChain() {} }, "secret"),
   SectionActions: h(kit.Section, { actions: h("button", null, "Go") }, "a"),
+  // Pilots of 25 Nov (G3): in-app links, and ExternalLink's arrow.
+  Link: h(kit.Link, { href: "/cases" }, "Cases"),
+  LinkActive: h(kit.Link, { href: "/", active: true }, "Home"),
+  ExternalLinkNoArrow: h(kit.ExternalLink, { href: "https://kleros.io", arrow: false }, "Kleros"),
 };
 let bad = 0;
 for (const [name, el] of Object.entries(cases)) {
@@ -357,7 +361,11 @@ const checks = {
   // 3.11 second review (R2-F21, R2-F56)
   "StatusBadge: PrimaryText in every tone, dot on by default": ["success", "warning", "error", "info"].every((t) => kit.toneClasses(t).startsWith("text-klerosUIComponentsPrimaryText "))
     && html("StatusBadgeDefault").includes('bg-klerosUIComponentsSuccess"') && !html("StatusBadgeNoDot").includes("aria-hidden"),
-  "ExternalLink: the arrow is aria-hidden": html("ExternalLink").includes('<span aria-hidden="true"> ↗</span>'),
+  // G3.2: the arrow was a " ↗" text glyph, which a font stack ending in Noto Color Emoji drew as a blue emoji tile.
+  "ExternalLink: the arrow is an aria-hidden SVG, no ↗ glyph; arrow={false} hides it": ["ExternalLink", "ExternalLinkNoArrow"]
+    .every((n) => html(n).includes('target="_blank"') && html(n).includes('rel="noopener noreferrer"') && text(n) === "Kleros" && !html(n).includes("↗"))
+    && /<a [^>]*>Kleros<svg aria-hidden="true"[^>]*><path [^>]*><\/path><\/svg><\/a>$/.test(html("ExternalLink"))
+    && !html("ExternalLinkNoArrow").includes("<svg"),
   // d.9
   "Countdown now: fixed text (ISO, Date + ms, over)": html("CountdownNow").includes(">2d 4h 12m</time>")
     && html("CountdownNowLong").includes(">2 days 4 hours</time>") && html("CountdownNowOver").includes(">Closed</time>")
@@ -428,10 +436,21 @@ const checks = {
     recipes?.evidenceError === "true/true/0" && recipes?.evidenceRetry === true && recipes?.evidenceModal === "true/true/true" && recipes?.unhandled === 0,
   "case-page recipe: kit Page and Grid, full-width Steps": recipes?.casePage === "true/true/true",
   "vote-form recipe: Cast vote in FormStack's actions row; the tip input is named": recipes?.voteForm === true && recipes?.voteTipName === true,
+  // G3.2 (pilots of 25 Nov: every new app styled its in-app and nav links by hand).
+  ...(() => {
+    const classes = (markup) => (/class="([^"]*)"/.exec(markup)?.[1] ?? "").split(" ").filter(Boolean);
+    const linkClass = (active) => (typeof kit.linkClass === "function" ? kit.linkClass(active) : null);
+    return {
+      "Link: aria-current=page only when active; its classes are linkClass(active), which differ when active":
+        html("LinkActive").includes('aria-current="page"') && !html("Link").includes("aria-current") && html("Link").includes('href="/cases"')
+        && linkClass(false) !== null && linkClass(true) !== linkClass(false)
+        && classes(raw("Link")).join(" ") === linkClass(false) && classes(raw("LinkActive")).join(" ") === linkClass(true),
+    };
+  })(),
 };
 const failed = Object.entries(checks).filter(([, pass]) => !pass).map(([name]) => name);
 for (const [name, pass] of Object.entries(checks)) console.log(`${pass ? "ok  " : "FAIL"} ${name}`);
 console.log(ok && !failed.length && !bad
-  ? "ok   ChainGuard gates on chain; KeyValueList, Sparkline (0, 1, flat points, no NaN) and WizardShell (first and last step buttons) render; d.9: Countdown and useCountdown with now give fixed text and start no interval, FormField labels match core labels, Grid fills its row (a lone item takes half), FormStack actions stack full width on a phone, applyInitialTheme follows ?theme= then the system and ThemeToggle starts from it; d.9 review: Grid keeps a min-width floor, actions in one wrapper fill a phone too, an unparseable deadline reads 0s and starts no interval; a pressable DataTable row takes Enter and Space and leaves a link click to the link; 3.11 review: Spinner, EmptyState and QueryState actions and errorTitle, InfoCard icon and word, StatusBadge neutral and accent, AddressDisplay link, DataTable highlight and widths, TokenAmount dust, useDarkMode and ThemeToggle in sync, Countdown onEnd and zero units, HelpTooltip, ChainGuard isConnecting, Section row, the templates' Dark story and the three recipes"
+  ? "ok   ChainGuard gates on chain; KeyValueList, Sparkline (0, 1, flat points, no NaN) and WizardShell (first and last step buttons) render; d.9: Countdown and useCountdown with now give fixed text and start no interval, FormField labels match core labels, Grid fills its row (a lone item takes half), FormStack actions stack full width on a phone, applyInitialTheme follows ?theme= then the system and ThemeToggle starts from it; d.9 review: Grid keeps a min-width floor, actions in one wrapper fill a phone too, an unparseable deadline reads 0s and starts no interval; a pressable DataTable row takes Enter and Space and leaves a link click to the link; 3.11 review: Spinner, EmptyState and QueryState actions and errorTitle, InfoCard icon and word, StatusBadge neutral and accent, AddressDisplay link, DataTable highlight and widths, TokenAmount dust, useDarkMode and ThemeToggle in sync, Countdown onEnd and zero units, HelpTooltip, ChainGuard isConnecting, Section row, the templates' Dark story and the three recipes; G3: Link and linkClass, ExternalLink's SVG arrow and arrow={false}"
   : `FAIL ${[!ok && "ChainGuard gate", bad && `${bad} render error(s)`, ...failed].filter(Boolean).join("; ")}`);
 process.exit(bad || !ok || failed.length ? 1 : 0);
