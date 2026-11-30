@@ -1050,6 +1050,8 @@ rm -rf "$G"
 # each kind passes as it is. Then each fails, by name: a flat file registered as local (no folder of its own), a
 # Props type with no JSDoc on a prop, kind data with no <QueryState>, kind form with no <Form> or <FormStack>, and a
 # <Name>PropsX that only starts with the name. Entries recorded as "existing", a folder and a flat file, are skipped.
+# (R-G2 1) Under a baseline in an init app the four checks beta.1 did not have are notes, and ui:check passes; they
+# still fail check --build, and ui:check once the build runs check --build (create's, which ignores a baseline).
 G=$(mktemp -d -p "$WORK")
 stubs "$G"
 (cd "$G" && printf "$TOOLS\n" g > package.json && $CLI init >/dev/null && mkdir -p src && cp "$LIB/templates/poc/src/index.css" "$LIB/templates/poc/src/main.tsx" src/ \
@@ -1068,8 +1070,12 @@ fs.writeFileSync(f, JSON.stringify(c, null, 2))' \
   && grep -q '^setup: src/components/GateData/GateData.tsx: kind "data" in kleros-ui.json, but it renders no <QueryState> ' o2.txt \
   && grep -qxF 'setup: src/components/GateForm/GateForm.tsx: kind "form" in kleros-ui.json, but it renders no <Form> or <FormStack>, as new'"'"'s form scaffold does' o2.txt \
   && grep -qxF "setup: src/components/GateNo/GateNo.tsx: no exported GateNoProps type: export one with JSDoc on each prop, as new's scaffold has" o2.txt \
-  && ! grep -q 'Legacy\|Old' o2.txt) \
-  && echo "gate: 3.11 pilots (G2.4): the setup check holds a local component to what new writes (new's ui, data and form parts pass): a flat file has no folder of its own, a prop with no JSDoc, kind data with no <QueryState> and kind form with no <Form> or <FormStack> fail, by name, and so does a <Name>PropsX; \"existing\" entries are skipped"
+  && ! grep -q 'Legacy\|Old' o2.txt && sed -i 's/GateNoPropsX/GateNoProps/g' src/components/GateNo/GateNo.tsx && $CLI baseline >/dev/null \
+  && $CLI check >o3.txt 2>&1 && grep -qx 'ui:check passed' o3.txt && [[ $(grep -c '^note: src/components/\(Flat\.tsx\|GateUi/\|GateData/\|GateForm/\)' o3.txt) -eq 4 ]] \
+  && { $CLI check --build >o4.txt 2>&1; [[ $? -eq 1 ]]; } && grep -q 'setup 4 problem(s))$' o4.txt \
+  && node -e 'const f = "package.json", fs = require("fs"), p = JSON.parse(fs.readFileSync(f, "utf8")); p.scripts = { ...p.scripts, build: "kleros-ui check --build && vite build" }; fs.writeFileSync(f, JSON.stringify(p))' \
+  && { $CLI check >o5.txt 2>&1; [[ $? -eq 1 ]]; } && grep -q '^ui:check failed (tsc ok, lint ok, css ok, setup 4 problem(s))$' o5.txt) \
+  && echo "gate: 3.11 pilots (G2.4): the setup check holds a local component to what new writes (new's ui, data and form parts pass): a flat file has no folder of its own, a prop with no JSDoc, kind data with no <QueryState> and kind form with no <Form> or <FormStack> fail, by name, and so does a <Name>PropsX; \"existing\" entries are skipped; under an init app's baseline the four are notes, still failing check --build and a build that runs it"
 rm -rf "$G"
 
 # 3.11 pilots (G2.5, B56): ui:baseline refuses, records nothing and exits 1 in an app whose build or prebuild runs

@@ -3065,19 +3065,20 @@ function styleOrder(entry, notes) {
 }
 
 // `notes` collects what check prints as a note and never fails on: a registry entry with no intent words and, from
-// styleOrder, no script found that imports the Tailwind entry.
+// styleOrder, no script found that imports the Tailwind entry; with `held` (check()), the scaffold checks below that
+// 3.11.0-beta.1 did not have.
 // Async only because sourceProblems awaits the app's Tailwind compile(); sourceProblems adds its notes.
 // What new writes, held for a local component's <Name>.tsx: an exported <Name>Props type with a JSDoc comment on each
 // of its own members, and the kind's part: <QueryState> for "data", <Form> or <FormStack> for "form". The members are
 // read from the text after the type's "{" as tokens (comments, a member name before : or (, strings, brackets,
 // separators), so the members of a nested object or function type are not its own. A type with no body of its own
-// (`= Omit<A, "b">;`) has no members to read.
+// (`= Omit<A, "b">;`) has no members to read. A missing <Name>Props goes to `problems`, the rest to `added`.
 const MEMBER_TOKENS = /(\/\*\*[\s\S]*?\*\/)|\/\*[\s\S]*?\*\/|\/\/.*|(?:readonly\s+)?(["']?)([\w$-]+)\2\??\s*(?=[:(])|(["'`])(?:\\.|(?!\4)[^\\])*\4|([{([])|([})\]])|([;,\n])|\S/g;
-function scaffoldProblems(main, name, kind) {
+function scaffoldProblems(main, name, kind, problems, added) {
   const text = readFileSync(main, "utf8");
   // The folder name as text: a hand-made "Foo(" is no regular expression.
   const at = new RegExp(`export (?:interface|type) ${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}Props\\b`).exec(text);
-  const problems = at ? [] : [`${main}: no exported ${name}Props type: export one with JSDoc on each prop, as new's scaffold has`];
+  if (!at) problems.push(`${main}: no exported ${name}Props type: export one with JSDoc on each prop, as new's scaffold has`);
   const open = at ? text.indexOf("{", at.index) : -1;
   const bare = [];
   let [depth, doc, start] = [0, false, true];
@@ -3096,13 +3097,12 @@ function scaffoldProblems(main, name, kind) {
         start = false;
       }
     }
-  if (bare.length) problems.push(`${main}: no JSDoc on ${name}Props ${bare.join(", ")}: put a /** ... */ line above each prop, as new's scaffold has`);
+  if (bare.length) added.push(`${main}: no JSDoc on ${name}Props ${bare.join(", ")}: put a /** ... */ line above each prop, as new's scaffold has`);
   if (kind === "data" && !/<QueryState\b/.test(text))
-    problems.push(`${main}: kind "data" in ${CONFIG}, but it renders no <QueryState> (loading, empty and error, as new's data scaffold has); a part that only lays out data its parent's QueryState holds is kind "ui"`);
-  if (kind === "form" && !/<(?:Form|FormStack)\b/.test(text)) problems.push(`${main}: kind "form" in ${CONFIG}, but it renders no <Form> or <FormStack>, as new's form scaffold does`);
-  return problems;
+    added.push(`${main}: kind "data" in ${CONFIG}, but it renders no <QueryState> (loading, empty and error, as new's data scaffold has); a part that only lays out data its parent's QueryState holds is kind "ui"`);
+  if (kind === "form" && !/<(?:Form|FormStack)\b/.test(text)) added.push(`${main}: kind "form" in ${CONFIG}, but it renders no <Form> or <FormStack>, as new's form scaffold does`);
 }
-async function setupProblems(notes = []) {
+async function setupProblems(notes = [], held = false) {
   const c = config();
   const problems = [];
   const agents = existsSync("AGENTS.md") ? readFileSync("AGENTS.md", "utf8") : "";
@@ -3180,7 +3180,7 @@ async function setupProblems(notes = []) {
       if (!files.includes("index.ts")) problems.push(`${base}: no index.ts`);
       const main = join(base, `${name}.tsx`);
       const entry = (c.components || []).find((x) => x?.name === name);
-      if (existsSync(main)) problems.push(...scaffoldProblems(main, name, entry?.kind));
+      if (existsSync(main)) scaffoldProblems(main, name, entry?.kind, problems, held ? notes : problems);
       if (!entry) problems.push(`${base}: not in ${CONFIG}; add {name, status: "local", intent, importPath}`);
     }
   // A new single-file component needs a folder of its own and its registry entry, as new writes them.
@@ -3188,7 +3188,7 @@ async function setupProblems(notes = []) {
     for (const f of readdirSync(dir).filter((f) => COMPONENT_FILE.test(f))) {
       const name = f.replace(/\.tsx$/, "");
       if (existing.has(name)) continue;
-      problems.push(`${join(dir, f)}: a local component has a folder of its own, ${join(dir, name)}/ with ${name}.tsx and index.ts, as npx -p ${LIB} kleros-ui new ${name} writes it`);
+      (held ? notes : problems).push(`${join(dir, f)}: a local component has a folder of its own, ${join(dir, name)}/ with ${name}.tsx and index.ts, as npx -p ${LIB} kleros-ui new ${name} writes it`);
       if (!(c.components || []).some((x) => x.name === name)) problems.push(`${join(dir, f)}: not in ${CONFIG}; add {name, status: "local", intent, importPath}`);
     }
   // An entry with no intent words is one the next lookup in kleros-ui.json cannot find by what it does.
@@ -3232,9 +3232,11 @@ async function check({ build = false } = {}) {
   const okLint = lintCheck(base?.lint ? base : { lint: {} }, lint) && !targets.missing.length;
   const css = cssCounts();
   const okCss = cssCheck(base, css, { build });
-  // setupProblems' own notes in both modes, after the --build ones.
+  // setupProblems' own notes in both modes, after the --build ones. A baseline holds an init app's existing code, so
+  // the scaffold checks added after 3.11.0-beta.1 are notes there; not under --build (no baseline), nor in an app
+  // whose build ignores one (create's, where ui:baseline refuses).
   const own = [];
-  const all = await setupProblems(own);
+  const all = await setupProblems(own, Boolean(base) && !buildIgnoresBaseline(readJson("package.json", null)?.scripts));
   const notes = build ? all.filter((p) => BUILD_NOTES.test(p)) : [];
   const problems = all.filter((p) => !notes.includes(p));
   notes.push(...own);
