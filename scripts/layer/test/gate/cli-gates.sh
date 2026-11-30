@@ -995,7 +995,7 @@ RAN='ui:check ran tsc (tsconfig.json), ESLint on src/ (%s), the CSS scan (%s) an
 TSC_ERR='src/App.tsx(1,7): error TS2322: Type "string" is not assignable to type "number".'
 TOTALS='totals: tsc 1 new error, lint 3 new errors, css 1 new finding, setup 0 problems'
 (cd "$G" && printf "$TOOLS\n" g > package.json && $CLI init >/dev/null && mkdir -p src && cp "$LIB/templates/poc/src/index.css" "$LIB/templates/poc/src/main.tsx" src/ \
-  && $CLI check >o1.txt 2>&1 && grep -qx 'ui:check passed' o1.txt && grep -qxF "$(printf "$RAN" "0 files" "1 stylesheet" "")" o1.txt && ! grep -q 'totals' o1.txt \
+  && $CLI check >o1.txt 2>&1 && grep -qx 'ui:check passed' o1.txt && grep -qxF "$(printf "$RAN" "0 files, 0 eslint-disable comments" "1 stylesheet" "")" o1.txt && ! grep -q 'totals' o1.txt \
   && node -e 'const m = (line, ruleId, message) => ({ ruleId, severity: 2, line, column: 1, message });
 console.log(JSON.stringify([{ filePath: process.cwd() + "/src/App.tsx", messages: [m(1, "kleros-ui/no-restricted-syntax", "Raw <button>."), m(2, "kleros-ui/no-restricted-syntax", "Raw <button>."), m(3, "better-tailwindcss/no-restricted-classes", "Palette colour.")] }]))' > eslint-out.json \
   && echo "$TSC_ERR" > tsc-out.txt && printf '.x { margin: 0; }\n' > src/extra.css \
@@ -1004,6 +1004,36 @@ console.log(JSON.stringify([{ filePath: process.cwd() + "/src/App.tsx", messages
   && grep -qx 'lint: 2 new (baseline 0):' o2.txt && grep -qx '  src/App.tsx:3:1 Palette colour. (better-tailwindcss/no-restricted-classes)' o2.txt && ! grep -q '^ui:check ran' o2.txt \
   && { $CLI check --build >o3.txt 2>&1; [[ $? -eq 1 ]]; } && grep -qx "kleros-ui check --build $TOTALS" o3.txt \
   && $CLI baseline >/dev/null && $CLI check >o4.txt 2>&1 && grep -qx 'ui:check passed' o4.txt \
-  && grep -qxF "$(printf "$RAN" "1 file" "2 stylesheets" "; kleros-ui-baseline.json holds 5 existing findings")" o4.txt) \
+  && grep -qxF "$(printf "$RAN" "1 file, 0 eslint-disable comments" "2 stylesheets" "; kleros-ui-baseline.json holds 5 existing findings")" o4.txt) \
   && echo "gate: 3.11 pilots (G2.1): after ui:check passed, one line names what ran with counts (tsconfig, files linted, stylesheets, local components, findings the baseline holds) and what it cannot see, then agent/REVIEW.md; a failure ends with the new findings per check, under --build too; tsc and ESLint findings print as the CSS scan's"
+rm -rf "$G"
+
+# 3.11 pilots (G2.2, B81, A K1): check lists every eslint-disable comment in the files ESLint read, as ESLint reads one
+# (a block comment; a line comment for -line and -next-line only), on a pass and a failure. One that names no rule, or
+# names a kleros-ui/ or better-tailwindcss/ rule, with no reason after " -- " is a lint error ("eslint-disable"): it
+# fails with no baseline and under --build, and a baseline holds an existing app's, as it holds its other errors.
+G=$(mktemp -d -p "$WORK")
+counted "$G"
+LIST='lint: %s in the files ESLint read (one that names no rule, or a kleros-ui/ or better-tailwindcss/ rule, needs a reason after " -- "):'
+(cd "$G" && printf "$TOOLS\n" g > package.json && $CLI init >/dev/null && mkdir -p src && cp "$LIB/templates/poc/src/index.css" "$LIB/templates/poc/src/main.tsx" src/ \
+  && printf '%s\n' 'export const A = () => (' '  <div>' '    {/* eslint-disable-next-line */}' '    <button>raw</button>' '  </div>' ');' '/* eslint-disable */' > src/Blanket.tsx \
+  && printf '%s\n' '// eslint-disable-next-line better-tailwindcss/no-restricted-classes, no-console' 'export const n = 1;' > src/Named.tsx \
+  && printf '%s\n' '// eslint-disable-next-line kleros-ui/no-restricted-syntax -- polling the RPC, no kit part fits' 'export const a = 1;' \
+    '/* eslint-disable -- generated */' 'console.log(a); // eslint-disable-line no-console' '// eslint-disable no-console' 'export const s = "x"; // see eslint-disable-next-line' > src/Ok.tsx \
+  && node -e 'console.log(JSON.stringify(["Blanket", "Named", "Ok"].map((n) => ({ filePath: `${process.cwd()}/src/${n}.tsx`, messages: [] }))))' > eslint-out.json \
+  && { $CLI check >o1.txt 2>&1; [[ $? -eq 1 ]]; } && grep -qxF "$(printf "$LIST" "6 eslint-disable comments")" o1.txt \
+  && grep -qxF '  - src/Blanket.tsx:3 /* eslint-disable-next-line */' o1.txt && grep -qxF '  - src/Blanket.tsx:7 /* eslint-disable */' o1.txt \
+  && grep -qxF '  - src/Named.tsx:1 // eslint-disable-next-line better-tailwindcss/no-restricted-classes, no-console' o1.txt \
+  && grep -qxF '  - src/Ok.tsx:1 // eslint-disable-next-line kleros-ui/no-restricted-syntax -- polling the RPC, no kit part fits' o1.txt \
+  && grep -qxF '  - src/Ok.tsx:3 /* eslint-disable -- generated */' o1.txt && grep -qxF '  - src/Ok.tsx:4 // eslint-disable-line no-console' o1.txt && ! grep -q 'Ok.tsx:[56]' o1.txt \
+  && grep -qx 'lint: 2 new (baseline 0):' o1.txt && grep -q '^  src/Blanket.tsx:3:6 eslint-disable-next-line names no rule, so it turns off every rule, with no reason after " -- ": .* (eslint-disable)$' o1.txt \
+  && grep -q '^  src/Named.tsx:1:1 eslint-disable-next-line turns off better-tailwindcss/no-restricted-classes with no reason after " -- ": .* (eslint-disable)$' o1.txt \
+  && ! grep -q '^  src/Ok.tsx:[0-9]*:[0-9]* ' o1.txt && grep -qx 'ui:check totals: tsc 0 new errors, lint 3 new errors, css 0 new findings, setup 0 problems' o1.txt \
+  && mv src/Blanket.tsx src/Named.tsx . && $CLI check >o2.txt 2>&1 && grep -qxF "$(printf "$LIST" "3 eslint-disable comments")" o2.txt \
+  && grep -q '^ui:check ran tsc (tsconfig.json), ESLint on src/ (3 files, 3 eslint-disable comments), ' o2.txt \
+  && mv Named.tsx src/ && $CLI baseline >/dev/null && node -e 'process.exit(require(process.argv[1]).lint["src/Named.tsx|eslint-disable"] === 1 ? 0 : 1)' "$PWD/kleros-ui-baseline.json" \
+  && $CLI check >o3.txt 2>&1 && grep -qx 'ui:check passed' o3.txt && { $CLI check --build >o4.txt 2>&1; [[ $? -eq 1 ]]; } && grep -qx 'lint: 1 new (baseline 0):' o4.txt \
+  && printf '%s\n' '/* eslint-disable-next-line kleros-ui/no-restricted-syntax */' 'export const m = 2;' >> src/Named.tsx \
+  && { $CLI check >o5.txt 2>&1; [[ $? -eq 1 ]]; } && grep -qx 'lint: 1 new (baseline 1):' o5.txt && grep -q '^  src/Named.tsx:3:1 eslint-disable-next-line turns off kleros-ui/no-restricted-syntax ' o5.txt) \
+  && echo "gate: 3.11 pilots (G2.2): check lists every eslint-disable comment ESLint reads, on a pass and a failure; one that names no rule, or a kleros-ui/ or better-tailwindcss/ rule, without a reason after \" -- \" fails (no baseline, --build), and a baseline holds an existing app's, failing one more"
 rm -rf "$G"

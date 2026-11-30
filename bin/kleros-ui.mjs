@@ -2530,9 +2530,29 @@ function staleDisables(current) {
   }
   return { covered, notes };
 }
+// Each eslint-disable comment in a file's text, as ESLint 9 reads one: a block comment, or a line comment for -line and
+// -next-line only; the rule ids before " -- ", the reason after it. Text like one inside a string is read as one too.
+const DISABLE = /\/\*\s*(eslint-disable(?:-next-line|-line)?)(?![\w-])([\s\S]*?)\*\/|\/\/[ \t]*(eslint-disable-(?:next-)?line)(?![\w-])(.*)/g;
+const PRESET_ID = /^(?:kleros-ui|better-tailwindcss)\//;
+const disablesIn = (text) =>
+  [...text.matchAll(DISABLE)].map((m) => {
+    const [ids, ...why] = (m[2] ?? m[4]).split(/\s-{2,}\s/);
+    const before = text.slice(0, m.index);
+    return {
+      line: before.split("\n").length,
+      column: m.index - before.lastIndexOf("\n"),
+      form: m[1] ?? m[3],
+      text: m[0].replace(/\s+/g, " ").trim(),
+      ids: ids.split(",").map((x) => x.trim().replace(/^(["']?)(.*)\1$/s, "$2")).filter(Boolean),
+      reason: why.join(" -- ").trim(),
+    };
+  });
 // npx --no -- : never download a missing eslint or tsc, and keep their flags away from npm.
 // Also each error's place (`errors`) and each unused eslint-disable directive that names a renamed id
 // (`stale`, a warning by ESLint 9's default, an error when the app sets reportUnusedDisableDirectives to "error").
+// `disables` lists every eslint-disable comment in the files ESLint read. One that names no rule, or names a preset rule
+// (kleros-ui/, better-tailwindcss/), with no reason after " -- " is an error of its own, "eslint-disable", which a
+// baseline holds as it holds the rest.
 // `dirs` are the folders to lint (lintTargets).
 function lintCounts({ dirs } = {}) {
   const lint = eslintRun([...lintOperands(dirs), "-f", "json"]);
@@ -2554,6 +2574,7 @@ function lintCounts({ dirs } = {}) {
   const errors = [];
   const stale = [];
   const parse = [];
+  const disables = [];
   for (const f of results) {
     const file = f.filePath.slice(process.cwd().length + 1);
     for (const m of f.messages) {
@@ -2572,8 +2593,18 @@ function lintCounts({ dirs } = {}) {
       (messages[key] ||= []).push(`${file}:${m.line}:${m.column} ${m.message} (${m.ruleId ?? "fatal"})`);
       errors.push({ file, key, line: m.line, ruleId: m.ruleId });
     }
+    for (const d of disablesIn(readOr(f.filePath))) {
+      disables.push(`${file}:${d.line} ${d.text}`);
+      const preset = d.ids.filter((id) => PRESET_ID.test(id));
+      if (d.reason || (d.ids.length && !preset.length)) continue;
+      const key = `${file}|eslint-disable`;
+      counts[key] = (counts[key] || 0) + 1;
+      (messages[key] ||= []).push(
+        `${file}:${d.line}:${d.column} ${d.form} ${preset.length ? `turns off ${preset.join(", ")}` : "names no rule, so it turns off every rule,"} with no reason after " -- ": fix what it hides (the rule's message names what to use), or ${preset.length ? "" : "name the rule and "}say why after " -- " (eslint-disable)`,
+      );
+    }
   }
-  return { counts, messages, errors, stale, parse, files: results.length };
+  return { counts, messages, errors, stale, parse, disables, files: results.length };
 }
 // ESLint reports nothing else in a file it cannot parse, so a baseline that counted the parse error would pass any
 // look violation in that file. So a parse error is never baselined: baseline refuses, and check fails on it, with a
@@ -3138,6 +3169,10 @@ async function check({ build = false } = {}) {
   console.log(`lint: ESLint on ${dirNames(targets.dirs)} (${targets.why})`);
   for (const d of targets.missing) console.log(`lint: ${d} is not a folder here, so ESLint did not lint it ("lintDirs" in ${CONFIG})`);
   const lint = dirs.length ? lintCounts({ dirs }) : null;
+  if (lint?.disables.length)
+    console.log(
+      [`lint: ${plural(lint.disables.length, "eslint-disable comment")} in the files ESLint read (one that names no rule, or a kleros-ui/ or better-tailwindcss/ rule, needs a reason after " -- "):`, ...lint.disables.map((d) => `  - ${d}`)].join("\n"),
+    );
   const okLint = lintCheck(base?.lint ? base : { lint: {} }, lint) && !targets.missing.length;
   const css = cssCounts();
   const okCss = cssCheck(base, css, { build });
@@ -3161,7 +3196,7 @@ async function check({ build = false } = {}) {
     const held = base ? total(tsc.counts) + total(lint.counts) + total(css.counts) : 0;
     const local = (config().components || []).filter((x) => x?.status !== "existing").length;
     console.log(
-      `${name} ran tsc (${tsProject()}), ESLint on ${dirNames(dirs)} (${plural(lint.files, "file")}), the CSS scan (${plural(css.files, "stylesheet")}) and the setup check (${plural(local, "local component")} in ${CONFIG})${held ? `; ${BASELINE} holds ${plural(held, "existing finding")}` : ""}. Not checked: the right part for each role, the look, keyboard use: then go through ${libPath()}/agent/REVIEW.md.`,
+      `${name} ran tsc (${tsProject()}), ESLint on ${dirNames(dirs)} (${plural(lint.files, "file")}, ${plural(lint.disables.length, "eslint-disable comment")}), the CSS scan (${plural(css.files, "stylesheet")}) and the setup check (${plural(local, "local component")} in ${CONFIG})${held ? `; ${BASELINE} holds ${plural(held, "existing finding")}` : ""}. Not checked: the right part for each role, the look, keyboard use: then go through ${libPath()}/agent/REVIEW.md.`,
     );
   }
   if (!ok && build) console.log("kleros-ui: the build stops here, before vite. Fix what is listed above; agent/AGENTS.md in the package says how.");
