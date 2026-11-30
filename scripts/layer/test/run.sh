@@ -277,9 +277,10 @@ rm -rf "$PL"
 PP=$(mktemp -d -p "$WORK")
 node "$P/gate/preset-pilots.mjs" "$LIB/eslint/index.mjs" "$PP/a" arbitrary >/dev/null \
   && echo "gate: 3.11 pilots: the lint preset flags arbitrary sizes and positions (w-[317px], max-h-[80vh], top-[3px], translate-x-[5px], w-(--x)) and arbitrary properties ([margin-top:13px]), and passes scale sizes, min-[...]: and max-[...]: variants and custom properties ([--x:...])"
-# 3.11 pilots (G2.6, B64): near-copies the pilots hand-wrote, pointed to the part, in route files too.
+# 3.11 pilots (G2.6, B64): near-copies the pilots hand-wrote, pointed to the part, in route files too; role="alert"
+# and a raw <main> are not reported.
 node "$P/gate/preset-pilots.mjs" "$LIB/eslint/index.mjs" "$PP/n" near-copies >/dev/null \
-  && echo "gate: 3.11 pilots: the lint preset points a raw <details> to Accordion (one report per disclosure), a raw <main> to kit Page, navigator.clipboard to Copiable and role=\"alert\" to a field's error or AlertMessage, in Next.js route files too"
+  && echo "gate: 3.11 pilots: the lint preset points a raw <details> to Accordion (one report per disclosure) and navigator.clipboard to Copiable, in Next.js route files too, and reports neither role=\"alert\" nor a raw <main>"
 rm -rf "$PP"
 # d.9 (D13): this app has no Storybook, so new writes no stories file; stories with Storybook are gated in step 9.
 # d.11 (B2): new takes --intent, and the entry holds its words (an entry without them is gated in step 10).
