@@ -24,7 +24,7 @@
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd -P)
 REPO=$(cd "$HERE/../../.." && pwd -P)
-EXPECTED=82
+EXPECTED=84
 TSC=$REPO/node_modules/.bin/tsc
 die() { echo "test:layer: $*" >&2; exit 1; }
 [[ -x "$TSC" ]] || die "$TSC is missing: run yarn install first"
@@ -272,6 +272,15 @@ PL=$(mktemp -d -p "$WORK")
 node "$P/gate/preset-load-routes.mjs" "$LIB/eslint/index.mjs" "$PL" >/dev/null \
   && echo "gate: 3.11 second review: the lint preset says nothing when eslint-plugin-better-tailwindcss is absent, warns once when it is installed but throws, lacks a dependency or has no default export, and its library-name rule skips only a Next.js route file's default-exported Page"
 rm -rf "$PL"
+# 3.11 pilots (G2.3, B77): the app block says "no arbitrary values", so the preset flags arbitrary sizes, positions and
+# properties too (class patterns tested with the stand-in plugin, as review-preset.mjs does).
+PP=$(mktemp -d -p "$WORK")
+node "$P/gate/preset-pilots.mjs" "$LIB/eslint/index.mjs" "$PP/a" arbitrary >/dev/null \
+  && echo "gate: 3.11 pilots: the lint preset flags arbitrary sizes and positions (w-[317px], max-h-[80vh], top-[3px], translate-x-[5px], w-(--x)) and arbitrary properties ([margin-top:13px]), and passes scale sizes, min-[...]: and max-[...]: variants and custom properties ([--x:...])"
+# 3.11 pilots (G2.6, B64): near-copies the pilots hand-wrote, pointed to the part, in route files too.
+node "$P/gate/preset-pilots.mjs" "$LIB/eslint/index.mjs" "$PP/n" near-copies >/dev/null \
+  && echo "gate: 3.11 pilots: the lint preset points a raw <details> to Accordion (one report per disclosure), a raw <main> to kit Page, navigator.clipboard to Copiable and role=\"alert\" to a field's error or AlertMessage, in Next.js route files too"
+rm -rf "$PP"
 # d.9 (D13): this app has no Storybook, so new writes no stories file; stories with Storybook are gated in step 9.
 # d.11 (B2): new takes --intent, and the entry holds its words (an entry without them is gated in step 10).
 (cd "$T" && $CLI new VoteTallyBar --kind data --intent "vote tally, vote count bar" >/dev/null && [[ -f src/components/VoteTallyBar/VoteTallyBar.tsx ]] \

@@ -28,6 +28,11 @@
 // - Card round is flagged on the library's Card only (<Card round>, <UI.Card round>), not on an app's own *Card with
 //   a round prop (an appeal round). An arbitrary colour class is one whose value is not a number or a length, so
 //   stroke-[1.5] and border-[1.5px] pass.
+// - An arbitrary size or position (w-[317px], max-h-[80vh], top-[3px], translate-x-[5px], w-(--x)) and an arbitrary
+//   property ([margin-top:13px]) are reported; a size computed at runtime goes in inline style. A custom property
+//   ([--x:...]) is not reported.
+// - A raw element the library has a part for is reported (see RAW: <button>, <details>, <main> ...), and so are
+//   navigator.clipboard (Copiable) and role="alert" (a field's error message, or AlertMessage), in route files too.
 // - A local component named like a library export is reported, except a Next.js route file's default-exported Page
 //   (`export default function Page()` in app/**/page.tsx; see NEXT_ROUTES).
 // The preset's restrictions are kleros-ui/no-restricted-syntax and kleros-ui/no-restricted-imports:
@@ -73,6 +78,8 @@ const PALETTE =
   "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|black|white";
 const COLOR_UTILS = "bg|text|border|border-[trblxy]|ring|fill|stroke|from|via|to|divide|outline|decoration|accent|caret|placeholder|shadow";
 const SPACE_UTILS = "p|px|py|pt|pr|pb|pl|ps|pe|m|mx|my|mt|mr|mb|ml|ms|me|gap|gap-x|gap-y|space-x|space-y";
+// min-w and max-w in full: min-[400px]: and max-[600px]: are variants.
+const SIZE_UTILS = "w|h|size|min-w|min-h|max-w|max-h|inset|inset-x|inset-y|start|end|top|right|bottom|left|translate|translate-x|translate-y|translate-z";
 // A variant is anything up to a colon, where [...] and (...) groups (one level of nesting) may hold colons:
 // hover: md: dark: [&>svg]: data-[state=open]: group-hover/item: min-[400px]: @md: *: has-[:checked]:
 const VARIANT = "(?:[^\\s:\\[\\]()]|\\[(?:[^\\[\\]]|\\[[^\\[\\]]*\\])*\\]|\\((?:[^()]|\\([^()]*\\))*\\))+:";
@@ -123,13 +130,14 @@ const ROUTE_PAGE =
 // Names agents guess for parts the library has under another name.
 const GUESSED = {
   Pagination: "StandardPagination", Alert: "AlertMessage", Badge: "StatusBadge (kit)", Loader: "Spinner (kit)",
-  LoadingSkeleton: "Skeleton (kit)", ProgressBar: "LinearProgress", Timer: "Countdown (kit)", Container: "Stack / Page (kit)",
+  LoadingSkeleton: "Skeleton (kit)", ProgressBar: "LinearProgress", Timer: "Countdown (kit)", Container: "Container / Page (kit)",
   Wizard: "WizardShell (kit)", Stepper: "WizardShell (kit)", MiniChart: "Sparkline (kit)", TrendChart: "Sparkline (kit)",
   DetailsList: "KeyValueList (kit)", FactsList: "KeyValueList (kit)", DefinitionList: "KeyValueList (kit)",
 };
+// details, not summary: a <summary> sits in a <details>, so a disclosure is one report.
 const RAW = {
   button: "Button", select: "DropdownSelect", dialog: "Modal", progress: "LinearProgress", table: "DataTable (kit)",
-  textarea: "TextArea", input: "TextField / Searchbar / Checkbox / Radio",
+  textarea: "TextArea", input: "TextField / Searchbar / Checkbox / Radio", details: "Accordion", main: "Page (kit)",
 };
 
 const TAILWIND_WAY = "style with Tailwind classes in className (klerosUIComponents* tokens, the spacing steps, kit Stack/Inline/Grid for layout); see agent/AGENTS.md, \"Styling: Tailwind only\"";
@@ -218,6 +226,9 @@ export default function klerosUI({ cssEntry = "src/index.css", files = ["src/**/
               { pattern: `^${V}dark:${V}(?:${COLOR_UTILS})-`, message: "dark: colour override: the .dark class already flips the klerosUIComponents* tokens; remove it." },
               { pattern: `^${V}-?(?:${SPACE_UTILS})-(?!(?:${STEPS})${END})[^\\s\\[\\]()!-]+${END}`, message: "Off-scale spacing: use one of the steps 0.5 1 2 3 4 6 8 12 16 (or a Stack/Inline gap)." },
               { pattern: `^${V}-?(?:${SPACE_UTILS})-(?:\\[.+\\]|\\(.+\\))${END}`, message: "Arbitrary spacing: use one of the steps 0.5 1 2 3 4 6 8 12 16. If none fits, say so in your summary." },
+              { pattern: `^${V}-?(?:${SIZE_UTILS})-(?:\\[.+\\]|\\(.+\\))${END}`, message: "Arbitrary size or position: use a scale class (w-64, max-w-2xl, h-screen, w-1/2, top-4) or a kit layout part; a size computed at runtime goes in inline style (width, height)." },
+              // [margin-top:13px]; a custom property ([--x:...]) is not a style of its own.
+              { pattern: `^${V}\\[(?!--)[a-z-]+:.+\\]${END}`, message: "Arbitrary property: use a Tailwind class (the spacing steps, klerosUIComponents* tokens, text-sm, a scale size). If none fits, say so in your summary." },
               { pattern: `^${V}text-\\[[\\d.]+(?:px|rem|em)\\]${END}`, message: "Arbitrary font size: use text-xs, text-sm, text-base, text-lg, text-xl or text-2xl." },
               { pattern: `^${V}(?:${COLOR_UTILS})-\\[(?!${LENGTH}\\]${END}).+\\]${END}`, message: "Arbitrary colour: use a klerosUIComponents* token or a StatusBadge tone." },
               { pattern: `^${V}text-(?:3xl|4xl|5xl|6xl|7xl|8xl|9xl)${END}`, message: "Off-scale font size: the largest is text-2xl (page title)." },
@@ -257,6 +268,10 @@ export default function klerosUI({ cssEntry = "src/index.css", files = ["src/**/
             selector: `JSXOpeningElement[name.name="${el}"]`,
             message: `Raw <${el}>: use ${lib} from @kleros/ui-components-library (see agent/CATALOG.md).`,
           })),
+          // navigator.clipboard and window.navigator.clipboard
+          { selector: "MemberExpression[property.name='clipboard']:matches([object.name='navigator'], [object.property.name='navigator'])", message: "navigator.clipboard: use Copiable from @kleros/ui-components-library; it copies, shows that it did and says so when copying fails." },
+          // role="alert" and role={"alert"}
+          { selector: "JSXAttribute[name.name='role']:matches([value.value='alert'], [value.expression.value='alert'])", message: "role=\"alert\": a field's error goes in the field (a core field's variant=\"error\" and message, or kit FormField's error, which announces it); a form's result or a page message is AlertMessage from @kleros/ui-components-library." },
           // The theme file is the one stylesheet besides the entry.
           { selector: "JSXOpeningElement[name.name=\"style\"]", message: "A <style> block: " + TAILWIND_WAY + ". The app's CSS is src/index.css as create writes it, plus the theme file npx -p @kleros/ui-components-library kleros-ui theme sets up for new token values." },
           // A `Card round` at 18px drifts from the 3px cards around it. The library's Card only: an app's
