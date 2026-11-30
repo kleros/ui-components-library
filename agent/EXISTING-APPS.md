@@ -54,15 +54,8 @@ steps in order, in the app's own folder (`web/` in a monorepo, never the workspa
   `hooks/` and `utils/` that exist. For other folders, set `"lintDirs"` in `kleros-ui.json` (`["app", "lib"]`) and run
   init again.
 
-## Old `eslint-disable` comments
-**Apps whose `eslint-disable` comments name `no-restricted-syntax` or `no-restricted-imports`.** The lint preset
-reports its restrictions as `kleros-ui/no-restricted-syntax` and `kleros-ui/no-restricted-imports`, and the core
-`no-restricted-syntax` and `no-restricted-imports` stay the app's own rules. So an `eslint-disable` comment that names
-`no-restricted-syntax` does not silence the preset (ESLint calls it unused, and `--fix` deletes it). `ui:check` prints
-a note for each one, with the id to write instead (`kleros-ui/no-restricted-syntax`); a baseline with no `"version"`
-(recorded before the preset used these ids) keeps such errors from failing until `npm run ui:baseline` runs again. For
-a block comment (`/* eslint-disable no-restricted-syntax */`), write the `kleros-ui/` id in its `eslint-enable` too
-(the note names that line): an enable that still names the core id does not end the disable, which then runs to the
-end of the file. The notes come from ESLint's report of unused `eslint-disable` comments, so an app whose lint config
-sets `reportUnusedDisableDirectives` to `"off"` gets none, and those errors fail: find the comments, their
-`eslint-enable` lines included, with `grep -rnE 'eslint-(disable|enable).*[^/]no-restricted-' src`.
+- Apps whose `eslint-disable` comments name `no-restricted-syntax` or `no-restricted-imports`: those comments do not
+  silence the preset. Write `kleros-ui/no-restricted-syntax` or `kleros-ui/no-restricted-imports` instead, in a block
+  comment's `eslint-enable` line too. `ui:check` notes each one. In an app whose lint config sets
+  `reportUnusedDisableDirectives` to `"off"`, find them with
+  `grep -rnE 'eslint-(disable|enable).*[^/]no-restricted-' src`.
