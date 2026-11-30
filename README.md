@@ -107,6 +107,7 @@ Run the CLI commands as `npx -p @kleros/ui-components-library kleros-ui <command
 - React 18. React 19 is not supported yet.
 - Tailwind CSS 4: `^4.0.11` for the components, 4.1.17 or later for the kit and the lint preset.
 - Next.js: add `transpilePackages: ["@kleros/ui-components-library"]` to `next.config`. Without it the build fails.
+- ES modules only: use it through a bundler such as Vite or Next.js. `require()` does not work.
 - The CLI runs on macOS, Linux and WSL, not on native Windows.
 
 ## More

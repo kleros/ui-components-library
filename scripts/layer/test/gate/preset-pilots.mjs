@@ -8,7 +8,7 @@
 //   min-[...]: and max-[...]: variants and custom properties ([--x:...]) pass.
 // - near-copies (G2.6, B64): kleros-ui/no-restricted-syntax points a raw <details> to Accordion (not <summary> too: one
 //   report per disclosure) and navigator.clipboard to Copiable, in the preset's own block and in its Next.js route-file
-//   block. role="alert" (kit FormField's error uses it; AlertMessage has no live region) and a raw <main> (a Next.js
+//   block. role="alert" (kit FormField's error and core AlertMessage's error use it) and a raw <main> (a Next.js
 //   layout's shell) are not reported. The selectors ran with ESLint 9.39.5 on a create app's files when they were
 //   added; this gate has no ESLint.
 // usage: node preset-pilots.mjs <eslint/index.mjs> <empty work folder> arbitrary|near-copies
