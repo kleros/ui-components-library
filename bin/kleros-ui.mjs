@@ -1467,11 +1467,8 @@ function declarations(text) {
   return out;
 }
 
-// The value with strings and the insides of url(), var() and env() blanked: a token reference, a data URI or an SVG
-// fragment (#shape) is not a colour.
-function blankValue(v) {
-  let s = v.replace(/(["'])(?:\\.|(?!\1)[^\\\n])*\1?/g, (m) => " ".repeat(m.length));
-  const re = /(?<![\w-])(?:url|var|env)\(/gi;
+// `s` with the inside of each "name(" that `re` (a global regular expression) finds blanked, up to its closing paren.
+function blankInside(s, re) {
   for (let m = re.exec(s); m; m = re.exec(s)) {
     const open = m.index + m[0].length;
     const close = closeParen(s, open);
@@ -1480,6 +1477,9 @@ function blankValue(v) {
   }
   return s;
 }
+// The value with strings and the insides of url(), var() and env() blanked: a token reference, a data URI or an SVG
+// fragment (#shape) is not a colour.
+const blankValue = (v) => blankInside(v.replace(/(["'])(?:\\.|(?!\1)[^\\\n])*\1?/g, (m) => " ".repeat(m.length)), /(?<![\w-])(?:url|var|env)\(/gi);
 
 // [offset in value, literal] for each colour literal in one declaration's value.
 function colourLiterals(prop, value) {
@@ -1585,17 +1585,7 @@ const shortSel = (s) => {
   return one.length > 80 ? `${one.slice(0, 77)}...` : one;
 };
 // A selector with the insides of every :not() blanked.
-function withoutNot(sel) {
-  let s = sel;
-  const re = /:not\(/gi;
-  for (let m = re.exec(s); m; m = re.exec(s)) {
-    const open = m.index + m[0].length;
-    const close = closeParen(s, open);
-    s = s.slice(0, open) + " ".repeat(close - open) + s.slice(close);
-    re.lastIndex = close;
-  }
-  return s;
-}
+const withoutNot = (sel) => blankInside(sel, /:not\(/gi);
 
 // The blocks and @-statements of comment-free CSS, in order: { prelude, at, parent, block, end }. prelude is the text
 // before "{" (a selector or an at-rule) or before ";" (an @-statement such as @import); at is its offset. end is the
