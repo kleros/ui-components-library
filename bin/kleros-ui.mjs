@@ -3072,7 +3072,7 @@ async function setupProblems(notes = []) {
   if (drift) problems.push(...presetProblems(lintFile, drift));
   const react = reactProblems();
   if (react.length) problems.push(reactProblem(react));
-  if (!m) problems.push("AGENTS.md has no kleros-ui block: run npx -p @kleros/ui-components-library kleros-ui init");
+  if (!m) problems.push(`AGENTS.md has no kleros-ui block: run npx -p ${LIB}@${pkg.version} kleros-ui init`);
   // A block from another release of the same major only needs sync, so a library update warns and does not fail CI;
   // one from another major fails, as its rules can name what the installed major does not have. A same-major block's
   // text is still held to this release's: the old styled-components one and a stale step 0 fail as they do here.
@@ -3128,8 +3128,9 @@ const BUILD_NOTES = /run npx -p @kleros\/ui-components-library kleros-ui sync|ha
 // and exit code are as before.
 async function check({ build = false } = {}) {
   // An app set up by hand, or not yet, has no kleros-ui.json: said first, before tsc and ESLint (which, with no lint
-  // config either, prints its own crash report).
-  if (!existsSync(CONFIG)) console.log(`kleros-ui: no ${CONFIG} here, so this app was set up by hand: run npx -p @kleros/ui-components-library kleros-ui init first`);
+  // config either, prints its own crash report). Its init, like the no-block one, names this release: printed, never
+  // written, so it is the version that runs here, and npx uses the app's copy when that is the one.
+  if (!existsSync(CONFIG)) console.log(`kleros-ui: no ${CONFIG} here, so this app was set up by hand: run npx -p ${LIB}@${pkg.version} kleros-ui init first`);
   const base = build ? null : readBaseline();
   const okTsc = base?.tsc ? newAgainst("tsc", tscKeys(base.tsc), tscCounts()) : run("npx", ["--no", "--", "tsc", "--noEmit", "-p", tsProject()], undefined, "tsc");
   // With no baseline ESLint prints its own report; when it fails, a second run in JSON finds the eslint-disable
