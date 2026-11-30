@@ -323,7 +323,7 @@ async function recipeChecks() {
     const { default: CasePage } = await import("./out/case-page.js");
     const t = renderToString(h(CasePage)).replaceAll("&amp;", "&").replaceAll("&gt;", ">");
     const steps = /<ol class="([^"]*)"[^>]*aria-label="Horizontal progress steps"/.exec(t)?.[1] ?? "";
-    r.casePage = `${/<main class="[^"]*\bmax-w-6xl\b/.test(t)}/${/<div class="grid[^"]*" style="[^"]*grid-template-columns:repeat\(/.test(t)}/${/\bw-full\b/.test(steps)}`;
+    r.casePage = `${/<main class="[^"]*\bmax-w-6xl\b/.test(t)}/${/<div class="grid[^"]*" style="[^"]*grid-template-columns:repeat\(/.test(t)}/${/\bw-full\b/.test(steps)}/${!t.includes('aria-label="Dark mode"')}`;
   } catch (e) { r.casePage = `threw ${e.message.split("\n")[0]}`; }
   try {
     const { default: VoteForm } = await import("./out/vote-form.js");
@@ -446,7 +446,7 @@ const checks = {
     .every((k) => darkStory?.[k] === "true/scheme-x true/dark scheme-x"),
   "evidence-list recipe: a failed load shows the error with Retry, which loads again; a fluid modal with a FormStack and a full-width text area":
     recipes?.evidenceError === "true/true/0" && recipes?.evidenceRetry === true && recipes?.evidenceModal === "true/true/true" && recipes?.unhandled === 0,
-  "case-page recipe: kit Page and Grid, full-width Steps": recipes?.casePage === "true/true/true",
+  "case-page recipe: kit Page and Grid, full-width Steps, no ThemeToggle (the starter's AppHeader has one)": recipes?.casePage === "true/true/true/true",
   "vote-form recipe: Cast vote in FormStack's actions row; the tip input is named": recipes?.voteForm === true && recipes?.voteTipName === true,
   // G3.1 and G3.2 (pilots of 25 Nov: every new app hand-built a header, a band and nav links, and copied Page's container).
   ...(() => {
