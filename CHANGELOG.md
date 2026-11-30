@@ -14,6 +14,7 @@ Every pull request that changes what a consumer sees adds its entry under **Unre
 - Accordion and CustomAccordion: the ids `expand-button` and `body-wrapper`, repeated on every item, are gone (each body now gets its own generated id), so an app's CSS, test or script that selects them must use the header's `button[aria-controls]` or its accessible name.
 - CompactPagination: the previous arrow on the first page and the next arrow on the last page are disabled and no longer call `callback` with the unchanged page, so an app has nothing to do unless it acted on that call (the close button that `onCloseOnLastPage` puts on the last page still works).
 - Copiable: `tooltipProps.wrapperProps` no longer has any effect, because the copy button is now the tooltip's trigger with no wrapper around it, so an app that sets it can remove it (the type still accepts it, and Tooltip's own `wrapperProps` is unchanged).
+- FileViewer: the export now loads the viewer's code in the browser on first render, not when the library is imported. Its first render, and every server render, is an empty box with the viewer's frame and your `className` (`aria-busy="true"`); the file appears once the code has arrived. An app or a test that reads the viewer's DOM right after rendering it must wait for it. An app's own `React.lazy` around FileViewer still works and is no longer needed.
 
 The `tailwindcss` and `@tailwindcss/postcss` peer ranges
 stay `^4.0.11`, enough for the core; the kit and the lint preset need Tailwind 4.1.17 or later (README, Peer
@@ -62,6 +63,8 @@ Dependencies), and `kleros-ui check` says so in an app on Tailwind before 4.1.
 - Kit: `Link` is an in-app link (a styled `<a>`): PrimaryBlue, underlined on hover, with a focus ring. `active` sets `aria-current="page"` and underlines the link (colour and weight stay, so the nav does not shift). `linkClass(active)` returns the same classes for a router's own Link (React Router's `NavLink`: `className={({ isActive }) => linkClass(isActive)}`), so the kit has no router dependency.
 - ExternalLink: `arrow={false}` hides the trailing arrow.
 - FileViewer: an `allow` prop (`"html" | "office" | "csv" | "video"`) that turns those previews on, for trusted files only.
+- Package `exports`: the `.` and `./kit` entries have a `default` condition beside `import`, both pointing at the same ES module. A resolver that asks with other conditions, as webpack does for a `next/dynamic` import in `next build --webpack`, now finds the entry where it stopped with `Package path . is not exported`.
+- AlertMessage is a live region, so a screen reader announces it when it appears: `role="alert"` for `error` and `warning`, `role="status"` for `success` and `info`. Don't put it inside a live region of your own.
 
 ### Changed
 
@@ -112,6 +115,7 @@ Dependencies), and `kleros-ui check` says so in an app on Tailwind before 4.1.
 - Starter (`kleros-ui create`): `tsconfig.json` sets `target` and `lib` to `es2022` (was `es2020`), so `[1, 2].at(-1)` and `"a-b".replaceAll("-", " ")` pass `ui:check`. Before this, they failed with TS2550. Only new apps are affected: an existing app keeps its own tsconfig.
 - FileViewer Markdown: links work only for http, https and mailto, and they open in a new tab with `rel="noopener noreferrer"`. Any other link (irc, xmpp, relative) shows as its text. Images are never loaded, so a tracking pixel sends nothing. Each image shows as a link, `Image: <alt> (<host>)`; an image inside a link becomes that link's text. Links are underlined.
 - FileViewer: a file served as `text/markdown` is shown as Markdown. Before, no renderer matched and it fell back to "can't be previewed".
+- Importing the library or the kit no longer loads the document viewer. The main file imported the viewer's chunk directly, so Vite's dev server sent about 1 MB of viewer code to a page that used only Button and Modal, and under Next.js (with `transpilePackages`) `next dev --webpack` answered 500 and a page that imported FileViewer failed `next build`, both with `document is not defined`. Production builds already left the viewer out.
 - Accordion and CustomAccordion: a collapsed item's body is now `inert`, so Tab and screen readers skip it. Before, a link or button in a collapsed body was still a tab stop even though the body had no height. The body becomes reachable again as soon as the item expands.
 - Accordion and CustomAccordion: each item's header button has `aria-controls` pointing at its body, and the body's id comes from React `useId`, so ids no longer repeat across items or accordions.
 - StandardPagination and CompactPagination: the previous and next arrow buttons are named "Previous page" and "Next page" (they were icon-only with no accessible name). The names are fixed English; there is no prop to change them.

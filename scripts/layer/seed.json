@@ -158,12 +158,12 @@
     [
       "FileViewer",
       "file viewer, document viewer, pdf preview, attachment",
-      "url, fileName, allow (off by default: \"html\", \"office\", \"csv\", \"video\", for trusted files only; on: PDF, images, SVG, Markdown, plain text), className; the response's Content-Type picks the renderer, not the extension, and a file on another origin needs CORS for HEAD and GET; PDFs load the pdf.js worker from unpkg.com, which a Content-Security-Policy must allow; load it with React.lazy (about 1.4 MB)"
+      "url, fileName, allow (off by default: \"html\", \"office\", \"csv\", \"video\", for trusted files only; on: PDF, images, SVG, Markdown, plain text), className; the response's Content-Type picks the renderer, not the extension, and a file on another origin needs CORS for HEAD and GET; PDFs load the pdf.js worker from unpkg.com, which a Content-Security-Policy must allow; its code (about 1.4 MB) loads on first render, with an empty box until then and in a server render, so no React.lazy of your own is needed"
     ],
     [
       "AlertMessage",
       "alert, notice, message, warning box, success message, error message, result",
-      "variant (success|warning|error|info), title, msg (all three required); no children"
+      "variant (success|warning|error|info), title, msg (all three required); no children; it is a live region (role alert for error, status for the others): add no live region around it"
     ],
     [
       "PushMessage",
