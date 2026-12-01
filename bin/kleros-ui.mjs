@@ -2,7 +2,8 @@
 // kleros-ui: the library's own CLI, shipped inside @kleros/ui-components-library so it matches the installed version.
 // Its commands: the usage line at the end of this file, which kleros-ui prints with no command, and the README.
 // Node built-ins only. check also loads the app's own @tailwindcss/node and @tailwindcss/oxide, from the app.
-import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
@@ -2312,6 +2313,28 @@ const spawnFailed = (cmd, e) => `could not start ${cmd} (${e.code || e.message})
 // status did not start.
 const NO_STDIN = ["ignore", "pipe", "pipe"];
 const started = (r) => !r.error || typeof r.status === "number";
+// npx as check and baseline run tsc and ESLint: stdout and stderr go to two files in a temp folder and are read back.
+// Under that sandbox a Node child's stdout and stderr reach a file and never a pipe, so through pipes tsc's errors and
+// ESLint's JSON report were lost. With no temp folder to write (a read-only sandbox), pipes.
+function npxRun(args, env) {
+  const opts = { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, env };
+  let dir;
+  try {
+    dir = mkdtempSync(join(tmpdir(), "kleros-ui-"));
+  } catch {
+    return spawnSync("npx", args, { ...opts, stdio: NO_STDIN });
+  }
+  try {
+    const files = [join(dir, "out"), join(dir, "err")];
+    const fds = files.map((f) => openSync(f, "w"));
+    const r = spawnSync("npx", args, { ...opts, stdio: ["ignore", ...fds] });
+    for (const fd of fds) closeSync(fd);
+    const [stdout, stderr] = files.map((f) => readFileSync(f, "utf8"));
+    return { ...r, stdout, stderr };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
 const REFUSED = " The system refused to run it (a permission or a sandbox): PATH is not the cause";
 const NPX_HINT = { ENOENT: " npx comes with npm: put the folder that holds them in PATH", EPERM: REFUSED, EACCES: REFUSED };
 const npxFailed = (e, tool) => `kleros-ui: ${spawnFailed("npx", e)}, so ${tool} did not run.${NPX_HINT[e.code] || ""}`;
@@ -2422,7 +2445,7 @@ const disablesIn = (text) =>
 // `dirs` are the folders to lint (lintTargets).
 function lintCounts({ dirs } = {}) {
   const lint = eslintRun([...lintOperands(dirs), "-f", "json"]);
-  const r = spawnSync("npx", lint.args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, env: lint.env, stdio: NO_STDIN });
+  const r = npxRun(lint.args, lint.env);
   if (!started(r)) {
     console.error(npxFailed(r.error, "eslint"));
     return null;
@@ -2498,7 +2521,7 @@ const tscKeys = (counts) => {
   return out;
 };
 function tscCounts() {
-  const r = spawnSync("npx", ["--no", "--", "tsc", "--noEmit", "--pretty", "false", "-p", tsProject()], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: NO_STDIN });
+  const r = npxRun(["--no", "--", "tsc", "--noEmit", "--pretty", "false", "-p", tsProject()]);
   if (!started(r)) {
     console.error(npxFailed(r.error, "tsc"));
     return null;

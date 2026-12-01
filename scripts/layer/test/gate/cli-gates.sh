@@ -453,6 +453,23 @@ NOTS="env -u npm_config_package PATH=$K/nots node $LIB/bin/kleros-ui.mjs"
   && grep -q '^kleros-ui: could not start npx (ENOENT), so eslint did not run' f.txt && grep -q '^kleros-ui baseline: ESLint and tsc failed (above). Nothing was recorded.' f.txt \
   && ! grep -qE 'TypeError|^ +at ' a.txt b.txt c.txt d.txt e.txt f.txt g.txt h.txt i.txt) \
   && echo "gate: PR #127 second review (F8, F12/F13): with a stub npm first in PATH, create runs npm install and then init from the app's installed copy; an install that exits 0 without the library, or exits 1, stops create with its own message, which ends with the line to read agent/AGENTS.md whole; with no npm or npx in PATH, create, check and baseline exit 1 naming the command that did not start, with no stack; the PATH hint is for a missing npx alone, and an npx the system refuses to run (EACCES) is said to be that; with no tsc to run, check says typescript is not installed and that it works on TypeScript apps only, without npm's line about tsc@2.0.4, and init says the same in an app with no tsconfig.json"
+# 1 Dec pilots (N20): under Codex's sandbox a Node child's stdout and stderr reach a file and never a pipe, so through
+# pipes tsc's errors and ESLint's report were lost. An npx whose output is lost unless it goes to a file: check lists
+# tsc's error and reads ESLint's report.
+mkdir -p "$K/file" "$K/tmp" && ln -s "$(command -v node)" "$K/file/node"
+cat > "$K/file/npx" <<'STUB'
+#!/bin/sh
+[ -f /dev/stdout ] || exec >/dev/null
+[ -f /dev/stderr ] || exec 2>/dev/null
+case " $* " in *" tsc "*) echo 'src/App.tsx(1,7): error TS2322: Type "string" is not assignable to type "number".'; exit 2;; esac
+echo "[]"
+STUB
+chmod +x "$K/file/npx"
+TOFILE="env -u npm_config_package TMPDIR=$K/tmp PATH=$K/file node $LIB/bin/kleros-ui.mjs"
+(cd "$K/a" && { $TOFILE check >../j.txt 2>&1; [[ $? -eq 1 ]]; }) \
+  && grep -qx 'tsc: 1 new (baseline 0):' "$K/j.txt" && grep -qxF '  src/App.tsx(1,7): error TS2322: Type "string" is not assignable to type "number".' "$K/j.txt" \
+  && grep -q '^ui:check failed (tsc failed, lint ok, ' "$K/j.txt" && ! grep -q 'no JSON report' "$K/j.txt" && [[ -z "$(ls -A "$K/tmp")" ]] \
+  && echo "gate: 1 Dec pilots (N20): check and baseline read tsc's and ESLint's output from files in a temp folder, which they remove: with an npx whose output is lost unless it goes to a file (a Node child under Codex's sandbox), check lists tsc's error and reads ESLint's report"
 rm -rf "$K"
 
 # PR #127 second review (R2-F24): an app with no src/ (a Next.js app/ router) lints its code folders. init passes them
