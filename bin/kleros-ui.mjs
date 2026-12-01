@@ -3102,7 +3102,7 @@ async function setupProblems(notes = [], held = null) {
     heldScaffold += n;
     noted = true;
   });
-  if (noted && held.all)
+  if (noted && held?.all)
     notes.push(
       `${BASELINE} was recorded before ui:baseline listed a local component's missing prop JSDoc, <QueryState>, <Form> or folder, so each of those is a note, on a new component too. Run npm run ui:baseline once: check then fails on new ones`,
     );
