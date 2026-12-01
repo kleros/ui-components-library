@@ -30,8 +30,7 @@ steps in order, in the app's own folder (`web/` in a monorepo, never the workspa
 5. Dark mode: an app with its own switch keeps it, as long as it sets the `dark` class on `<html>`. Don't add
    `applyInitialTheme()` there.
 6. `npm run ui:baseline`, then `npm run ui:check`. The baseline records the app's existing lint errors, CSS rules and
-   styled-components uses, and the check fails only on new ones. Fix what it still lists: setup problems are never
-   baselined.
+   styled-components uses, and the check fails only on new ones. Fix what it still lists.
 
 ## Also
 - Old CSS and styled-components code stay until a ticket is about that file.

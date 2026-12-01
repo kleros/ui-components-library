@@ -1041,8 +1041,11 @@ rm -rf "$G"
 # each kind passes as it is. Then each fails, by name: a flat file registered as local (no folder of its own), a
 # Props type with no JSDoc on a prop, kind data with no <QueryState>, kind form with no <Form> or <FormStack>, and a
 # <Name>PropsX that only starts with the name. Entries recorded as "existing", a folder and a flat file, are skipped.
-# (R-G2 1) Under a baseline in an init app the four checks beta.1 did not have are notes, and ui:check passes; they
-# still fail check --build, and ui:check once the build runs check --build (create's, which ignores a baseline).
+# (R-G2 1) ui:baseline records the findings of the four checks beta.1 did not have ("scaffold": file|check counts), and
+# under that baseline in an init app they are notes and ui:check passes. (#133 review) A component added after the
+# baseline fails, and so does a held one that gains a prop with no JSDoc; a baseline with no "scaffold" list (an
+# earlier one) holds every finding and says to run ui:baseline again. All still fail check --build, and ui:check once
+# the build runs check --build (create's, which ignores a baseline).
 G=$(mktemp -d -p "$WORK")
 stubs "$G"
 (cd "$G" && printf "$TOOLS\n" g > package.json && $CLI init >/dev/null && mkdir -p src && cp "$LIB/templates/poc/src/index.css" "$LIB/templates/poc/src/main.tsx" src/ \
@@ -1061,12 +1064,25 @@ fs.writeFileSync(f, JSON.stringify(c, null, 2))' \
   && grep -q '^setup: src/components/GateData/GateData.tsx: kind "data" in kleros-ui.json, but it renders no <QueryState> ' o2.txt \
   && grep -qxF 'setup: src/components/GateForm/GateForm.tsx: kind "form" in kleros-ui.json, but it renders no <Form> or <FormStack>, as new'"'"'s form scaffold does' o2.txt \
   && grep -qxF "setup: src/components/GateNo/GateNo.tsx: no exported GateNoProps type: export one with JSDoc on each prop, as new's scaffold has" o2.txt \
-  && ! grep -q 'Legacy\|Old' o2.txt && sed -i 's/GateNoPropsX/GateNoProps/g' src/components/GateNo/GateNo.tsx && $CLI baseline >/dev/null \
+  && ! grep -q 'Legacy\|Old' o2.txt && sed -i 's/GateNoPropsX/GateNoProps/g; s/^export interface GateNoProps/export interface\nGateNoProps/' src/components/GateNo/GateNo.tsx \
+  && $CLI baseline >b.txt 2>&1 && grep -q ', 0 CSS findings and 4 scaffold findings on local components in kleros-ui-baseline.json; check now fails only on new ones$' b.txt \
+  && node -e 'const s = require(process.argv[1]).scaffold; process.exit(Object.keys(s).sort().join() === "src/components/Flat.tsx|folder,src/components/GateData/GateData.tsx|query-state,src/components/GateForm/GateForm.tsx|form,src/components/GateUi/GateUi.tsx|props-jsdoc" && Object.values(s).every((n) => n === 1) ? 0 : 1)' "$PWD/kleros-ui-baseline.json" \
   && $CLI check >o3.txt 2>&1 && grep -qx 'ui:check passed' o3.txt && [[ $(grep -c '^note: src/components/\(Flat\.tsx\|GateUi/\|GateData/\|GateForm/\)' o3.txt) -eq 4 ]] \
-  && { $CLI check --build >o4.txt 2>&1; [[ $? -eq 1 ]]; } && grep -q 'setup 4 problem(s))$' o4.txt \
+  && grep -q '; kleros-ui-baseline.json holds 4 existing findings\. Not checked: ' o3.txt \
+  && $CLI new GateLate --kind data --intent "gate late" >/dev/null && sed -i 's/QueryState/Fragment/g' src/components/GateLate/GateLate.tsx \
+  && sed -i 's/^  className?: string;/&\n  extra?: string;/' src/components/GateUi/GateUi.tsx \
+  && { $CLI check >o6.txt 2>&1; [[ $? -eq 1 ]]; } && grep -q '^ui:check failed (tsc ok, lint ok, css ok, setup 2 problem(s))$' o6.txt \
+  && grep -q '^setup: src/components/GateLate/GateLate.tsx: kind "data" in kleros-ui.json, but it renders no <QueryState> ' o6.txt \
+  && grep -qxF "setup: src/components/GateUi/GateUi.tsx: no JSDoc on GateUiProps className, extra: put a /** ... */ line above each prop, as new's scaffold has (kleros-ui-baseline.json holds 1)" o6.txt \
+  && [[ $(grep -c '^note: src/components/\(Flat\.tsx\|GateData/\|GateForm/\)' o6.txt) -eq 3 ]] && ! grep -q '^note: src/components/\(GateUi\|GateLate\)/' o6.txt \
+  && node -e 'const f = "kleros-ui-baseline.json", fs = require("fs"), b = JSON.parse(fs.readFileSync(f, "utf8")); delete b.scaffold; fs.writeFileSync(f, JSON.stringify(b))' \
+  && $CLI check >o7.txt 2>&1 && grep -qx 'ui:check passed' o7.txt && [[ $(grep -c '^note: src/components/\(Flat\.tsx\|GateUi/\|GateData/\|GateForm/\|GateLate/\)' o7.txt) -eq 5 ]] \
+  && grep -q "^note: kleros-ui-baseline.json was recorded before ui:baseline listed a local component's missing prop JSDoc, <QueryState>, <Form> or folder, so each of those is a note, on a new component too. Run npm run ui:baseline once: check then fails on new ones$" o7.txt \
+  && ! grep -q 'was recorded before ui:baseline listed' o3.txt o6.txt \
+  && { $CLI check --build >o4.txt 2>&1; [[ $? -eq 1 ]]; } && grep -q 'setup 5 problem(s))$' o4.txt \
   && node -e 'const f = "package.json", fs = require("fs"), p = JSON.parse(fs.readFileSync(f, "utf8")); p.scripts = { ...p.scripts, build: "kleros-ui check --build && vite build" }; fs.writeFileSync(f, JSON.stringify(p))' \
-  && { $CLI check >o5.txt 2>&1; [[ $? -eq 1 ]]; } && grep -q '^ui:check failed (tsc ok, lint ok, css ok, setup 4 problem(s))$' o5.txt) \
-  && echo "gate: 3.11 pilots (G2.4): the setup check holds a local component to what new writes (new's ui, data and form parts pass): a flat file has no folder of its own, a prop with no JSDoc, kind data with no <QueryState> and kind form with no <Form> or <FormStack> fail, by name, and so does a <Name>PropsX; \"existing\" entries are skipped; under an init app's baseline the four are notes, still failing check --build and a build that runs it"
+  && { $CLI check >o5.txt 2>&1; [[ $? -eq 1 ]]; } && grep -q '^ui:check failed (tsc ok, lint ok, css ok, setup 5 problem(s))$' o5.txt) \
+  && echo "gate: 3.11 pilots (G2.4): the setup check holds a local component to what new writes (new's ui, data and form parts pass): a flat file has no folder of its own, a prop with no JSDoc, kind data with no <QueryState> and kind form with no <Form> or <FormStack> fail, by name, and so does a <Name>PropsX; \"existing\" entries are skipped; ui:baseline records the four as \"scaffold\" counts and under an init app's baseline those are notes (a Props type declared over two lines is read), while a component added later and one more prop with no JSDoc fail; a baseline with no \"scaffold\" list holds them all and says to record it again; all still fail check --build and a build that runs it"
 rm -rf "$G"
 
 # 3.11 pilots (G2.5, B56): ui:baseline refuses, records nothing and exits 1 in an app whose build or prebuild runs

@@ -2358,7 +2358,7 @@ function eslintRun(args) {
 // Lint baseline: error counts per file and rule, so an existing app's code (Court's, say) passes as it is
 // and check fails only where a file gains errors. Works on any ESLint 9 (bulk suppressions need 9.24).
 const BASELINE = "kleros-ui-baseline.json";
-// The file is { version, lint, tsc, css }, as ui:baseline writes it.
+// The file is { version, lint, tsc, css, scaffold }, as ui:baseline writes it.
 // The preset's two restrictions report as kleros-ui/no-restricted-syntax and kleros-ui/no-restricted-imports, so an
 // app's own no-restricted-* options are not replaced.
 const RENAMED_LINT_IDS = { "no-restricted-syntax": "kleros-ui/no-restricted-syntax", "no-restricted-imports": "kleros-ui/no-restricted-imports" };
@@ -2613,10 +2613,13 @@ function baseline() {
     console.error(`kleros-ui baseline: a folder in "cssDirs" of ${CONFIG} does not exist (above). Nothing was recorded.`);
     process.exit(1);
   }
+  // What the local components lack of new's scaffold (componentProblems), so check holds these and fails on a new one.
+  const scaffold = {};
+  componentProblems(config(), [], (file, check, n) => (scaffold[scaffoldKey(file, check)] = n));
   // "version": the release that recorded it.
-  writeJson(BASELINE, { version: pkg.version, lint: lint.counts, tsc: tsc.counts, css: css.counts });
+  writeJson(BASELINE, { version: pkg.version, lint: lint.counts, tsc: tsc.counts, css: css.counts, scaffold });
   console.log(
-    `kleros-ui: recorded ${total(lint.counts)} existing lint errors (ESLint on ${dirNames(targets.dirs)}), ${total(tsc.counts)} type errors and ${total(css.counts)} CSS findings in ${BASELINE}; check now fails only on new ones`,
+    `kleros-ui: recorded ${total(lint.counts)} existing lint errors (ESLint on ${dirNames(targets.dirs)}), ${total(tsc.counts)} type errors, ${total(css.counts)} CSS findings and ${total(scaffold)} scaffold findings on local components in ${BASELINE}; check now fails only on new ones`,
   );
   // agent/EXISTING-APPS.md ends with ui:baseline after adding Tailwind: the block's step 0 goes with it.
   if (staleTailwindStep()) {
@@ -2625,8 +2628,10 @@ function baseline() {
   }
 }
 // Prints each file|rule (or file|code|message) whose count grew, with its current messages; true when none grew.
-// `fresh` adds up the new findings per label, for check's totals.
+// `fresh` adds up the new findings per label, for check's totals; `heldScaffold`, the scaffold findings the baseline
+// holds (setupProblems), for the count of what it holds.
 const fresh = {};
+let heldScaffold = 0;
 function newAgainst(label, base, current) {
   if (!current) return false;
   fresh[label] ??= 0;
@@ -2949,19 +2954,20 @@ function styleOrder(entry, notes) {
 }
 
 // `notes` collects what check prints as a note and never fails on: a registry entry with no intent words and, from
-// styleOrder, no script found that imports the Tailwind entry; with `held` (check()), the scaffold checks below that
-// 3.11.0-beta.1 did not have.
+// styleOrder, no script found that imports the Tailwind entry; with `held` (check()), the findings a baseline holds of
+// the four scaffold checks below that 3.11.0-beta.1 did not have.
 // Async only because sourceProblems awaits the app's Tailwind compile(); sourceProblems adds its notes.
 // What new writes, held for a local component's <Name>.tsx: an exported <Name>Props type with a JSDoc comment on each
 // of its own members, and the kind's part: <QueryState> for "data", <Form> or <FormStack> for "form". The members are
 // read from the text after the type's "{" as tokens (comments, a member name before : or (, strings, brackets,
 // separators), so the members of a nested object or function type are not its own. A type with no body of its own
-// (`= Omit<A, "b">;`) has no members to read. A missing <Name>Props goes to `problems`, the rest to `added`.
+// (`= Omit<A, "b">;`) has no members to read. A missing <Name>Props goes to `problems`, the rest to
+// `added(check, count, text)`, where a baseline can hold them (componentProblems).
 const MEMBER_TOKENS = /(\/\*\*[\s\S]*?\*\/)|\/\*[\s\S]*?\*\/|\/\/.*|(?:readonly\s+)?(["']?)([\w$-]+)\2\??\s*(?=[:(])|(["'`])(?:\\.|(?!\4)[^\\])*\4|([{([])|([})\]])|([;,\n])|\S/g;
 function scaffoldProblems(main, name, kind, problems, added) {
   const text = readFileSync(main, "utf8");
   // The folder name as text: a hand-made "Foo(" is no regular expression.
-  const at = new RegExp(`export (?:interface|type) ${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}Props\\b`).exec(text);
+  const at = new RegExp(`export\\s+(?:interface|type)\\s+${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}Props\\b`).exec(text);
   if (!at) problems.push(`${main}: no exported ${name}Props type: export one with JSDoc on each prop, as new's scaffold has`);
   const open = at ? text.indexOf("{", at.index) : -1;
   const bare = [];
@@ -2981,12 +2987,44 @@ function scaffoldProblems(main, name, kind, problems, added) {
         start = false;
       }
     }
-  if (bare.length) added.push(`${main}: no JSDoc on ${name}Props ${bare.join(", ")}: put a /** ... */ line above each prop, as new's scaffold has`);
+  if (bare.length) added("props-jsdoc", bare.length, `${main}: no JSDoc on ${name}Props ${bare.join(", ")}: put a /** ... */ line above each prop, as new's scaffold has`);
   if (kind === "data" && !/<QueryState\b/.test(text))
-    added.push(`${main}: kind "data" in ${CONFIG}, but it renders no <QueryState> (loading, empty and error, as new's data scaffold has); a part that only lays out data its parent's QueryState holds is kind "ui"`);
-  if (kind === "form" && !/<(?:Form|FormStack)\b/.test(text)) added.push(`${main}: kind "form" in ${CONFIG}, but it renders no <Form> or <FormStack>, as new's form scaffold does`);
+    added("query-state", 1, `${main}: kind "data" in ${CONFIG}, but it renders no <QueryState> (loading, empty and error, as new's data scaffold has); a part that only lays out data its parent's QueryState holds is kind "ui"`);
+  if (kind === "form" && !/<(?:Form|FormStack)\b/.test(text))
+    added("form", 1, `${main}: kind "form" in ${CONFIG}, but it renders no <Form> or <FormStack>, as new's form scaffold does`);
 }
-async function setupProblems(notes = [], held = false) {
+// Each local component held to what new writes; entries recorded as "existing" are skipped. `problems` takes what
+// always fails. `scaffold(file, check, count, text)` takes the four checks 3.11.0-beta.1 did not have (a prop with no
+// JSDoc, counted per prop; no <QueryState>; no <Form>; a flat file with no folder of its own): ui:baseline records
+// them as "<file>|<check>": count, and check holds what is recorded, as it holds lint errors.
+function componentProblems(c, problems, scaffold) {
+  const dir = c.componentsDir || "src/components";
+  if (!existsSync(dir)) return;
+  const existing = new Set((c.components || []).filter((x) => x.status === "existing").map((x) => x.name));
+  // Stories only when the app has Storybook; index.ts and the registry entry for every app.
+  const stories = hasStorybook();
+  for (const name of readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && !existing.has(d.name)).map((d) => d.name)) {
+    const base = join(dir, name);
+    const files = readdirSync(base);
+    if (stories && !files.some((f) => f.endsWith(".stories.tsx"))) problems.push(`${base}: no ${name}.stories.tsx (Default, Dark and its states; this app has Storybook)`);
+    if (!files.includes("index.ts")) problems.push(`${base}: no index.ts`);
+    const main = join(base, `${name}.tsx`);
+    const entry = (c.components || []).find((x) => x?.name === name);
+    if (existsSync(main)) scaffoldProblems(main, name, entry?.kind, problems, (check, n, text) => scaffold(main, check, n, text));
+    if (!entry) problems.push(`${base}: not in ${CONFIG}; add {name, status: "local", intent, importPath}`);
+  }
+  // A new single-file component needs a folder of its own and its registry entry, as new writes them.
+  for (const f of readdirSync(dir).filter((f) => COMPONENT_FILE.test(f))) {
+    const name = f.replace(/\.tsx$/, "");
+    if (existing.has(name)) continue;
+    scaffold(join(dir, f), "folder", 1, `${join(dir, f)}: a local component has a folder of its own, ${join(dir, name)}/ with ${name}.tsx and index.ts, as ${NPX} new ${name} writes it`);
+    if (!(c.components || []).some((x) => x.name === name)) problems.push(`${join(dir, f)}: not in ${CONFIG}; add {name, status: "local", intent, importPath}`);
+  }
+}
+const scaffoldKey = (file, check) => `${toPosix(file)}|${check}`;
+// `held`: what the baseline holds of those four. null holds none (no baseline, --build, or a build that ignores the
+// baseline); true holds every one (a baseline recorded before ui:baseline wrote "scaffold"); else its "scaffold" counts.
+async function setupProblems(notes = [], held = null) {
   const c = config();
   const problems = [];
   const agents = existsSync("AGENTS.md") ? readFileSync("AGENTS.md", "utf8") : "";
@@ -3054,29 +3092,19 @@ async function setupProblems(notes = [], held = false) {
       (sameMajor ? notes : problems).push(`AGENTS.md block is for ${m[1]}, installed ${pkg.version}: run ${NPX} sync`);
     if (sameMajor && tailwind && staleTailwindStep()) problems.push(`AGENTS.md block still says this app has no Tailwind: run ${NPX} sync`);
   }
-  const dir = c.componentsDir || "src/components";
-  const existing = new Set((c.components || []).filter((x) => x.status === "existing").map((x) => x.name));
-  // Stories only when the app has Storybook; index.ts and the registry entry for every app.
-  const stories = hasStorybook();
-  if (existsSync(dir))
-    for (const name of readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && !existing.has(d.name)).map((d) => d.name)) {
-      const base = join(dir, name);
-      const files = readdirSync(base);
-      if (stories && !files.some((f) => f.endsWith(".stories.tsx"))) problems.push(`${base}: no ${name}.stories.tsx (Default, Dark and its states; this app has Storybook)`);
-      if (!files.includes("index.ts")) problems.push(`${base}: no index.ts`);
-      const main = join(base, `${name}.tsx`);
-      const entry = (c.components || []).find((x) => x?.name === name);
-      if (existsSync(main)) scaffoldProblems(main, name, entry?.kind, problems, held ? notes : problems);
-      if (!entry) problems.push(`${base}: not in ${CONFIG}; add {name, status: "local", intent, importPath}`);
-    }
-  // A new single-file component needs a folder of its own and its registry entry, as new writes them.
-  if (existsSync(dir))
-    for (const f of readdirSync(dir).filter((f) => COMPONENT_FILE.test(f))) {
-      const name = f.replace(/\.tsx$/, "");
-      if (existing.has(name)) continue;
-      (held ? notes : problems).push(`${join(dir, f)}: a local component has a folder of its own, ${join(dir, name)}/ with ${name}.tsx and index.ts, as ${NPX} new ${name} writes it`);
-      if (!(c.components || []).some((x) => x.name === name)) problems.push(`${join(dir, f)}: not in ${CONFIG}; add {name, status: "local", intent, importPath}`);
-    }
+  // A finding the baseline holds is a note; one it does not hold, or holds fewer of, fails.
+  let all = false;
+  componentProblems(c, problems, (file, check, n, text) => {
+    const had = held === true ? n : (held?.[scaffoldKey(file, check)] ?? 0);
+    if (n > had) return problems.push(had ? `${text} (${BASELINE} holds ${had})` : text);
+    notes.push(text);
+    heldScaffold += n;
+    all = held === true;
+  });
+  if (all)
+    notes.push(
+      `${BASELINE} was recorded before ui:baseline listed a local component's missing prop JSDoc, <QueryState>, <Form> or folder, so each of those is a note, on a new component too. Run npm run ui:baseline once: check then fails on new ones`,
+    );
   // An entry with no intent words is one the next lookup in kleros-ui.json cannot find by what it does.
   // A note, never a failure, under --build too. Entries init recorded as "existing" (Court's) have none and are skipped.
   const hasWords = (v) => (Array.isArray(v) ? v : [v]).some((w) => typeof w === "string" && w.trim());
@@ -3119,10 +3147,11 @@ async function check({ build = false } = {}) {
   const css = cssCounts();
   const okCss = cssCheck(base, css, { build });
   // setupProblems' own notes in both modes, after the --build ones. A baseline holds an init app's existing code, so
-  // the scaffold checks added after 3.11.0-beta.1 are notes there; not under --build (no baseline), nor in an app
-  // whose build ignores one (create's, where ui:baseline refuses).
+  // the findings it recorded of the scaffold checks added after 3.11.0-beta.1 are notes there (all of them, for a
+  // baseline recorded before it listed them); not under --build (no baseline), nor in an app whose build ignores one
+  // (create's, where ui:baseline refuses).
   const own = [];
-  const all = await setupProblems(own, Boolean(base) && !buildIgnoresBaseline(readJson("package.json", null)?.scripts));
+  const all = await setupProblems(own, base && !buildIgnoresBaseline(readJson("package.json", null)?.scripts) ? (base.scaffold ?? true) : null);
   const notes = build ? all.filter((p) => BUILD_NOTES.test(p)) : [];
   const problems = all.filter((p) => !notes.includes(p));
   notes.push(...own);
@@ -3137,7 +3166,7 @@ async function check({ build = false } = {}) {
   const count = (label, word, more = 0) => `${label} ${label in fresh ? plural(fresh[label] + more, `new ${word}`) : "not counted (above)"}`;
   if (!ok) console.log(`${name} totals: ${count("tsc", "error")}, ${count("lint", "error", lint?.parse.length)}, ${count("css", "finding")}, setup ${plural(problems.length, "problem")}`);
   else {
-    const held = base ? total(tsc.counts) + total(lint.counts) + total(css.counts) : 0;
+    const held = base ? total(tsc.counts) + total(lint.counts) + total(css.counts) + heldScaffold : 0;
     const local = (config().components || []).filter((x) => x?.status !== "existing").length;
     console.log(
       `${name} ran tsc (${tsProject()}), ESLint on ${dirNames(dirs)} (${plural(lint.files, "file")}, ${plural(lint.disables.length, "eslint-disable comment")}), the CSS scan (${plural(css.files, "stylesheet")}) and the setup check (${plural(local, "local component")} in ${CONFIG})${held ? `; ${BASELINE} holds ${plural(held, "existing finding")}` : ""}. Not checked: the right part for each role, the look, keyboard use: then go through ${libPath()}/agent/REVIEW.md.`,
