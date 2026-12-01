@@ -2307,6 +2307,11 @@ function themeCommand(args) {
 // it, not a crash or a misleading hint. The PATH hint is for ENOENT alone: under EPERM or EACCES npx was found and the
 // system refused to run it (a sandbox did, in a 30 Nov pilot, and the agent spent two minutes on PATH).
 const spawnFailed = (cmd, e) => `could not start ${cmd} (${e.code || e.message})`;
+// An error beside an exit status is a child that ran: Node under Codex's sandbox reports EPERM for closing the child's
+// stdin pipe after tsc and ESLint exited 0 (a 1 Dec pilot), so the tools get no stdin pipe, and only a spawn with no
+// status did not start.
+const NO_STDIN = ["ignore", "pipe", "pipe"];
+const started = (r) => !r.error || typeof r.status === "number";
 const REFUSED = " The system refused to run it (a permission or a sandbox): PATH is not the cause";
 const NPX_HINT = { ENOENT: " npx comes with npm: put the folder that holds them in PATH", EPERM: REFUSED, EACCES: REFUSED };
 const npxFailed = (e, tool) => `kleros-ui: ${spawnFailed("npx", e)}, so ${tool} did not run.${NPX_HINT[e.code] || ""}`;
@@ -2417,8 +2422,8 @@ const disablesIn = (text) =>
 // `dirs` are the folders to lint (lintTargets).
 function lintCounts({ dirs } = {}) {
   const lint = eslintRun([...lintOperands(dirs), "-f", "json"]);
-  const r = spawnSync("npx", lint.args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, env: lint.env });
-  if (r.error) {
+  const r = spawnSync("npx", lint.args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, env: lint.env, stdio: NO_STDIN });
+  if (!started(r)) {
     console.error(npxFailed(r.error, "eslint"));
     return null;
   }
@@ -2493,8 +2498,8 @@ const tscKeys = (counts) => {
   return out;
 };
 function tscCounts() {
-  const r = spawnSync("npx", ["--no", "--", "tsc", "--noEmit", "--pretty", "false", "-p", tsProject()], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
-  if (r.error) {
+  const r = spawnSync("npx", ["--no", "--", "tsc", "--noEmit", "--pretty", "false", "-p", tsProject()], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: NO_STDIN });
+  if (!started(r)) {
     console.error(npxFailed(r.error, "tsc"));
     return null;
   }
