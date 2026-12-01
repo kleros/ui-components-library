@@ -38,7 +38,7 @@ export type KlerosToken =
   ;
 
 /**
- * Current value of a colour token as a CSS colour string, for charts and canvas that cannot use Tailwind classes.
+ * Current value of a colour token as a CSS colour string, for charts and canvas that cannot use Tailwind classes; read it again when `useDarkMode()` changes.
  * The value follows the `.dark` class, so re-read it when the theme changes: read it in a component that calls
  * `useDarkMode()`, which re-renders whenever the class changes (from `ThemeToggle` or any other code), or depend on
  * its value.

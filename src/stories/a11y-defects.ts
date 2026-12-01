@@ -88,12 +88,12 @@ export const DISABLED_TIMELINE_ITEM = {
   source: "src/lib/progress/timeline/bullet.tsx:36",
 } satisfies A11yException;
 
-export const ICON_ONLY_PAGE_ARROWS = {
+export const ICON_ONLY_PAGER_CLOSE = {
   rule: "button-name",
   selector: 'button[class*="svg"]',
-  reason: "Library defect: the previous/next arrow buttons are icon-only.",
-  source:
-    "src/lib/pagination/standard.tsx:71, src/lib/pagination/compact.tsx:61",
+  reason:
+    "Library defect: CompactPagination's close-on-last-page button is icon-only.",
+  source: "src/lib/pagination/compact.tsx:71",
 } satisfies A11yException;
 
 export const TOOLTIP_TRIGGER_NESTED = {
@@ -101,14 +101,14 @@ export const TOOLTIP_TRIGGER_NESTED = {
   selector: 'div[role="button"]',
   reason:
     "Library defect: the Tooltip trigger is a role=button div around controls.",
-  source: "src/lib/tooltip/index.tsx:47",
+  source: "src/lib/tooltip/index.tsx:50",
 } satisfies A11yException;
 
 export const TOOLTIP_TRIGGER_UNNAMED = {
   rule: "aria-command-name",
   selector: 'div[role="button"]',
   reason: "Library defect: the Tooltip trigger's role=button div has no name.",
-  source: "src/lib/tooltip/index.tsx:47",
+  source: "src/lib/tooltip/index.tsx:50",
 } satisfies A11yException;
 
 export const PARTY_VARIANT_COLOUR_DARK = {

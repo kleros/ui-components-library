@@ -23,6 +23,7 @@ const ArrowButton: React.FC<ButtonProps> = ({
           : ["[&>svg]:fill-klerosUIComponentsPrimaryBlue"],
         className,
       )}
+      isDisabled={isDisabled}
       {...props}
     >
       {children}
@@ -60,6 +61,7 @@ function CompactPagination({
       )}
       <ArrowButton
         className={clsx(label && "ml-4")}
+        aria-label="Previous page"
         isDisabled={minPageReached}
         onPress={decrementPage}
       >
@@ -77,6 +79,7 @@ function CompactPagination({
       ) : (
         <ArrowButton
           className={"ml-2"}
+          aria-label="Next page"
           isDisabled={maxPageReached}
           onPress={incrementPage}
         >

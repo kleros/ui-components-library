@@ -43,7 +43,26 @@ interface TooltipProps extends TooltipBaseProps {
   className?: string;
 }
 
-function Tooltip({
+function Tooltip({ children, ...props }: Readonly<TooltipProps>) {
+  return (
+    <BareTooltip {...props}>
+      <Focusable>
+        <div
+          {...props.wrapperProps}
+          role={props?.wrapperProps?.role ?? "button"}
+        >
+          {children}
+        </div>
+      </Focusable>
+    </BareTooltip>
+  );
+}
+
+/**
+ * @internal Not exported from the package. A Tooltip without the wrapper: `children` is the trigger itself and must be
+ * one react-aria focusable component, such as a react-aria `Button` (Copiable's copy button). `wrapperProps` is unused.
+ */
+export function BareTooltip({
   place = "top",
   text,
   content,
@@ -59,14 +78,7 @@ function Tooltip({
   );
   return (
     <TooltipTrigger {...{ delay }} {...props}>
-      <Focusable>
-        <div
-          {...props.wrapperProps}
-          role={props?.wrapperProps?.role ?? "button"}
-        >
-          {children}
-        </div>
-      </Focusable>
+      {children}
       <AriaTooltip
         offset={props.tooltipProps?.offset ?? 8}
         placement={place}

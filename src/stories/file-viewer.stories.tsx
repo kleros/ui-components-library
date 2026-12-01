@@ -567,7 +567,7 @@ const failedResponseStory = (
     await expect(observed.requests.some((url) => url.endsWith(fileName))).toBe(
       true,
     );
-    // The body renders as markdown: 2026-10-09-ui-components-library-file-viewer-http-error-body.
+    // The body renders as plain text: 2026-10-09-ui-components-library-file-viewer-http-error-body.
     await expect(canvasElement.querySelector("canvas, img")).toBeNull();
     await expectOnlyLocalRequests();
   },
@@ -592,7 +592,7 @@ const SWITCH_DOCS = [
   { label: "Image", url: "./fixtures/sample.png" },
   { label: "Unsupported", url: UNSUPPORTED_URL },
   { label: "Blocked", url: "javascript:alert('xss')" },
-  { label: "Markdown", url: "./fixtures/malicious-markdown.txt" },
+  { label: "Markdown", url: "./fixtures/malicious-markdown.md" },
 ];
 
 const SwitchableViewer = (
@@ -695,15 +695,16 @@ export const MaliciousSvgFile: Story = {
   },
 };
 
-/** Markdown with `<script>`, event-handler HTML, a `javascript:` link and an
- * iframe. None of it may execute or reach the network. */
+/** Markdown with `<script>`, event-handler HTML, a `javascript:` link, an
+ * iframe and a remote image. None of it may execute or reach the network: the
+ * link stays text and the image shows as a link. */
 export const MaliciousMarkdownFile: Story = {
   args: {
     themeUI: "light",
     backgroundUI: "light",
     className: "w-[800px]",
-    url: "./fixtures/malicious-markdown.txt",
-    fileName: "malicious-markdown.txt",
+    url: "./fixtures/malicious-markdown.md",
+    fileName: "malicious-markdown.md",
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -713,12 +714,15 @@ export const MaliciousMarkdownFile: Story = {
     await expect(
       canvasElement.querySelector("script, iframe, embed, object, [onerror]"),
     ).toBeNull();
-    const hrefs = Array.from(
-      canvasElement.querySelectorAll("#md-renderer a"),
-    ).map((a) => a.getAttribute("href") ?? "");
-    await expect(hrefs.length).toBeGreaterThan(0);
-    for (const href of hrefs)
-      await expect(href).not.toMatch(/^\s*javascript:/i);
+    await expect(canvas.getByText("click me").closest("a")).toBeNull();
+    await expect(canvasElement.querySelector("img")).toBeNull();
+    const image = canvas.getByRole("link", {
+      name: "Image: tracking pixel (evil.example)",
+    });
+    await expect(image.getAttribute("href")).toBe(
+      "https://evil.example/pixel.png",
+    );
+    await expect(image.getAttribute("rel")).toBe("noopener noreferrer");
     await new Promise((resolve) => setTimeout(resolve, 300));
     await expectOnlyLocalRequests();
   },
@@ -1084,7 +1088,7 @@ export const AfterEachRejectsRemoteRequests: Story = {
   },
 };
 
-const UNICODE_URL = "./fixtures/unicode.txt";
+const UNICODE_URL = "./fixtures/unicode.md";
 
 /** Reads the fixture with the browser's own UTF-8 decoder, as the reference. */
 const loadUnicodeSource = async () => ({

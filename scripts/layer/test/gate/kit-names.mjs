@@ -20,8 +20,12 @@ const rules = klerosUI({}).flatMap((c) => c.rules?.["kleros-ui/no-restricted-syn
 const rule = rules.find((r) => r.message?.startsWith("Local component with a library name"));
 const names = new Set(rule?.selector.match(/\[id\.name=\/\^\(([^)]*)\)\$\/\]/)?.[1].split("|") ?? []);
 
+// The app-shell parts added after the pilots of 25 Nov are left out of KIT_NAMES on purpose (operator's decision,
+// 30 Nov): apps commonly have their own Link, Container or AppHeader (a router's Link, both Veashi apps' AppHeader,
+// Tidewatch's Band), which the library-name rule would then fail (see PR 132 M4). AGENTS.md must still name them.
+const NOT_IN_LINT = new Set(["AppHeader", "AppFooter", "Band", "Container", "Link"]);
 const notInAgents = kit.filter((n) => !agents.includes(`\`${n}\``));
-const notInLint = kit.filter((n) => !names.has(n));
+const notInLint = kit.filter((n) => !names.has(n) && !NOT_IN_LINT.has(n));
 if (!kit.length || !names.size) {
   console.error(`kit-names: read ${kit.length} kit components and ${names.size} lint names; expected both`);
   process.exit(1);

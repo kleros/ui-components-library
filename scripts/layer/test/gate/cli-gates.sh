@@ -47,11 +47,10 @@ rm -rf "$R"
 # "type": "commonjs" package, which also gets the starter's Vite config as vite.config.mts (R2-F22: Vite loads a .ts
 # config there as CommonJS, which cannot require @tailwindcss/vite on a Node without require(esm)); (b) init over a
 # CommonJS eslint.config.js in a package with no type, which init leaves as it is (review F2:
-# kleros-ui.eslint.config.mjs, which ui:check lints with, imports it); (c) init over a d.8
-# create's output in a commonjs package (an ESM eslint.config.js, with styled: true), which did not load before.
+# kleros-ui.eslint.config.mjs, which ui:check lints with, imports it).
 L=$(mktemp -d -p "$WORK")
-mkdir -p "$L/cjs" "$L/typeless" "$L/d8"
-for d in cjs typeless d8; do
+mkdir -p "$L/cjs" "$L/typeless"
+for d in cjs typeless; do
   mkdir -p "$L/$d/node_modules/@kleros" "$L/$d/node_modules/typescript-eslint"
   ln -s "$LIB" "$L/$d/node_modules/@kleros/ui-components-library"
   # A stand-in for typescript-eslint, which the starter's config imports for its parser.
@@ -61,10 +60,6 @@ done
 echo '{"name":"cjs","type":"commonjs","dependencies":{"@kleros/ui-components-library":"file:vendor/x.tgz","react":"^18.3.1"}}' > "$L/cjs/package.json"
 echo '{"name":"typeless","scripts":{}}' > "$L/typeless/package.json"
 echo 'module.exports = [{ files: ["src/**/*.ts"] }];' > "$L/typeless/eslint.config.js"
-echo '{"name":"d8","type":"commonjs","scripts":{}}' > "$L/d8/package.json"
-printf '%s\nimport app from "./eslint.config.app.js";\nimport klerosUI from "@kleros/ui-components-library/eslint";\n\nexport default [...app, ...klerosUI({ cssEntry: "src/index.css", styled: true })];\n' \
-  "// Managed by kleros-ui init: the app's previous config plus the Kleros UI preset." > "$L/d8/eslint.config.js"
-echo 'export default [];' > "$L/d8/eslint.config.app.js"
 (cd "$L/cjs" && $CREATE . --no-install >c.txt && [[ ! -e eslint.config.js ]] && [[ ! -e eslint.config.app.js ]] \
   && [[ -f vite.config.mts ]] && [[ ! -e vite.config.ts ]] && grep -q 'and its Vite config as vite.config.mts' c.txt \
   && grep -q '^import app from "./eslint.config.app.mjs";' eslint.config.mjs && grep -q '^import tseslint' eslint.config.app.mjs \
@@ -72,11 +67,7 @@ echo 'export default [];' > "$L/d8/eslint.config.app.js"
   && (cd "$L/typeless" && $CLI init >/dev/null && grep -qxF 'module.exports = [{ files: ["src/**/*.ts"] }];' eslint.config.js \
   && [[ ! -e eslint.config.app.cjs ]] && [[ ! -e eslint.config.mjs ]] && grep -q '^import app from "./eslint.config.js";' kleros-ui.eslint.config.mjs \
   && [[ "$(node "$P/gate/cli-lint-load.mjs" .)" == "kleros-ui.eslint.config.mjs" ]]) \
-  && (cd "$L/d8" && ! node "$P/gate/cli-lint-load.mjs" . >/dev/null 2>lf.txt && grep -q '^cli-lint-load: eslint.config.js does not load' lf.txt \
-  && $CLI init >/dev/null && [[ ! -e eslint.config.js ]] \
-  && [[ ! -e eslint.config.app.js ]] && [[ -f eslint.config.app.mjs ]] && ! grep -q styled eslint.config.mjs \
-  && [[ "$(node "$P/gate/cli-lint-load.mjs" .)" == "eslint.config.mjs" ]]) \
-  && echo "gate: CLI-5: the lint config loads in a commonjs package after create . (eslint.config.mjs, and vite.config.mts), after init over a CommonJS eslint.config.js with no type (kept as it is; kleros-ui.eslint.config.mjs imports it), and after init over d.8's broken ESM .js (styled: true dropped)"
+  && echo "gate: CLI-5: the lint config loads in a commonjs package after create . (eslint.config.mjs, and vite.config.mts), and after init over a CommonJS eslint.config.js with no type (kept as it is; kleros-ui.eslint.config.mjs imports it)"
 rm -rf "$L"
 
 # D25 (a), (b), (c): a style rule, a rule inside @layer or @media and an @utility in the entry, one finding each, named;
@@ -134,24 +125,24 @@ stubs "$B"
 rm -rf "$B"
 
 # Tailwind only for all: an app with styled-components and no Tailwind gets the one block with step 0 pointing
-# to "Existing apps"; sync rewrites an old styled-components block; init drops styled: true from a managed config;
+# to agent/EXISTING-APPS.md; sync rewrites an old styled-components block; init keeps a managed config;
 # check names the missing Tailwind; once tailwindcss is declared, check asks for sync, and after ui:baseline (the last
-# step of "Existing apps", which rewrites the stale block) it passes.
+# step of agent/EXISTING-APPS.md, which rewrites the stale block) it passes.
 N=$(mktemp -d -p "$WORK")
 stubs "$N"
 (cd "$N" && echo '{"name":"court-like","type":"module","scripts":{},"dependencies":{"react":"^18.3.1","styled-components":"^5.3.3"}}' > package.json \
   && printf '# Agent guide\n\n<!-- kleros-ui:start 3.10.1-d.6 -->\n## UI: @kleros/ui-components-library 3.10.1-d.6 (react-aria; its compiled style.css and theme.css). This app styles its own code with styled-components and has no Tailwind.\n<!-- kleros-ui:end -->\n' > AGENTS.md \
-  && printf '%s\nimport app from "./eslint.config.app.mjs";\nimport klerosUI from "@kleros/ui-components-library/eslint";\n\nexport default [...app, ...klerosUI({ cssEntry: "src/index.css", styled: true })];\n' \
+  && printf '%s\nimport app from "./eslint.config.app.mjs";\nimport klerosUI from "@kleros/ui-components-library/eslint";\n\nexport default [...[await app].flat(), ...klerosUI({ cssEntry: "src/index.css" })];\n' \
     "// Managed by kleros-ui init: the app's previous config plus the Kleros UI preset." > eslint.config.mjs && echo 'export default [];' > eslint.config.app.mjs \
   && $CLI sync >/dev/null && ! grep -q "styles its own code with styled-components" AGENTS.md && grep -q "^0. This app has no Tailwind yet" AGENTS.md \
-  && $CLI init >init.txt && grep -c "kleros-ui:start" AGENTS.md | grep -qx 1 && grep -q '"Existing apps"' AGENTS.md \
-  && grep -q "^3. Tailwind only" AGENTS.md && ! grep -q styled eslint.config.mjs && grep -q 'eslint.config.app.mjs' eslint.config.mjs \
+  && $CLI init >init.txt && grep -c "kleros-ui:start" AGENTS.md | grep -qx 1 && grep -q '^0\. .*agent/EXISTING-APPS\.md' AGENTS.md \
+  && grep -q "^3. Tailwind only" AGENTS.md && grep -q 'eslint.config.app.mjs' eslint.config.mjs \
   && grep -q "this app has no Tailwind" init.txt && ! grep -q '"tailwindcss"' package.json \
-  && ! $CLI check >o1.txt 2>&1 && grep -q '^setup: no Tailwind: tailwindcss is not in package.json. Add it with the steps in .*"Existing apps"' o1.txt \
+  && ! $CLI check >o1.txt 2>&1 && grep -q '^setup: no Tailwind: tailwindcss is not in package.json. Add it with the steps in .*agent/EXISTING-APPS\.md' o1.txt \
   && node -e 'const f = process.argv[1], fs = require("fs"); const p = JSON.parse(fs.readFileSync(f)); p.devDependencies = { tailwindcss: "^4.1.0" }; fs.writeFileSync(f, JSON.stringify(p))' "$N/package.json" \
   && ! $CLI check >o2.txt 2>&1 && grep -q "AGENTS.md block still says this app has no Tailwind: run npx -p @kleros/ui-components-library kleros-ui sync" o2.txt && ! grep -q "does it too" o2.txt && ! grep -q "no Tailwind: tailwindcss" o2.txt \
   && $CLI baseline >b.txt && grep -q "rewrote the AGENTS.md block" b.txt && ! grep -q "^0. " AGENTS.md && $CLI check | grep -qx "ui:check passed") \
-  && echo "gate: an app with no Tailwind gets the one block with step 0 naming \"Existing apps\", sync rewrites an old styled block, init drops styled: true, check names the missing Tailwind, and passes once Tailwind is declared and ui:baseline has refreshed the block"
+  && echo "gate: an app with no Tailwind gets the one block with step 0 naming agent/EXISTING-APPS.md, sync rewrites an old styled block, init keeps the managed lint config, check names the missing Tailwind, and passes once Tailwind is declared and ui:baseline has refreshed the block"
 rm -rf "$N"
 
 # D13: new writes <Name>.stories.tsx only when the app has Storybook (a storybook or @storybook/* package, or a
@@ -204,7 +195,7 @@ rm -rf "$V"
 
 # d.9 review (cli F3, F4, F5; guide F1): create . refuses a folder that already has an eslint.config.* of any name and
 # writes nothing; init keeps an edited kleros-ui.eslint.config.mjs (the config ui:check lints with in an existing app,
-# review F2), and says so when it rewrites a stale managed eslint.config.* (styled: true);
+# review F2), and says so when it rewrites a stale managed eslint.config.* (a cssEntry kleros-ui.json does not name);
 # react "latest" is not refused (npm installs a dist-tag as it installs "*"); check names an @source that points at no
 # folder and gives the hoisted path, and passes with it (a monorepo whose root node_modules holds the library).
 # d.11 r3 (R3-1): check asks the app's own Tailwind whether it scans the kit, so the monorepo's root node_modules links
@@ -226,10 +217,10 @@ C1=$(snapshot "$Q/lintjs"); C2=$(snapshot "$Q/lintcjs")
   && (cd "$Q/managed" && printf "$TOOLS\n" m > package.json && $CLI init >/dev/null && [[ ! -e eslint.config.js ]] \
     && sed -i 's#^export default \[#export default [{ ignores: ["src/generated/**"] }, #' kleros-ui.eslint.config.mjs && cp kleros-ui.eslint.config.mjs edited.mjs \
     && $CLI init >i2.txt && cmp -s kleros-ui.eslint.config.mjs edited.mjs && ! grep -q "rewrote" i2.txt && ! grep -q "^kleros-ui: wrote kleros-ui.eslint" i2.txt \
-    && rm kleros-ui.eslint.config.mjs && printf '%s\nconst app = [];\nimport klerosUI from "@kleros/ui-components-library/eslint";\n\nexport default [{ ignores: ["src/generated/**"] }, ...app, ...klerosUI({ cssEntry: "src/index.css", styled: true })];\n' \
+    && rm kleros-ui.eslint.config.mjs && printf '%s\nconst app = [];\nimport klerosUI from "@kleros/ui-components-library/eslint";\n\nexport default [{ ignores: ["src/generated/**"] }, ...app, ...klerosUI({ cssEntry: "src/old.css" })];\n' \
       "// Managed by kleros-ui init: the app's previous config plus the Kleros UI preset." > eslint.config.js \
-    && $CLI init >i3.txt && grep -q "rewrote the managed eslint.config.js: dropped styled: true" i3.txt \
-    && ! grep -q styled eslint.config.js && grep -q 'src/generated' eslint.config.js && [[ ! -e kleros-ui.eslint.config.mjs ]]) \
+    && $CLI init >i3.txt && grep -q 'rewrote the managed eslint.config.js: its cssEntry is now "src/index.css"' i3.txt \
+    && grep -qF 'klerosUI({ cssEntry: "src/index.css" })' eslint.config.js && grep -q 'src/generated' eslint.config.js && [[ ! -e kleros-ui.eslint.config.mjs ]]) \
   && (cd "$Q/mono/web" && printf "$TOOLS\n" web > package.json && $CLI init >/dev/null && mkdir src \
     && cp "$LIB/templates/poc/src/index.css" src/index.css && ! $CLI check >c1.txt 2>&1 \
     && grep -q '^setup: src/index.css: @source "../node_modules/@kleros/ui-components-library" points at no folder from src/' c1.txt \
@@ -305,19 +296,16 @@ echo '{"name":"x","type":"module","dependencies":{"react":"^18.3.1","react-dom":
 rm -rf "$W"
 
 # PR #127 review, before the pilot: an AGENTS.md block from another release of the installed major is a note (a library
-# update does not fail CI until someone runs sync); one from another major is a setup problem. A same-major block's text
-# is still checked: the old styled-components one (Court's 3.10.1-d.6 block) fails setup.
+# update does not fail CI until someone runs sync); one from another major is a setup problem.
 W=$(mktemp -d -p "$WORK")
 echo '{"name":"x","type":"module","dependencies":{"react":"^18.3.1"},"scripts":{}}' > "$W/package.json"
 stubs "$W"
 MAJ=$(node -p "require('$LIB/package.json').version.split('.')[0]")
 (cd "$W" && $CLI init >/dev/null 2>&1 && sed -i "s/kleros-ui:start [^ ]*/kleros-ui:start $MAJ.0.0-old/" AGENTS.md \
     && { $CLI check >same.txt 2>&1; grep -q "^note: AGENTS.md block is for $MAJ.0.0-old, installed " same.txt && ! grep -q "^setup: AGENTS.md block is for" same.txt; } \
-    && printf '<!-- kleros-ui:start %s.0.0-old -->\nThis app styles its own code with styled-components.\n<!-- kleros-ui:end -->\n' "$MAJ" > AGENTS.md \
-    && { $CLI check >sc.txt 2>&1; grep -q "^setup: AGENTS.md block is the old styled-components one" sc.txt; } \
     && sed -i "s/kleros-ui:start [^ ]*/kleros-ui:start $((MAJ - 1)).99.0/" AGENTS.md \
     && { $CLI check >other.txt 2>&1; [[ $? -eq 1 ]] && grep -q "^setup: AGENTS.md block is for $((MAJ - 1)).99.0, installed " other.txt; }) \
-  && echo "gate: an AGENTS.md block from another release of the installed major is a note in check, and its text is still checked (an old styled-components block fails); one from another major fails setup"
+  && echo "gate: an AGENTS.md block from another release of the installed major is a note in check; one from another major fails setup"
 rm -rf "$W"
 
 # PR #127 review, before the pilot: with no eslint-plugin-better-tailwindcss where the app's copy of the library finds
@@ -365,6 +353,16 @@ stubs "$E"
   && ! $CLI check >o2.txt 2>&1 && grep -q '^setup: "cssEntry" in kleros-ui.json is src/index.css, which does not exist, while src/global.css imports it' o2.txt) \
   && echo "gate: PR #127 review (F4): init records src/global.css, the one stylesheet that imports tailwindcss, as cssEntry in kleros-ui.json and the lint config, and check orders style.css against it; a cssEntry naming a missing file while src/global.css imports tailwindcss fails check"
 rm -rf "$E"
+
+# 1 Dec pilots (N19): in an app set up by hand there is no kleros-ui.json, so the entry check looked for is the
+# starter's, and the setup line says that, not that "cssEntry" in kleros-ui.json names it.
+E2=$(mktemp -d -p "$WORK")
+stubs "$E2"
+(cd "$E2" && printf "$TOOLS\n" e2 > package.json && mkdir src && sed '$d' "$LIB/templates/poc/src/index.css" > src/global.css \
+  && ! $CLI check >o1.txt 2>&1 && [[ ! -e kleros-ui.json ]] && ! grep -q '"cssEntry" in kleros-ui.json is' o1.txt \
+  && grep -qF "setup: there is no kleros-ui.json, so check read the Tailwind entry at src/index.css (the starter's), which does not exist, while src/global.css imports tailwindcss, so check skipped the Tailwind entry's @source, theme import and import order. npx -p @kleros/ui-components-library kleros-ui init writes kleros-ui.json, where \"cssEntry\" names the app's Tailwind entry" o1.txt) \
+  && echo "gate: 1 Dec pilots (N19): with no kleros-ui.json, check's setup line says the Tailwind entry it read is the starter's and that init writes kleros-ui.json, and does not name a cssEntry setting in a file that is not there"
+rm -rf "$E2"
 
 # PR #127 review (F18): in a baselined app, a tsc error with no file position (TS5083: an "extends" naming a missing
 # file) fails check beside the old located error, which tsc still prints; ui:baseline refuses it, says why, and leaves
@@ -422,7 +420,9 @@ rm -rf "$Z"
 # copy, with a stub npm first in PATH, so no network. (a) The stub installs the library (a link to the pack): create
 # runs init from that copy and exits 0. (b) It exits 0 and installs nothing: create says the library is not installed.
 # (c) It exits 1: create gives the install-failed hint. (d) With only node in PATH, create, check and baseline exit 1
-# and name npm or npx, with no stack and no hint about the library spec.
+# and name npm or npx, with no stack and no hint about the library spec. (baseline runs with the starter's build taken
+# out: in an app whose build runs check --build it refuses first, G2.5.) (G1.1, B1) Each of create's three messages in
+# (b) to (d) ends with the line to read agent/AGENTS.md whole, once: tw-codex-sandbox's npm install failed.
 K=$(mktemp -d -p "$WORK")
 mkdir -p "$K/ok" "$K/none" "$K/fail" "$K/only"
 printf '#!/bin/sh\necho "npm $*" > npm-args.txt\nmkdir -p node_modules/@kleros && ln -s "%s" node_modules/@kleros/ui-components-library\n' "$LIB" > "$K/ok/npm"
@@ -430,6 +430,14 @@ printf '#!/bin/sh\nexit 0\n' > "$K/none/npm"
 printf '#!/bin/sh\necho "npm error: stub" >&2\nexit 1\n' > "$K/fail/npm"
 chmod +x "$K/ok/npm" "$K/none/npm" "$K/fail/npm" && ln -s "$(command -v node)" "$K/only/node"
 ONLY="env -u npm_config_package PATH=$K/only node $LIB/bin/kleros-ui.mjs"
+# 30 Nov pilots (N8, N9): an npx the system will not run (a file with no execute bit: EACCES, as a sandbox's EPERM), and
+# an npx that finds no tsc and says so in npm's words, which name tsc@2.0.4, a package that is not TypeScript.
+mkdir -p "$K/deny" "$K/nots" "$K/js" && printf 'x' > "$K/deny/npx" && chmod 644 "$K/deny/npx"
+ln -s "$(command -v node)" "$K/deny/node" && ln -s "$(command -v node)" "$K/nots/node"
+printf '#!/bin/sh\ncase " $* " in *" tsc "*) p=tsc@2.0.4;; *) p=eslint@10.16.0;; esac\necho "npm error npx canceled due to missing packages and no YES option: [\\"$p\\"]" >&2\nexit 1\n' > "$K/nots/npx"
+chmod +x "$K/nots/npx"
+DENY="env -u npm_config_package PATH=$K/deny node $LIB/bin/kleros-ui.mjs"
+NOTS="env -u npm_config_package PATH=$K/nots node $LIB/bin/kleros-ui.mjs"
 (cd "$K" && PATH="$K/ok:$PATH" $CREATE a >a.txt 2>&1 && grep -qx 'kleros-ui: npm install in a' a.txt && grep -qx 'npm install --no-fund --no-audit' a/npm-args.txt \
   && ! grep -q 'has no kleros-ui CLI' a.txt && grep -q '"ui:check"' a/package.json \
   && grep -qF 'look it up in node_modules/@kleros/ui-components-library/agent/CATALOG.md' a/AGENTS.md \
@@ -438,12 +446,40 @@ ONLY="env -u npm_config_package PATH=$K/only node $LIB/bin/kleros-ui.mjs"
   && { PATH="$K/fail:$PATH" $CREATE c >c.txt 2>&1; [[ $? -eq 1 ]]; } && grep -q "^kleros-ui create: npm install failed in c; the starter's files are in place" c.txt \
   && { $ONLY create d >d.txt 2>&1; [[ $? -eq 1 ]]; } && grep -q '^kleros-ui create: could not start npm (ENOENT), so nothing was installed in d' d.txt \
   && ! grep -q 'not on the registry' d.txt && [[ -f d/src/App.tsx ]] \
-  && (cd a && { $ONLY check >../e.txt 2>&1; [[ $? -eq 1 ]]; } && { $ONLY baseline >../f.txt 2>&1; [[ $? -eq 1 ]]; } && [[ ! -e kleros-ui-baseline.json ]]) \
-  && grep -q '^kleros-ui: could not start npx (ENOENT), so tsc did not run' e.txt && grep -q '^kleros-ui: could not start npx (ENOENT), so eslint did not run' e.txt \
-  && grep -q '^ui:check failed (tsc failed, lint failed, ' e.txt \
+  && [[ "$(grep -hc 'init --from-create there\. Coding agents: before any UI, read node_modules/@kleros/ui-components-library/agent/AGENTS\.md whole\.$' b.txt c.txt d.txt)" == $'1\n1\n1' ]] \
+  && [[ "$(cat b.txt c.txt d.txt | grep -c 'AGENTS.md whole')" == 3 ]] \
+  && (cd a && { $ONLY check >../e.txt 2>&1; [[ $? -eq 1 ]]; } \
+    && { $DENY check >../g.txt 2>&1; [[ $? -eq 1 ]]; } && { $NOTS check >../h.txt 2>&1; [[ $? -eq 1 ]]; } \
+    && node -e 'const fs = require("fs"), p = JSON.parse(fs.readFileSync("package.json", "utf8")); delete p.scripts.build; fs.writeFileSync("package.json", JSON.stringify(p))' \
+    && { $ONLY baseline >../f.txt 2>&1; [[ $? -eq 1 ]]; } && [[ ! -e kleros-ui-baseline.json ]]) \
+  && grep -q '^kleros-ui: could not start npx (ENOENT), so tsc did not run\. npx comes with npm: put the folder that holds them in PATH$' e.txt && grep -q '^kleros-ui: could not start npx (ENOENT), so eslint did not run' e.txt \
+  && grep -q '^kleros-ui: could not start npx (EACCES), so tsc did not run\. The system refused to run it (a permission or a sandbox): PATH is not the cause$' g.txt \
+  && ! grep -q 'put the folder' g.txt \
+  && grep -q '^kleros-ui: typescript is not installed here, so tsc did not run\. kleros-ui check works on TypeScript apps only: add typescript as a devDependency and a tsconfig\.json\.$' h.txt \
+  && ! grep -q 'tsc@2' h.txt && grep -q 'eslint@10\.16\.0' h.txt && ! grep -q 'has no TypeScript' a.txt \
+  && (cd js && printf "$TOOLS\n" js > package.json && $CLI init >../i.txt 2>&1) \
+  && grep -q '^kleros-ui: this app has no TypeScript (no tsconfig\.json, or typescript is not installed)\. kleros-ui check works on TypeScript apps only: add typescript as a devDependency and a tsconfig\.json\. npm run ui:check fails until they are there\.$' i.txt \
+  && [[ "$(grep -hc '^ui:check failed (tsc did not run, lint did not run, ' e.txt g.txt h.txt)" == $'1\n1\n1' ]] \
   && grep -q '^kleros-ui: could not start npx (ENOENT), so eslint did not run' f.txt && grep -q '^kleros-ui baseline: ESLint and tsc failed (above). Nothing was recorded.' f.txt \
-  && ! grep -qE 'TypeError|^ +at ' a.txt b.txt c.txt d.txt e.txt f.txt) \
-  && echo "gate: PR #127 second review (F8, F12/F13): with a stub npm first in PATH, create runs npm install and then init from the app's installed copy; an install that exits 0 without the library, or exits 1, stops create with its own message; with no npm or npx in PATH, create, check and baseline exit 1 naming the command that did not start, with no stack"
+  && ! grep -qE 'TypeError|^ +at ' a.txt b.txt c.txt d.txt e.txt f.txt g.txt h.txt i.txt) \
+  && echo "gate: PR #127 second review (F8, F12/F13): with a stub npm first in PATH, create runs npm install and then init from the app's installed copy; an install that exits 0 without the library, or exits 1, stops create with its own message, which ends with the line to read agent/AGENTS.md whole; with no npm or npx in PATH, create, check and baseline exit 1 naming the command that did not start, with no stack; the PATH hint is for a missing npx alone, and an npx the system refuses to run (EACCES) is said to be that; with no tsc to run, check says typescript is not installed and that it works on TypeScript apps only, without npm's line about tsc@2.0.4, and init says the same in an app with no tsconfig.json"
+# 1 Dec pilots (N20): under Codex's sandbox a Node child's stdout and stderr reach a file and never a pipe, so through
+# pipes tsc's errors and ESLint's report were lost. An npx whose output is lost unless it goes to a file: check lists
+# tsc's error and reads ESLint's report.
+mkdir -p "$K/file" "$K/tmp" && ln -s "$(command -v node)" "$K/file/node"
+cat > "$K/file/npx" <<'STUB'
+#!/bin/sh
+[ -f /dev/stdout ] || exec >/dev/null
+[ -f /dev/stderr ] || exec 2>/dev/null
+case " $* " in *" tsc "*) echo 'src/App.tsx(1,7): error TS2322: Type "string" is not assignable to type "number".'; exit 2;; esac
+echo "[]"
+STUB
+chmod +x "$K/file/npx"
+TOFILE="env -u npm_config_package TMPDIR=$K/tmp PATH=$K/file node $LIB/bin/kleros-ui.mjs"
+(cd "$K/a" && { $TOFILE check >../j.txt 2>&1; [[ $? -eq 1 ]]; }) \
+  && grep -qx 'tsc: 1 new (baseline 0):' "$K/j.txt" && grep -qxF '  src/App.tsx(1,7): error TS2322: Type "string" is not assignable to type "number".' "$K/j.txt" \
+  && grep -q '^ui:check failed (tsc failed, lint ok, ' "$K/j.txt" && ! grep -q 'no JSON report' "$K/j.txt" && [[ -z "$(ls -A "$K/tmp")" ]] \
+  && echo "gate: 1 Dec pilots (N20): check and baseline read tsc's and ESLint's output from files in a temp folder, which they remove: with an npx whose output is lost unless it goes to a file (a Node child under Codex's sandbox), check lists tsc's error and reads ESLint's report"
 rm -rf "$K"
 
 # PR #127 second review (R2-F24): an app with no src/ (a Next.js app/ router) lints its code folders. init passes them
@@ -554,24 +590,6 @@ S01=$(snapshot "$CR01/app")
   && echo "gate: CodeRabbit #127 (24 Nov) c01: a folder where init writes a file (the Cursor rule, CLAUDE.md) is refused before init's first write, with no EISDIR, and nothing is written; with it gone, init writes the rule into the .cursor/rules folder that is there"
 rm -rf "$CR01"
 
-# CodeRabbit #127 (24 Nov, c02): in a package that is not "type": "module", init moves an earlier init's managed
-# eslint.config.js to eslint.config.mjs. With an eslint.config.mjs of the app's already there, init refuses before its
-# first write and both files stay as they were; with none there, it moves the wrap as before.
-CR02=$(mktemp -d -p "$WORK")
-mkdir "$CR02/app"
-echo '{"name":"x","scripts":{}}' > "$CR02/app/package.json"
-printf '%s\nconst app = [];\nimport klerosUI from "@kleros/ui-components-library/eslint";\n\nexport default [...[await app].flat(), ...klerosUI({ cssEntry: "src/index.css" })];\n' \
-  "// Managed by kleros-ui init: the app's previous config plus the Kleros UI preset." > "$CR02/app/eslint.config.js"
-echo 'export default [{ rules: { "no-console": "error" } }];' > "$CR02/app/eslint.config.mjs"
-S02=$(snapshot "$CR02/app")
-(cd "$CR02/app" && { $CLI init >"$CR02/o1.txt" 2>&1; [[ $? -eq 1 ]]; }) && [[ "$(snapshot "$CR02/app")" == "$S02" ]] \
-  && grep -qF 'kleros-ui: eslint.config.mjs is already there, and init would move the managed eslint.config.js there' "$CR02/o1.txt" \
-  && rm "$CR02/app/eslint.config.mjs" && (cd "$CR02/app" && $CLI init >"$CR02/o2.txt") \
-  && grep -q '^kleros-ui: rewrote the managed eslint.config.js: moved it to eslint.config.mjs' "$CR02/o2.txt" \
-  && [[ ! -e "$CR02/app/eslint.config.js" ]] && head -1 "$CR02/app/eslint.config.mjs" | grep -qF '// Managed by kleros-ui init' \
-  && echo "gate: CodeRabbit #127 (24 Nov) c02: init refuses, before its first write, to move a managed eslint.config.js onto an eslint.config.mjs that is there (a package that is not \"type\": \"module\"), and moves it as before when there is none"
-rm -rf "$CR02"
-
 # CodeRabbit #127 (24 Nov, c03): a <script> or <style> block in index.html ends where a browser ends it, at </script or
 # </style and then whitespace, "/" or ">" (any case), so a <style> block after `</script >` and a style attribute after
 # `</STYLE\n>` are findings; `</scripts>` does not end a script, so a <style> inside it is script text, not a finding.
@@ -662,9 +680,9 @@ node "$CR07/route-page.mjs" "$LIB/eslint/index.mjs" "$(cd "$P/tools" && pwd -P)"
 rm -rf "$CR07"
 
 # Review of the pilot-ready branch (F4, F5): a kleros-ui marker is one only at the start of a line and outside a fenced
-# code block, where init and sync write it. Above a 3.10.0 block (the old styled-components one), AGENTS.md quotes a
+# code block, where init and sync write it. Above a 3.10.0 block (with a stale step 0), AGENTS.md quotes a
 # start marker alone in a ~~~ fence, first, so the second-start refusal sees it, then a start/end pair in inline code and
-# in a ``` fence: check reads the real block's release and text (a note for 3.10.0, the styled-components problem), sync
+# in a ``` fence: check reads the real block's release and text (a note for 3.10.0, the stale step 0 problem), sync
 # exits 0 and writes this release's block in place of the real one, the quoted lines and the text after the block stay
 # byte for byte, check then has no block line, and a second sync changes nothing. With CRLF line endings, sync does the
 # same.
@@ -672,10 +690,10 @@ W=$(mktemp -d -p "$WORK")
 stubs "$W"
 V=$(node -p "require('$LIB/package.json').version")
 printf '# Guide\n\n~~~\n<!-- kleros-ui:start %s -->\n~~~\n\nkleros-ui owns the text between `<!-- kleros-ui:start %s -->` and `<!-- kleros-ui:end -->`; edit around it.\n\n```md\n<!-- kleros-ui:start %s -->\nexample\n<!-- kleros-ui:end -->\n```\n\n' "$V" "$V" "$V" > "$W/quoted.md"
-printf '<!-- kleros-ui:start 3.10.0 -->\nold block: this app styles its own code with styled-components.\n<!-- kleros-ui:end -->\n\nTeam notes.\n' > "$W/real.md"
+printf '<!-- kleros-ui:start 3.10.0 -->\nold block.\n0. This app has no Tailwind yet.\n<!-- kleros-ui:end -->\n\nTeam notes.\n' > "$W/real.md"
 Q=$(wc -l < "$W/quoted.md")
 (cd "$W" && printf "$TOOLS\n" m > package.json && $CLI init >/dev/null 2>&1 && cat quoted.md real.md > AGENTS.md \
-    && { $CLI check >c1.txt 2>&1; grep -q "^note: AGENTS.md block is for 3.10.0, installed $V" c1.txt && grep -q "AGENTS.md block is the old styled-components one" c1.txt; } \
+    && { $CLI check >c1.txt 2>&1; grep -q "^note: AGENTS.md block is for 3.10.0, installed $V" c1.txt && grep -q "AGENTS.md block still says this app has no Tailwind" c1.txt; } \
     && $CLI sync >s.txt 2>&1 && grep -qx "kleros-ui: block updated to $V" s.txt \
     && head -n "$Q" AGENTS.md | cmp -s - quoted.md && sed -n "$((Q + 1))p" AGENTS.md | grep -qx "<!-- kleros-ui:start $V -->" \
     && ! grep -q "old block" AGENTS.md && tail -n 2 AGENTS.md | cmp -s - <(tail -n 2 real.md) \
@@ -729,7 +747,7 @@ rm -rf "$MK"
 TL=$(mktemp -d -p "$WORK")
 stubs "$TL"
 LT=@kleros/ui-components-library/theme.css
-# The README's Setup b block and AGENTS.md's block for an app with no Tailwind, as written there, with the line theme adds.
+# The README's Setup step 2 block and EXISTING-APPS.md's step 3 block, as written there, with the line theme adds.
 block() { awk -v from="$2" 'index($0, from) == 1 {f = 1} f && /^   ```css$/ {g = 1; next} g && /^   ```$/ {exit} g {sub(/^   /, ""); print}' "$1" | sed "\\#^@import \"$LT\";\$#a @import \"./theme.css\";"; }
 # One layout with the condition: its finding at $1 with the condition $2, the only one, and check's css step fails on it.
 cond() { ! $CLI css >o.txt 2>&1 && grep -qF "$1 @import \"$LT\" $2: import the library's theme.css at the top level, plainly, without a layer, media or supports condition, as the guide writes it" o.txt \
@@ -739,9 +757,9 @@ cond() { ! $CLI css >o.txt 2>&1 && grep -qF "$1 @import \"$LT\" $2: import the l
   && printf 'import "@kleros/ui-components-library/style.css";\nimport "./index.css";\n' > src/main.tsx \
   && $CLI init >/dev/null && $CLI theme >/dev/null && grep -qx '@import "./theme.css";' src/index.css \
   && $CLI css >o1.txt 2>&1 && grep -q '^css: 0 findings' o1.txt && $CLI check >c1.txt 2>&1 && grep -qx 'ui:check passed' c1.txt \
-  && block "$LIB/README.md" '   b. Your Tailwind entry' > src/index.css && [[ "$(grep -c '^@import' src/index.css)" == "3" ]] \
+  && block "$LIB/README.md" '2. Your Tailwind entry' > src/index.css && [[ "$(grep -c '^@import' src/index.css)" == "3" ]] \
   && $CLI css >o2.txt 2>&1 && grep -q '^css: 0 findings' o2.txt \
-  && block "$LIB/agent/AGENTS.md" '3. Create `src/index.css` with the starter' > src/index.css && [[ "$(grep -c '^@import' src/index.css)" == "3" ]] \
+  && block "$LIB/agent/EXISTING-APPS.md" '3. Create `src/index.css` with the starter' > src/index.css && [[ "$(grep -c '^@import' src/index.css)" == "3" ]] \
   && $CLI css >o3.txt 2>&1 && grep -q '^css: 0 findings' o3.txt \
   && cp "$LIB/templates/poc/src/index.css" src/index.css && sed -i "\\#^@import \"$LT\";\$#a @import \"./theme.css\";" src/index.css \
   && sed -i 's|^@import "tailwindcss";$|@import "./mid.css";|' src/index.css && echo '@import "./tw.css";' > src/mid.css \
@@ -755,40 +773,6 @@ cond() { ! $CLI css >o.txt 2>&1 && grep -qF "$1 @import \"$LT\" $2: import the l
   && cond src/index.css:2:1 'layer(components)') \
   && echo "gate: round 3 (theme-layer): an @import of the library's theme.css under layer(components), an anonymous layer or an @layer components block, in a tw.css that imports tailwindcss or in the entry itself, is a css-theme finding and check fails, so the theme is no longer undone with 0 findings; the plain import of the starter, the README and AGENTS.md, the guide's nested tw.css, and Tailwind's theme(static) option give none"
 rm -rf "$TL"
-
-# Round 3 (app-config-preflight): in a package that is not "type": "module", init moves the app config a managed wrap
-# imports, eslint.config.app.js, to eslint.config.app.mjs (ESM syntax) or .cjs (CommonJS). With a file already there,
-# init refuses before its first write, with the message it gave after writing AGENTS.md, the pointers, kleros-ui.json
-# and package.json, whether the wrap moves too (eslint.config.js) or stays (eslint.config.mjs), and nothing is
-# written; with none there, it moves the app config as before.
-ACP=$(mktemp -d -p "$WORK")
-mkdir "$ACP/js" "$ACP/mjs"
-for d in js mjs; do echo '{"name":"x","scripts":{}}' > "$ACP/$d/package.json"; done
-printf '%s\nimport app from "./eslint.config.app.js";\nimport klerosUI from "@kleros/ui-components-library/eslint";\n\nexport default [...[await app].flat(), ...klerosUI({ cssEntry: "src/index.css" })];\n' \
-  "// Managed by kleros-ui init: the app's previous config plus the Kleros UI preset." | tee "$ACP/js/eslint.config.js" > "$ACP/mjs/eslint.config.mjs"
-echo 'export default [];' > "$ACP/js/eslint.config.app.js"
-echo 'export default [{ rules: { "no-console": "error" } }];' > "$ACP/js/eslint.config.app.mjs"
-echo 'module.exports = [];' > "$ACP/mjs/eslint.config.app.js"
-echo 'module.exports = [{ rules: { "no-console": "error" } }];' > "$ACP/mjs/eslint.config.app.cjs"
-SJS=$(snapshot "$ACP/js"); SMJS=$(snapshot "$ACP/mjs")
-(cd "$ACP/js" && { $CLI init >"$ACP/o1.txt" 2>&1; [[ $? -eq 1 ]]; }) && [[ "$(snapshot "$ACP/js")" == "$SJS" ]] \
-  && grep -qF 'kleros-ui: eslint.config.app.mjs is already there, and init would move eslint.config.app.js there (this package is not "type": "module", so ESLint reads .js here as CommonJS), which would write over it.' "$ACP/o1.txt" \
-  && (cd "$ACP/mjs" && { $CLI init >"$ACP/o2.txt" 2>&1; [[ $? -eq 1 ]]; }) && [[ "$(snapshot "$ACP/mjs")" == "$SMJS" ]] \
-  && grep -qF 'kleros-ui: eslint.config.app.cjs is already there, and init would move eslint.config.app.js there' "$ACP/o2.txt" \
-  && rm "$ACP/js/eslint.config.app.mjs" && ln -s gone.mjs "$ACP/js/eslint.config.app.mjs" && SJS=$(snapshot "$ACP/js") \
-  && (cd "$ACP/js" && { $CLI init >"$ACP/o5.txt" 2>&1; [[ $? -eq 1 ]]; }) && [[ "$(snapshot "$ACP/js")" == "$SJS" ]] \
-  && grep -qF 'kleros-ui: eslint.config.app.mjs is already there, and init would move eslint.config.app.js there' "$ACP/o5.txt" \
-  && rm "$ACP/js/eslint.config.app.mjs" "$ACP/mjs/eslint.config.app.cjs" \
-  && (cd "$ACP/js" && $CLI init >"$ACP/o3.txt") \
-  && grep -q '^kleros-ui: rewrote the managed eslint.config.js: moved it to eslint.config.mjs, moved eslint.config.app.js to eslint.config.app.mjs' "$ACP/o3.txt" \
-  && [[ ! -e "$ACP/js/eslint.config.js" ]] && [[ ! -e "$ACP/js/eslint.config.app.js" ]] && grep -qx 'export default \[\];' "$ACP/js/eslint.config.app.mjs" \
-  && grep -q '^import app from "./eslint.config.app.mjs";' "$ACP/js/eslint.config.mjs" \
-  && (cd "$ACP/mjs" && $CLI init >"$ACP/o4.txt") \
-  && grep -q '^kleros-ui: rewrote the managed eslint.config.mjs: moved eslint.config.app.js to eslint.config.app.cjs' "$ACP/o4.txt" \
-  && [[ ! -e "$ACP/mjs/eslint.config.app.js" ]] && grep -qx 'module.exports = \[\];' "$ACP/mjs/eslint.config.app.cjs" \
-  && grep -q '^import app from "./eslint.config.app.cjs";' "$ACP/mjs/eslint.config.mjs" \
-  && echo "gate: round 3 app-config-preflight: init refuses, before its first write, to move a managed wrap's eslint.config.app.js onto an eslint.config.app.mjs or .cjs that is there (a package that is not \"type\": \"module\"; the wrap eslint.config.js or .mjs), and moves it as before when there is none"
-rm -rf "$ACP"
 
 # Round 3 (html-comments): an HTML comment in index.html ends where a browser (and parse5) ends it, at the next --> or
 # --!>, or at once in `<!-->` and `<!--->`, so a <style> block after `<!-->`, `<!--->` or `<!-- x --!>`, and a style
@@ -901,3 +885,261 @@ done
 [[ -n "$REVIEW_THEME" && ! -e "$WORK/n1-ran" ]] && ! awk '/^## 3\./ { on = 1; next } /^## / { on = 0 } on' "$LIB/agent/REVIEW.md" | grep -qE 'require\("\./|node -p' \
   && echo "gate: N1: REVIEW.md part 3 reads kleros-ui.json as data: its theme line runs no kleros-ui.json.js, kleros-ui.json/ folder or symlinked script, and reads the theme from a plain one"
 rm -rf "$WORK"/n1-*
+
+# 3.11 pilots (G1.1, B1): create and init end with one line that sends a coding agent to the library's agent/AGENTS.md,
+# read whole, before any UI: its path from the app, printed once (init under create leaves the line to create). The
+# install-failure messages end with it too (the F8 gate above).
+G=$(mktemp -d -p "$WORK")
+stubs "$G/e"
+GUIDE_LINE="Coding agents: before any UI, read node_modules/@kleros/ui-components-library/agent/AGENTS.md whole."
+(cd "$G" && $CREATE app --no-install >c.txt 2>&1 && [[ "$(tail -1 c.txt)" == "$GUIDE_LINE" ]] && [[ "$(grep -c 'agent/AGENTS.md whole' c.txt)" == "1" ]] \
+  && cd e && echo '{"name":"e","type":"module","scripts":{}}' > package.json && $CLI init >i.txt 2>&1 && [[ "$(tail -1 i.txt)" == "$GUIDE_LINE" ]] \
+  && [[ -f node_modules/@kleros/ui-components-library/agent/AGENTS.md ]]) \
+  && echo "gate: 3.11 pilots (G1.1): create and init end with one line naming the guide's path from the app (node_modules/@kleros/ui-components-library/agent/AGENTS.md), to read whole before any UI, printed once"
+rm -rf "$G"
+
+# 3.11 pilots (G1.3, B3): new says to edit its scaffold, not replace it, and what to keep: the JSDoc on every prop, the
+# className prop merged last (cn when the root is not a kit layout part), and the kind's own part (data: QueryState;
+# form: FormStack with Button isLoading); it names NEW-COMPONENT.md by its path from the app. The Next line stays last.
+G=$(mktemp -d -p "$WORK")
+stubs "$G"
+KEEP="^Edit the scaffold, don't replace it: keep the JSDoc on every prop and the className prop, merged last (with cn when the root is not a kit layout part)"
+(cd "$G" && echo '{"name":"n","type":"module","scripts":{}}' > package.json \
+  && $CLI new GateUi --kind ui --intent "gate ui" >ui.txt && $CLI new GateData --kind data --intent "gate data" >data.txt && $CLI new GateForm --kind form >form.txt \
+  && for k in ui data form; do [[ "$(grep -c "$KEEP" $k.txt)" == "1" ]] && grep -qF "The rules: node_modules/@kleros/ui-components-library/agent/NEW-COMPONENT.md." $k.txt \
+    && tail -1 $k.txt | grep -q '^Next: fill in Gate' || exit 1; done \
+  && grep "$KEEP" data.txt | grep -qF ", and QueryState (loading, empty and error)." && grep "$KEEP" form.txt | grep -qF ", and FormStack with Button isLoading." \
+  && ! grep -q 'QueryState\|isLoading' ui.txt && [[ -f node_modules/@kleros/ui-components-library/agent/NEW-COMPONENT.md ]]) \
+  && echo "gate: 3.11 pilots (G1.3): new says to edit the scaffold, not replace it, keeping the JSDoc on every prop, className merged last (cn when the root is not a kit layout part) and the kind's QueryState (data) or FormStack with Button isLoading (form), and names NEW-COMPONENT.md by its path from the app"
+rm -rf "$G"
+
+# 3.11 pilots (G1.4, B34, H-b): init wires the baseline-honouring check into an existing app's build: "kleros-ui check
+# && " in front of build under every package manager (npm with a package-lock.json, an own prebuild kept, and a Yarn 4
+# workspace app with packageManager in the root's package.json only), no prebuild added, the other build* scripts named,
+# one CI line. A build that runs the check, and a second init, change nothing; with no build script, nothing is added.
+# check with no kleros-ui.json says first that the app was set up by hand: run init.
+# A build with ";" or "||" goes in ( ): run through sh with a kleros-ui that fails, none of its commands run and it
+# exits 1 (ungrouped, "check && false || touch x" touches x and exits 0); with one that passes, all of them run. A
+# redirect's "&" (2>&1) is no reason for a group.
+G=$(mktemp -d -p "$WORK")
+mkdir -p "$G/npm" "$G/pre" "$G/mono/web" "$G/wired" "$G/none" "$G/semi" "$G/or" "$G/redirect" "$G/fail" "$G/pass"
+echo '{"name":"semi","type":"module","scripts":{"build":"touch built; touch reported"}}' > "$G/semi/package.json"
+echo '{"name":"or","type":"module","scripts":{"build":"false || touch fallback"}}' > "$G/or/package.json"
+echo '{"name":"redirect","type":"module","scripts":{"build":"vite build > build.log 2>&1"}}' > "$G/redirect/package.json"
+printf '#!/bin/sh\nexit 1\n' > "$G/fail/kleros-ui"; printf '#!/bin/sh\nexit 0\n' > "$G/pass/kleros-ui"; chmod +x "$G/fail/kleros-ui" "$G/pass/kleros-ui"
+IN_GROUP='kleros-ui: your build script is in ( ) now, so every command in it waits for ui:check'
+build() { PATH="$G/$1:$PATH" sh -c "$(node -p 'require(process.argv[1]).scripts.build' "$PWD/package.json")"; }
+echo '{"name":"npm","type":"module","scripts":{"build":"tsc --noEmit && vite build","build-devnet":"vite build --mode devnet","build:ok":"kleros-ui check && vite build"}}' > "$G/npm/package.json"
+echo '{"name":"pre","type":"module","scripts":{"prebuild":"node gen.js","build":"vite build"}}' > "$G/pre/package.json"
+echo '{"name":"mono","private":true,"packageManager":"yarn@4.9.2","workspaces":["web"]}' > "$G/mono/package.json"
+echo '{"name":"web","type":"module","scripts":{"build":"vite build"}}' > "$G/mono/web/package.json"
+echo '{"name":"wired","type":"module","scripts":{"build":"npm run ui:check && vite build"}}' > "$G/wired/package.json"
+echo '{"name":"none","type":"module","scripts":{}}' > "$G/none/package.json"
+for d in npm pre wired; do echo '{}' > "$G/$d/package-lock.json"; done
+scripts() { node -e 'const s = require(process.argv[1]).scripts; console.log(JSON.stringify([s.prebuild ?? null, s.build ?? null]))' "$PWD/package.json"; }
+twice() { $CLI init >i1.txt 2>&1 && B=$(sha256sum < package.json) && $CLI init >i2.txt 2>&1 && [[ "$(sha256sum < package.json)" == "$B" ]]; }
+UNTIL='; until ui:check passes, npm run build stops at it (.*agent/EXISTING-APPS\.md has the setup steps)$'
+PUT='kleros-ui: put "kleros-ui check && " in front of your build script, so npm run build runs ui:check first'
+(cd "$G/npm" && twice && [[ "$(scripts)" == '[null,"kleros-ui check && tsc --noEmit && vite build"]' ]] && grep -qxF "$PUT" i1.txt \
+  && grep -qx 'kleros-ui: left build-devnet as it is; it does not run ui:check' i1.txt && grep -qx 'kleros-ui: in CI, run npm run ui:check as a step of its own too' i1.txt \
+  && grep -q "$UNTIL" i1.txt && ! grep -q 'in front of' i2.txt) \
+  && (cd "$G/pre" && twice && [[ "$(scripts)" == '["node gen.js","kleros-ui check && vite build"]' ]] && grep -qxF "$PUT" i1.txt) \
+  && (cd "$G/mono/web" && twice && [[ "$(scripts)" == '[null,"kleros-ui check && vite build"]' ]] && grep -qxF "$PUT" i1.txt && ! grep -q 'in front of' i2.txt) \
+  && (cd "$G/wired" && twice && [[ "$(scripts)" == '[null,"npm run ui:check && vite build"]' ]] && ! grep -q 'prebuild\|in front of' i1.txt && grep -q "$UNTIL" i1.txt) \
+  && (cd "$G/none" && twice && [[ "$(scripts)" == '[null,null]' ]] && grep -qx 'kleros-ui: no build script here, so no build runs ui:check' i1.txt && ! grep -q "$UNTIL" i1.txt) \
+  && (cd "$G/semi" && twice && [[ "$(scripts)" == '[null,"kleros-ui check && (touch built; touch reported)"]' ]] && grep -qxF "$PUT" i1.txt && grep -qxF "$IN_GROUP" i1.txt \
+    && { build fail; [[ $? -eq 1 ]]; } && [[ ! -e built && ! -e reported ]] && build pass && [[ -e built && -e reported ]]) \
+  && (cd "$G/or" && twice && [[ "$(scripts)" == '[null,"kleros-ui check && (false || touch fallback)"]' ]] && grep -qxF "$IN_GROUP" i1.txt \
+    && { build fail; [[ $? -eq 1 ]]; } && [[ ! -e fallback ]] && build pass && [[ -e fallback ]]) \
+  && (cd "$G/redirect" && twice && [[ "$(scripts)" == '[null,"kleros-ui check && vite build > build.log 2>&1"]' ]] && ! grep -qF "$IN_GROUP" i1.txt) \
+  && (cd "$G/npm" && ! grep -qF "$IN_GROUP" i1.txt) \
+  && stubs "$G/hand" && (cd "$G/hand" && echo '{"name":"hand","type":"module"}' > package.json && { $CLI check >c1.txt 2>&1; [[ $? -eq 1 ]]; } \
+    && [[ "$(head -1 c1.txt)" == "kleros-ui: no kleros-ui.json here, so this app was set up by hand: run npx -p @kleros/ui-components-library@$(node -p "require('$LIB/package.json').version") kleros-ui init first" ]] \
+    && $CLI init >/dev/null 2>&1 && { $CLI check >c2.txt 2>&1; [[ -s c2.txt ]]; } && ! grep -q 'set up by hand' c2.txt) \
+  && echo "gate: 3.11 pilots (G1.4): init puts the baseline-honouring kleros-ui check in front of an existing app's build under npm (an own prebuild kept) and in a Yarn 4 workspace, adding no prebuild, names the other build* scripts it left and the CI step, says the build stops at ui:check until it passes, and changes no build that runs the check (nor on a second init); a build with \";\" or \"||\" goes in ( ), so a failed check runs none of it; check with no kleros-ui.json says first to run init"
+rm -rf "$G"
+
+# 3.11 pilots (G1.7, B32): create pins a prerelease exactly (a caret on 3.11.0-beta.1 also takes beta.2 and 3.11.0),
+# by default and for the bare package name (which meant "latest", an older release with no kleros-ui); a release
+# keeps ^. The set-up hints theme and check print (no kleros-ui.json, no agent block), which can run where the app has
+# no copy of this release, name it; printed, they are always the version that runs. The block's in-app commands stay
+# unpinned: npx runs the app's own copy for them, whatever its version.
+G=$(mktemp -d -p "$WORK")
+V=$(node -p "require('$LIB/package.json').version"); OWN=$V; [[ $V == *-* ]] || OWN="^$V"
+spec() { node -p 'require(process.argv[1]).dependencies["@kleros/ui-components-library"]' "$PWD/$1/package.json"; }
+(cd "$G" && $CREATE plain --no-install >/dev/null && $CREATE bare --lib @kleros/ui-components-library --no-install >/dev/null \
+  && [[ "$(spec plain)" == "$OWN" ]] && [[ "$(spec bare)" == "$OWN" ]] && grep -qF 'npx -p @kleros/ui-components-library kleros-ui new <Name>' plain/AGENTS.md \
+  && stubs hand && cd hand && echo '{"name":"hand"}' > package.json && { $CLI theme >t.txt 2>&1; [[ $? -eq 1 ]]; } \
+  && grep -qF "set the app up with npx -p @kleros/ui-components-library@$V kleros-ui init (create runs it)" t.txt \
+  && { $CLI check >c.txt 2>&1; [[ $? -eq 1 ]]; } && grep -qxF "setup: AGENTS.md has no kleros-ui block: run npx -p @kleros/ui-components-library@$V kleros-ui init" c.txt) \
+  && echo "gate: 3.11 pilots (G1.7): create writes $OWN by default and for the bare package name (exact for a prerelease, ^ for a release), the set-up hints theme and check print name @kleros/ui-components-library@$V, and the block's in-app commands stay unpinned"
+rm -rf "$G"
+
+# 3.11 pilots (G2): a stub tsc and eslint that report what the fixture's tsc-out.txt (tsc then exits 2) and
+# eslint-out.json hold, with the library linked as stubs() links it.
+counted() {
+  stubs "$1"
+  printf '#!/bin/sh\ncase " $* " in *" -f json "*) if [ -f eslint-out.json ]; then cat eslint-out.json; else echo "[]"; fi;; esac\nexit 0\n' > "$1/node_modules/.bin/eslint"
+  printf '#!/bin/sh\nif [ -f tsc-out.txt ]; then cat tsc-out.txt; exit 2; fi\nexit 0\n' > "$1/node_modules/.bin/tsc"
+}
+
+# 3.11 pilots (G2.1, B2, A K6): after "ui:check passed", one line says what ran, with counts (the tsconfig, the files
+# ESLint read in its folders, the stylesheets, the local components, the findings the baseline holds) and what the
+# check cannot see, and sends the agent to agent/REVIEW.md. A failure ends with the total per check, under --build
+# too. tsc and ESLint report through their counts with no baseline as well, as the CSS scan does, tsc's indented
+# explanation lines under their error.
+G=$(mktemp -d -p "$WORK")
+counted "$G"
+RAN='ui:check ran tsc (tsconfig.json), ESLint on src/ (%s), the CSS scan (%s) and the setup check (0 local components in kleros-ui.json)%s. Not checked: the right part for each role, the look, keyboard use: then go through node_modules/@kleros/ui-components-library/agent/REVIEW.md.'
+TSC_ERR='src/App.tsx(1,7): error TS2322: Type "string" is not assignable to type "number".'
+TOTALS='totals: tsc 1 new error, lint 3 new errors, css 1 new finding, setup 0 problems'
+(cd "$G" && printf "$TOOLS\n" g > package.json && $CLI init >/dev/null && mkdir -p src && cp "$LIB/templates/poc/src/index.css" "$LIB/templates/poc/src/main.tsx" src/ \
+  && $CLI check >o1.txt 2>&1 && grep -qx 'ui:check passed' o1.txt && grep -qxF "$(printf "$RAN" "0 files, 0 eslint-disable comments" "1 stylesheet" "")" o1.txt && ! grep -q 'totals' o1.txt \
+  && node -e 'const m = (line, ruleId, message) => ({ ruleId, severity: 2, line, column: 1, message });
+console.log(JSON.stringify([{ filePath: process.cwd() + "/src/App.tsx", messages: [m(1, "kleros-ui/no-restricted-syntax", "Raw <button>."), m(2, "kleros-ui/no-restricted-syntax", "Raw <button>."), m(3, "better-tailwindcss/no-restricted-classes", "Palette colour.")] }]))' > eslint-out.json \
+  && printf '%s\n' "$TSC_ERR" "  The types of 'a.b' are incompatible between these types." > tsc-out.txt && printf '.x { margin: 0; }\n' > src/extra.css \
+  && { $CLI check >o2.txt 2>&1; [[ $? -eq 1 ]]; } && grep -qx 'ui:check failed (tsc failed, lint failed, css failed, setup 0 problem(s))' o2.txt \
+  && [[ "$(tail -1 o2.txt)" == "ui:check $TOTALS" ]] && grep -qx 'tsc: 1 new (baseline 0):' o2.txt && grep -qxF "  $TSC_ERR" o2.txt && grep -qxF "    The types of 'a.b' are incompatible between these types." o2.txt \
+  && grep -qx 'lint: 2 new (baseline 0):' o2.txt && grep -qx '  src/App.tsx:3:1 Palette colour. (better-tailwindcss/no-restricted-classes)' o2.txt && ! grep -q '^ui:check ran' o2.txt \
+  && { $CLI check --build >o3.txt 2>&1; [[ $? -eq 1 ]]; } && grep -qx "kleros-ui check --build $TOTALS" o3.txt \
+  && $CLI baseline >/dev/null && $CLI check >o4.txt 2>&1 && grep -qx 'ui:check passed' o4.txt \
+  && grep -qxF "$(printf "$RAN" "1 file, 0 eslint-disable comments" "2 stylesheets" "; kleros-ui-baseline.json holds 5 existing findings")" o4.txt) \
+  && echo "gate: 3.11 pilots (G2.1): after ui:check passed, one line names what ran with counts (tsconfig, files linted, stylesheets, local components, findings the baseline holds) and what it cannot see, then agent/REVIEW.md; a failure ends with the new findings per check, under --build too; tsc and ESLint findings print as the CSS scan's"
+rm -rf "$G"
+
+# 3.11 pilots (G2.2, B81, A K1): check lists every eslint-disable comment in the files ESLint read, as ESLint reads one
+# (a block comment; a line comment for -line and -next-line only), on a pass and a failure. One that names no rule, or
+# names a kleros-ui/ or better-tailwindcss/ rule, with no reason after " -- " is a lint error ("eslint-disable"): it
+# fails with no baseline and under --build, and a baseline holds an existing app's, as it holds its other errors.
+G=$(mktemp -d -p "$WORK")
+counted "$G"
+LIST='lint: %s in the files ESLint read (one that names no rule, or a kleros-ui/ or better-tailwindcss/ rule, needs a reason after " -- "):'
+(cd "$G" && printf "$TOOLS\n" g > package.json && $CLI init >/dev/null && mkdir -p src && cp "$LIB/templates/poc/src/index.css" "$LIB/templates/poc/src/main.tsx" src/ \
+  && printf '%s\n' 'export const A = () => (' '  <div>' '    {/* eslint-disable-next-line */}' '    <button>raw</button>' '  </div>' ');' '/* eslint-disable */' > src/Blanket.tsx \
+  && printf '%s\n' '// eslint-disable-next-line better-tailwindcss/no-restricted-classes, no-console' 'export const n = 1;' > src/Named.tsx \
+  && printf '%s\n' '// eslint-disable-next-line kleros-ui/no-restricted-syntax -- polling the RPC, no kit part fits' 'export const a = 1;' \
+    '/* eslint-disable -- generated */' 'console.log(a); // eslint-disable-line no-console' '// eslint-disable no-console' 'export const s = "x"; // see eslint-disable-next-line' > src/Ok.tsx \
+  && node -e 'console.log(JSON.stringify(["Blanket", "Named", "Ok"].map((n) => ({ filePath: `${process.cwd()}/src/${n}.tsx`, messages: [] }))))' > eslint-out.json \
+  && { $CLI check >o1.txt 2>&1; [[ $? -eq 1 ]]; } && grep -qxF "$(printf "$LIST" "6 eslint-disable comments")" o1.txt \
+  && grep -qxF '  - src/Blanket.tsx:3 /* eslint-disable-next-line */' o1.txt && grep -qxF '  - src/Blanket.tsx:7 /* eslint-disable */' o1.txt \
+  && grep -qxF '  - src/Named.tsx:1 // eslint-disable-next-line better-tailwindcss/no-restricted-classes, no-console' o1.txt \
+  && grep -qxF '  - src/Ok.tsx:1 // eslint-disable-next-line kleros-ui/no-restricted-syntax -- polling the RPC, no kit part fits' o1.txt \
+  && grep -qxF '  - src/Ok.tsx:3 /* eslint-disable -- generated */' o1.txt && grep -qxF '  - src/Ok.tsx:4 // eslint-disable-line no-console' o1.txt && ! grep -q 'Ok.tsx:[56]' o1.txt \
+  && grep -qx 'lint: 2 new (baseline 0):' o1.txt && grep -q '^  src/Blanket.tsx:3:6 eslint-disable-next-line names no rule, so it turns off every rule, with no reason after " -- ": .* (eslint-disable)$' o1.txt \
+  && grep -q '^  src/Named.tsx:1:1 eslint-disable-next-line turns off better-tailwindcss/no-restricted-classes with no reason after " -- ": .* (eslint-disable)$' o1.txt \
+  && ! grep -q '^  src/Ok.tsx:[0-9]*:[0-9]* ' o1.txt && grep -qx 'ui:check totals: tsc 0 new errors, lint 3 new errors, css 0 new findings, setup 0 problems' o1.txt \
+  && mv src/Blanket.tsx src/Named.tsx . && $CLI check >o2.txt 2>&1 && grep -qxF "$(printf "$LIST" "3 eslint-disable comments")" o2.txt \
+  && grep -q '^ui:check ran tsc (tsconfig.json), ESLint on src/ (3 files, 3 eslint-disable comments), ' o2.txt \
+  && mv Named.tsx src/ && $CLI baseline >/dev/null && node -e 'process.exit(require(process.argv[1]).lint["src/Named.tsx|eslint-disable"] === 1 ? 0 : 1)' "$PWD/kleros-ui-baseline.json" \
+  && $CLI check >o3.txt 2>&1 && grep -qx 'ui:check passed' o3.txt && { $CLI check --build >o4.txt 2>&1; [[ $? -eq 1 ]]; } && grep -qx 'lint: 1 new (baseline 0):' o4.txt \
+  && printf '%s\n' '/* eslint-disable-next-line kleros-ui/no-restricted-syntax */' 'export const m = 2;' >> src/Named.tsx \
+  && { $CLI check >o5.txt 2>&1; [[ $? -eq 1 ]]; } && grep -qx 'lint: 1 new (baseline 1):' o5.txt && grep -q '^  src/Named.tsx:3:1 eslint-disable-next-line turns off kleros-ui/no-restricted-syntax ' o5.txt) \
+  && echo "gate: 3.11 pilots (G2.2): check lists every eslint-disable comment ESLint reads, on a pass and a failure; one that names no rule, or a kleros-ui/ or better-tailwindcss/ rule, without a reason after \" -- \" fails (no baseline, --build), and a baseline holds an existing app's, failing one more"
+rm -rf "$G"
+
+# 3.11 pilots (G2.4, B5, A K3): the setup check holds each local component to what new writes. A part new made for
+# each kind passes as it is. Then each fails, by name: a flat file registered as local (no folder of its own), a
+# Props type with no JSDoc on a prop, kind data with no <QueryState>, kind form with no <Form> or <FormStack>, and a
+# <Name>PropsX that only starts with the name. Entries recorded as "existing", a folder and a flat file, are skipped.
+# (R-G2 1) ui:baseline records the findings of the four checks beta.1 did not have ("scaffold": file|check counts), and
+# under that baseline in an init app they are notes and ui:check passes. (#133 review) A component added after the
+# baseline fails, and so does a held one that gains a prop with no JSDoc; a baseline with no "scaffold" list holds
+# none of them, so each fails. All still fail check --build, and ui:check once the build runs check --build (create's,
+# which ignores a baseline).
+G=$(mktemp -d -p "$WORK")
+stubs "$G"
+(cd "$G" && printf "$TOOLS\n" g > package.json && $CLI init >/dev/null && mkdir -p src && cp "$LIB/templates/poc/src/index.css" "$LIB/templates/poc/src/main.tsx" src/ \
+  && for k in ui data form; do $CLI new "Gate${k^}" --kind $k --intent "gate $k" >/dev/null || exit 1; done && $CLI new GateNo --kind ui --intent "gate no" >/dev/null \
+  && $CLI check >o1.txt 2>&1 && grep -qx 'ui:check passed' o1.txt \
+  && mkdir src/components/Legacy && echo 'export const Legacy = () => null;' > src/components/Legacy/Legacy.tsx && echo 'export const Old = () => null;' > src/components/Old.tsx \
+  && echo 'export const Flat = () => null;' > src/components/Flat.tsx \
+  && node -e 'const f = "kleros-ui.json", fs = require("fs"), c = JSON.parse(fs.readFileSync(f, "utf8"));
+c.components.push({ name: "Legacy", status: "existing" }, { name: "Old", status: "existing", file: "src/components/Old.tsx" }, { name: "Flat", status: "local", kind: "ui", intent: ["flat"], importPath: "./components/Flat" });
+fs.writeFileSync(f, JSON.stringify(c, null, 2))' \
+  && sed -i '/^  \/\*\* /d' src/components/GateUi/GateUi.tsx && sed -i 's/QueryState/Fragment/g' src/components/GateData/GateData.tsx \
+  && sed -i 's/FormStack/Stack/g' src/components/GateForm/GateForm.tsx && sed -i 's/GateNoProps/GateNoPropsX/g' src/components/GateNo/GateNo.tsx \
+  && { $CLI check >o2.txt 2>&1; [[ $? -eq 1 ]]; } && grep -q '^ui:check failed (tsc ok, lint ok, css ok, setup 5 problem(s))$' o2.txt \
+  && grep -qxF 'setup: src/components/Flat.tsx: a local component has a folder of its own, src/components/Flat/ with Flat.tsx and index.ts, as npx -p @kleros/ui-components-library kleros-ui new Flat writes it' o2.txt \
+  && grep -qxF "setup: src/components/GateUi/GateUi.tsx: no JSDoc on GateUiProps className: put a /** ... */ line above each prop, as new's scaffold has" o2.txt \
+  && grep -q '^setup: src/components/GateData/GateData.tsx: kind "data" in kleros-ui.json, but it renders no <QueryState> ' o2.txt \
+  && grep -qxF 'setup: src/components/GateForm/GateForm.tsx: kind "form" in kleros-ui.json, but it renders no <Form> or <FormStack>, as new'"'"'s form scaffold does' o2.txt \
+  && grep -qxF "setup: src/components/GateNo/GateNo.tsx: no exported GateNoProps type: export one with JSDoc on each prop, as new's scaffold has" o2.txt \
+  && ! grep -q 'Legacy\|Old' o2.txt && sed -i 's/GateNoPropsX/GateNoProps/g; s/^export interface GateNoProps/export interface\nGateNoProps/' src/components/GateNo/GateNo.tsx \
+  && $CLI baseline >b.txt 2>&1 && grep -q ', 0 CSS findings and 4 scaffold findings on local components in kleros-ui-baseline.json; check now fails only on new ones$' b.txt \
+  && node -e 'const s = require(process.argv[1]).scaffold; process.exit(Object.keys(s).sort().join() === "src/components/Flat.tsx|folder,src/components/GateData/GateData.tsx|query-state,src/components/GateForm/GateForm.tsx|form,src/components/GateUi/GateUi.tsx|props-jsdoc" && Object.values(s).every((n) => n === 1) ? 0 : 1)' "$PWD/kleros-ui-baseline.json" \
+  && $CLI check >o3.txt 2>&1 && grep -qx 'ui:check passed' o3.txt && [[ $(grep -c '^note: src/components/\(Flat\.tsx\|GateUi/\|GateData/\|GateForm/\)' o3.txt) -eq 4 ]] \
+  && grep -q '; kleros-ui-baseline.json holds 4 existing findings\. Not checked: ' o3.txt \
+  && $CLI new GateLate --kind data --intent "gate late" >/dev/null && sed -i 's/QueryState/Fragment/g' src/components/GateLate/GateLate.tsx \
+  && sed -i 's/^  className?: string;/&\n  extra?: string;/' src/components/GateUi/GateUi.tsx \
+  && { $CLI check >o6.txt 2>&1; [[ $? -eq 1 ]]; } && grep -q '^ui:check failed (tsc ok, lint ok, css ok, setup 2 problem(s))$' o6.txt \
+  && grep -q '^setup: src/components/GateLate/GateLate.tsx: kind "data" in kleros-ui.json, but it renders no <QueryState> ' o6.txt \
+  && grep -qxF "setup: src/components/GateUi/GateUi.tsx: no JSDoc on GateUiProps className, extra: put a /** ... */ line above each prop, as new's scaffold has (kleros-ui-baseline.json holds 1)" o6.txt \
+  && [[ $(grep -c '^note: src/components/\(Flat\.tsx\|GateData/\|GateForm/\)' o6.txt) -eq 3 ]] && ! grep -q '^note: src/components/\(GateUi\|GateLate\)/' o6.txt \
+  && node -e 'const f = "kleros-ui-baseline.json", fs = require("fs"), b = JSON.parse(fs.readFileSync(f, "utf8")); delete b.scaffold; fs.writeFileSync(f, JSON.stringify(b))' \
+  && { $CLI check >o7.txt 2>&1; [[ $? -eq 1 ]]; } && grep -q '^ui:check failed (tsc ok, lint ok, css ok, setup 5 problem(s))$' o7.txt \
+  && [[ $(grep -c '^setup: src/components/\(Flat\.tsx\|GateUi/\|GateData/\|GateForm/\|GateLate/\)' o7.txt) -eq 5 ]] \
+  && ! grep -q '^note: src/components/\|kleros-ui-baseline.json holds [0-9]*)' o7.txt \
+  && { $CLI check --build >o4.txt 2>&1; [[ $? -eq 1 ]]; } && grep -q 'setup 5 problem(s))$' o4.txt \
+  && node -e 'const f = "package.json", fs = require("fs"), p = JSON.parse(fs.readFileSync(f, "utf8")); p.scripts = { ...p.scripts, build: "kleros-ui check --build && vite build" }; fs.writeFileSync(f, JSON.stringify(p))' \
+  && { $CLI check >o5.txt 2>&1; [[ $? -eq 1 ]]; } && grep -q '^ui:check failed (tsc ok, lint ok, css ok, setup 5 problem(s))$' o5.txt) \
+  && echo "gate: 3.11 pilots (G2.4): the setup check holds a local component to what new writes (new's ui, data and form parts pass): a flat file has no folder of its own, a prop with no JSDoc, kind data with no <QueryState> and kind form with no <Form> or <FormStack> fail, by name, and so does a <Name>PropsX; \"existing\" entries are skipped; ui:baseline records the four as \"scaffold\" counts and under an init app's baseline those are notes (a Props type declared over two lines is read), while a component added later and one more prop with no JSDoc fail; a baseline with no \"scaffold\" list holds none of them, so each fails; all still fail check --build and a build that runs it"
+rm -rf "$G"
+
+# 3.11 pilots (G2.5, B56): ui:baseline refuses, records nothing and exits 1 in an app whose build or prebuild runs
+# kleros-ui check --build, which ignores the baseline: create's starter build, a folder's own build that create kept,
+# and a prebuild that runs it. So ui:check keeps failing there until the findings are fixed, and init run again there
+# no longer says to run it. In an app init set up (a build with the baseline-honouring kleros-ui check), it records as
+# before.
+# (#133 review) create puts "kleros-ui check --build && " in front of a build it keeps, as init puts its own check, and
+# adds no prebuild (Yarn 2+ runs none): a build with ";" goes in ( ), an own prebuild is kept, and a folder whose
+# prebuild already runs the check is left as it is, with the Yarn caveat in Next steps.
+G=$(mktemp -d -p "$WORK")
+mkdir -p "$G/merged" "$G/pre" "$G/hand" && echo '{"name":"merged","scripts":{"build":"tsc -b; vite build"}}' > "$G/merged/package.json"
+echo '{"name":"pre","scripts":{"prebuild":"node gen.js","build":"vite build"}}' > "$G/pre/package.json"
+echo '{"name":"hand","scripts":{"prebuild":"kleros-ui check --build","build":"vite build"}}' > "$G/hand/package.json"
+stubs "$G/own"
+KEPT='kleros-ui: kept your build script and put "kleros-ui check --build && " in front of it, so npm run build runs the checks first'
+REFUSE="kleros-ui baseline: this app's build runs kleros-ui check --build (as create wires a new app), which ignores the baseline, so a baseline would make ui:check pass while npm run build still fails. A new app has nothing old to baseline: fix what ui:check lists. Nothing was recorded."
+ONCE='run `npm run ui:baseline` once'
+(cd "$G" && $CREATE app --no-install >/dev/null 2>&1 && for d in merged pre hand; do (cd $d && $CREATE . --no-install >c.txt 2>&1) || exit 1; done \
+  && (cd merged && [[ "$(scripts)" == '[null,"kleros-ui check --build && (tsc -b; vite build)"]' ]] && grep -qxF "$KEPT; it is in ( ) now, so every command in it waits for the checks" c.txt \
+    && grep -qxF "  npm run build      your own build script, which runs kleros-ui check --build; the starter's is kleros-ui check --build && vite build" c.txt) \
+  && (cd pre && [[ "$(scripts)" == '["node gen.js","kleros-ui check --build && vite build"]' ]] && grep -qxF "$KEPT" c.txt) \
+  && (cd hand && [[ "$(scripts)" == '["kleros-ui check --build","vite build"]' ]] && ! grep -q 'in front of it' c.txt \
+    && grep -q '^  npm run build      your own build script, with kleros-ui check --build in its prebuild, which Yarn 2+ and --ignore-scripts skip; ' c.txt) \
+  && for d in app merged pre hand; do (cd $d && { $CLI baseline >b.txt 2>&1; [[ $? -eq 1 ]]; } && grep -qxF "$REFUSE" b.txt && [[ ! -e kleros-ui-baseline.json ]]) || exit 1; done \
+  && (cd app && $CLI init >i.txt 2>&1 && ! grep -qF "$ONCE" i.txt) \
+  && cd own && printf '{"name":"own","type":"module","scripts":{"build":"vite build"},"devDependencies":{"tailwindcss":"^4.1.0"}}\n' > package.json && echo '{}' > package-lock.json \
+  && $CLI init >i.txt 2>&1 && grep -qF "$ONCE" i.txt && mkdir -p src && cp "$LIB/templates/poc/src/index.css" "$LIB/templates/poc/src/main.tsx" src/ \
+  && $CLI baseline >b.txt 2>&1 && [[ -f kleros-ui-baseline.json ]]) \
+  && echo "gate: 3.11 pilots (G2.5): create puts kleros-ui check --build in front of a build it keeps (in ( ) when it has a \";\", an own prebuild kept, no prebuild added) and leaves a folder whose prebuild already runs it; ui:baseline refuses (exit 1, nothing recorded) where the build or prebuild runs kleros-ui check --build (create's starter build, a kept build and such a prebuild), and init run again there does not suggest it; an app init set up still records one"
+rm -rf "$G"
+
+# PR #133 review (thread 5): create in a member folder of a workspace, where npm hoists the library to the root's
+# node_modules (a stub npm first in PATH links the pack there; the root also links the real Tailwind, as in the d.9
+# review gate above, since check asks it which files it scans, and holds the stub tsc and eslint, where a workspace
+# install puts them: from a member folder npm 10's npx finds only those). create runs init from the hoisted copy, so it prints no
+# "has no kleros-ui CLI" line; the AGENTS.md block and create's last line name ../node_modules/...; the starter's
+# @source and App.tsx's first comment get that path, so the new app passes its own check. With the library in the app's
+# own node_modules (the same stub, linking it there) both starter files stay byte for byte as the starter has them.
+# Before this, create said the installed library had no CLI, wrote node_modules/... paths that are not there, and the
+# new app failed its check on the @source (seen in an npm workspace on b792573).
+H=$(mktemp -d -p "$WORK")
+mkdir -p "$H/hoist" "$H/own" "$H/solo" "$H/mono/web" "$H/mono/node_modules/@tailwindcss"
+for t in tailwindcss @tailwindcss/node @tailwindcss/oxide; do ln -s "$P/tools/node_modules/$t" "$H/mono/node_modules/$t"; done
+echo '{"name":"mono","private":true,"workspaces":["web"]}' > "$H/mono/package.json"
+printf '#!/bin/sh\nmkdir -p ../node_modules/@kleros && ln -s "%s" ../node_modules/@kleros/ui-components-library\n' "$LIB" > "$H/hoist/npm"
+printf '#!/bin/sh\nmkdir -p node_modules/@kleros && ln -s "%s" node_modules/@kleros/ui-components-library\n' "$LIB" > "$H/own/npm"
+chmod +x "$H/hoist/npm" "$H/own/npm"
+UP=../node_modules/@kleros/ui-components-library
+(cd "$H/mono/web" && PATH="$H/hoist:$PATH" $CREATE . >c.txt 2>&1 && ! grep -q 'has no kleros-ui CLI' c.txt \
+  && grep -qxF "kleros-ui: @kleros/ui-components-library is in a parent folder's node_modules ($UP), so src/index.css and src/App.tsx name it by that path" c.txt \
+  && grep -qxF "Coding agents: before any UI, read $UP/agent/AGENTS.md whole." c.txt \
+  && grep -qF "look it up in $UP/agent/CATALOG.md" AGENTS.md && ! grep -qE '(^|[^./])node_modules/@kleros' AGENTS.md \
+  && grep -qxF "@source \"../$UP\";" src/index.css && grep -qF "Copy a recipe from $UP/recipes/" src/App.tsx \
+  && bins "$H/mono" && $CLI check >k.txt 2>&1 && grep -qx "ui:check passed" k.txt) \
+  && (cd "$H/solo" && PATH="$H/own:$PATH" $CREATE . >c.txt 2>&1 && ! grep -q "parent folder's node_modules" c.txt \
+    && grep -qxF 'Coding agents: before any UI, read node_modules/@kleros/ui-components-library/agent/AGENTS.md whole.' c.txt \
+    && cmp -s src/index.css "$LIB/templates/poc/src/index.css" && cmp -s src/App.tsx "$LIB/templates/poc/src/App.tsx") \
+  && echo "gate: PR #133 review: in a workspace member, where the install hoists the library to a parent's node_modules, create runs init from that copy; the AGENTS.md block, create's last line, the entry's @source and App.tsx's comment name its path from the app, and the new app passes ui:check; with the library in the app's own node_modules the starter's files stay as they are"
+rm -rf "$H"

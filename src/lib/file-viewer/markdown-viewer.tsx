@@ -1,6 +1,49 @@
-import React from "react";
+import React, { createContext, useContext } from "react";
 import { type DocRenderer } from "@cyntler/react-doc-viewer";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, { type Components } from "react-markdown";
+
+import { cn } from "../../utils";
+
+// The file is untrusted. Links keep only http, https and mailto (any other URL
+// becomes "" and its link plain text) and open in a new tab. Images are never
+// loaded, so a tracking pixel sends nothing: each shows as a link with its alt
+// text and host.
+const urlTransform = (url: string) =>
+  /^(https?|mailto):/i.test(url) ? url : "";
+
+const hostOf = (url: string) => {
+  try {
+    return /^https?:/i.test(url) ? new URL(url).host : "";
+  } catch {
+    return "";
+  }
+};
+
+// An image inside a link is that link's text, so links never nest.
+const InLink = createContext(false);
+
+const components: Components = {
+  a: ({ href, children }) =>
+    href ? (
+      <a href={href} target="_blank" rel="noopener noreferrer">
+        <InLink.Provider value>{children}</InLink.Provider>
+      </a>
+    ) : (
+      <>{children}</>
+    ),
+  img: function MarkdownImage({ src, alt }) {
+    const inLink = useContext(InLink);
+    const host = hostOf(src ?? "");
+    const label = `${alt ? `Image: ${alt}` : "Image"}${host ? ` (${host})` : ""}`;
+    return host && !inLink ? (
+      <a href={src} target="_blank" rel="noopener noreferrer">
+        {label}
+      </a>
+    ) : (
+      <>{label}</>
+    );
+  },
+};
 
 const decodeBase64Utf8 = (base64: string): string => {
   const binary = atob(base64);
@@ -38,17 +81,39 @@ const MarkdownDocRenderer: DocRenderer = ({
     text = fileData;
   }
 
+  // Gateways (Kleros' among them) serve .md as text/plain, so a .md name
+  // stays Markdown; any other text/plain file is shown as plain text.
+  const isPlainText =
+    currentDocument.fileType === "text/plain" &&
+    ![currentDocument.fileName, currentDocument.uri.split(/[?#]/)[0]].some(
+      (name) => name && /\.(md|markdown)$/i.test(name),
+    );
+  if (isPlainText)
+    return (
+      <div
+        id="txt-renderer"
+        className="text-klerosUIComponentsPrimaryText p-4 [overflow-wrap:anywhere] whitespace-pre-wrap"
+      >
+        {text}
+      </div>
+    );
+
   return (
     <div
       id="md-renderer"
-      className="text-klerosUIComponentsPrimaryText [&_code]:text-klerosUIComponentsSecondaryText p-4 [&_a]:text-base"
+      className={cn(
+        "text-klerosUIComponentsPrimaryText [&_code]:text-klerosUIComponentsSecondaryText p-4",
+        "[&_a]:text-base [&_a]:underline",
+      )}
     >
-      <ReactMarkdown>{text}</ReactMarkdown>
+      <ReactMarkdown urlTransform={urlTransform} components={components}>
+        {text}
+      </ReactMarkdown>
     </div>
   );
 };
 
-MarkdownDocRenderer.fileTypes = ["md", "text/plain"];
+MarkdownDocRenderer.fileTypes = ["text/plain", "text/markdown"];
 MarkdownDocRenderer.weight = 1;
 
 export default MarkdownDocRenderer;

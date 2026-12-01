@@ -24,7 +24,7 @@
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd -P)
 REPO=$(cd "$HERE/../../.." && pwd -P)
-EXPECTED=74
+EXPECTED=87
 TSC=$REPO/node_modules/.bin/tsc
 die() { echo "test:layer: $*" >&2; exit 1; }
 [[ -x "$TSC" ]] || die "$TSC is missing: run yarn install first"
@@ -173,29 +173,27 @@ E=$(mktemp -d -p "$WORK")
   && grep -q '"ui:baseline"' package.json) \
   && echo "gate: init in an existing app leaves eslint.config.mjs as it was and writes kleros-ui.eslint.config.mjs, which imports it (no parser warning), and records existing component folders and files"
 rm -rf "$E"
-grep -q "kleros-ui create" "$LIB/README.md" && grep -q "npx -p @kleros/ui-components-library kleros-ui init" "$LIB/README.md" && grep -q "templates/poc" "$LIB/README.md" \
+grep -q "kleros-ui create" "$LIB/README.md" && grep -q "npx -p @kleros/ui-components-library kleros-ui init" "$LIB/README.md" && grep -q "from the starter" "$LIB/README.md" \
   && ! grep -q "node_modules/@kleros/ui-components-library/templates" "$LIB/README.md" && grep -q "agent/AGENTS.md" "$LIB/README.md" \
   && grep -q "React 19 is not supported" "$LIB/README.md" \
   && node -e 'const p = require(process.argv[1]); if (["react", "react-dom", "react-is"].some((k) => k in (p.dependencies || {}) || !(k in p.peerDependencies)) || "prepare" in (p.scripts || {})) process.exit(1)' "$LIB/package.json" \
   && node -e 'const p = require(process.argv[1]).peerDependencies; process.exit(["tailwindcss", "@tailwindcss/postcss"].every((k) => p[k] === "^4.0.11") ? 0 : 1)' "$LIB/package.json" \
-  && grep -qF 'Tailwind CSS 4 (peer range `^4.0.11`)' "$LIB/README.md" && grep -qF 'The kit and the lint preset need' "$LIB/README.md" && grep -qF '4.1.17 or later: before 4.1, the' "$LIB/README.md" \
-  && echo "gate: README leads with create and names the starter, init, the agent guide and React 18; React is a peer only; the Tailwind peers stay ^4.0.11 (no break for core-only apps) and the README names the kit's 4.1.17 floor; no prepare script"
+  && grep -qF 'Tailwind CSS 4: `^4.0.11` for the components, 4.1.17 or later for the kit and the lint preset' "$LIB/README.md" \
+  && echo "gate: README leads with create from the starter and names init, the agent guide and React 18; React is a peer only; the Tailwind peers stay ^4.0.11 (no break for core-only apps) and the README names the kit's 4.1.17 floor; no prepare script"
 # d.10: D33, D31, the starter's prebuild, and no install or prepare script in the pack.
 # d.11 (T6): D34's text is now the theme file: Theme usage sets token values only there, in @layer base, through
 # npx -p @kleros/ui-components-library kleros-ui theme (still no bare "Override them like this"), and Setup 1b's entry is the four lines plus the theme
 # import when the app has a theme.
 ! grep -q "Apps without Tailwind" "$LIB/README.md" && ! grep -q "Override them like this" "$LIB/README.md" \
-  && grep -q "^1. New app: let the package.s CLI write this setup; do not write it by hand" "$LIB/README.md" \
+  && grep -q "^.create. writes this. An existing app adds it:" "$LIB/README.md" && grep -q "^1. In your JS entry, before your own CSS" "$LIB/README.md" \
   && grep -qx "   @custom-variant dark (&:where(.dark, .dark \*));" "$LIB/README.md" \
-  && grep -q "^   b. Your Tailwind entry (.src/index.css.): these four lines, plus your theme import when the app has a theme" "$LIB/README.md" \
-  && grep -qF 'With a theme, `npx -p @kleros/ui-components-library kleros-ui theme` adds one line' "$LIB/README.md" && grep -qF '`@import "./theme.css";`' "$LIB/README.md" \
-  && grep -q "^An app with colours of its own sets new token values in one theme file, and nowhere else" "$LIB/README.md" \
-  && grep -qx "@layer base {" "$LIB/README.md" && grep -q "issues/120" "$LIB/README.md" \
+  && grep -q "^2. Your Tailwind entry (.src/index.css.): these four lines, plus your theme import when the app has one" "$LIB/README.md" \
+  && grep -qF 'Your own colours go in one theme file that `kleros-ui theme` writes' "$LIB/README.md" && grep -qF '[agent/AGENTS.md](agent/AGENTS.md)' "$LIB/README.md" \
   && ( for f in "$LIB/dist/ui-components-library.d.ts" "$LIB/dist/lib/index.d.ts" "$LIB"/dist/kit/*.d.ts; do head -1 "$f" | grep -q "^// @kleros/ui-components-library: .*agent/AGENTS.md" && ! head -1 "$f" | grep -q "kleros-ui init\|kleros-ui create" || exit 1; done ) \
   && node -e 'const d = require(process.argv[1]).description; process.exit(/agent\/AGENTS\.md/.test(d) && !/kleros-ui (init|create)/.test(d) ? 0 : 1)' "$LIB/package.json" \
   && node -e 'const s = require(process.argv[1]).scripts; process.exit(s.build === "kleros-ui check --build && vite build" && !("prebuild" in s) ? 0 : 1)' "$LIB/templates/poc/package.json" \
   && node -e 'const s = require(process.argv[1]).scripts || {}; process.exit(Object.keys(s).some((k) => /install|prepare/.test(k)) ? 1 : 0)' "$LIB/package.json" \
-  && echo "gate: d.10: README Setup step 1 points to create, with the four-line Tailwind entry plus the theme import when the app has a theme, no Apps without Tailwind (D33), and Theme usage sets token values only in the theme file npx -p @kleros/ui-components-library kleros-ui theme writes, inside @layer base, with no bare override (D34, T6); the description and every type entry point at the guide and name no command (D31, PR #127 review F17); the starter build runs kleros-ui check --build first; install scripts: none"
+  && echo "gate: d.10: README Setup says create writes it, with the four-line Tailwind entry plus the theme import when the app has one, no Apps without Tailwind (D33), and sends colours to the one theme file kleros-ui theme writes, with no bare override (D34, T6; the rules are in AGENTS.md Themes); the description and every type entry point at the guide and name no command (D31, PR #127 review F17); the starter build runs kleros-ui check --build first; install scripts: none"
 # PR #131 review (P1): the build carries no JSX runtime of its own: React 18's, bundled, threw on import under React 19
 # ("reading 'ReactCurrentOwner'"). Every dist file imports react/jsx-runtime from the app, and exports["."] lists
 # types first.
@@ -214,31 +212,30 @@ grep -q "kleros-ui create" "$LIB/README.md" && grep -q "npx -p @kleros/ui-compon
   && grep -q "theme file" "$LIB/agent/LOOK.md" && ! grep -q "no children" "$LIB/README.md" \
   && echo "gate: d.11 (T6, R1): AGENTS.md has a Themes section (npx -p @kleros/ui-components-library kleros-ui theme, a light-only value keeps the library's dark one, contrast is the app's with #120, one theme per app), LOOK.md names the theme file, and agent/REVIEW.md, the reviewers' five-part checklist, ships and is named by the README and AGENTS.md"
 rm -f "$WORK/themes.md"
-# d.11 (DO-1, DO-5, CL-B1-1): a token set from code (a style object or style.setProperty) is named in AGENTS.md, the
-# README and REVIEW.md part 3, whose command, run as printed on a sample diff, lists those added lines and skips a var()
-# use, a class name and a context line; REVIEW.md part 1 gives the hoisted @source an existing app writes by hand; the
-# README and AGENTS.md tell an app whose eslint-disable comments name the core ids that they do not silence the preset.
+# d.11 (DO-1, DO-5, CL-B1-1): a token set from code (a style object or style.setProperty) is named in AGENTS.md and
+# REVIEW.md part 3, whose command, run as printed on a sample diff, lists those added lines and skips a var()
+# use, a class name and a context line; REVIEW.md part 1 gives the hoisted @source an existing app writes by hand;
+# EXISTING-APPS.md tells an app whose eslint-disable comments name the core ids that they do not silence the preset.
 REVIEW_AWK=$(awk '/^## 3\./ { on = 1 } on && /git diff main\.\.\.HEAD/ { print; exit }' "$LIB/agent/REVIEW.md" | sed 's/^ *//; s/^git diff [^|]*| //')
 # d.11 r2 (D2-2): it skips Tailwind's bg-(--token) read too, lists a class that sets a token, and the class route is
-# named in AGENTS.md, the README and part 3, which also says to run the command in the app's folder.
+# named in AGENTS.md and part 3, which also says to run the command in the app's folder.
 printf '%s\n' '+  el.style.setProperty("--klerosUIComponentsPrimaryBlue", "#05a");' '+  <div style={{ "--color-klerosUIComponentsPrimaryText": "#000" }} />' \
   '+  <p className="text-klerosUIComponentsPrimaryText" style={{ color: "var(--klerosUIComponentsPrimaryText)" }} />' ' const old = "--klerosUIComponentsStroke";' \
   '+  <p className="bg-(--klerosUIComponentsPrimaryBlue) text-(--color-klerosUIComponentsPrimaryText)" />' \
   '+  <p className="[--klerosUIComponentsPrimaryBlue:var(--klerosUIComponentsSecondaryBlue)]" />' > "$WORK/diff.txt"
 [[ "$(sh -c "$REVIEW_AWK" < "$WORK/diff.txt" | grep -c 'setProperty\|--color-klerosUIComponentsPrimaryText\|\[--klerosUIComponentsPrimaryBlue:')" == "3" ]] && [[ "$(sh -c "$REVIEW_AWK" < "$WORK/diff.txt" | wc -l)" == "3" ]] \
-  && grep -q "style.setProperty" "$LIB/agent/REVIEW.md" && grep -q "style.setProperty" "$LIB/agent/AGENTS.md" && grep -q "style.setProperty" "$LIB/README.md" \
-  && grep -qF '[--klerosUIComponentsPrimaryBlue:' "$LIB/agent/REVIEW.md" && grep -qF '[--klerosUIComponentsPrimaryBlue:' "$LIB/agent/AGENTS.md" && grep -qF '[--klerosUIComponentsPrimaryBlue:' "$LIB/README.md" \
+  && grep -q "style.setProperty" "$LIB/agent/REVIEW.md" && grep -q "style.setProperty" "$LIB/agent/AGENTS.md" \
+  && grep -qF '[--klerosUIComponentsPrimaryBlue:' "$LIB/agent/REVIEW.md" && grep -qF '[--klerosUIComponentsPrimaryBlue:' "$LIB/agent/AGENTS.md" \
   && grep -q "Run this in the app.s folder (where .kleros-ui.json. is" "$LIB/agent/REVIEW.md" \
   && awk '/^## 1\./ { on = 1; next } /^## / { on = 0 } on' "$LIB/agent/REVIEW.md" | grep -q '\.\./\.\./node_modules/@kleros/ui-components-library' \
-  && grep -qF 'Apps whose `eslint-disable` comments name `no-restricted-syntax` or `no-restricted-imports`' "$LIB/agent/AGENTS.md" \
-  && grep -qF 'Apps whose `eslint-disable` comments name `no-restricted-syntax` or `no-restricted-imports`' "$LIB/README.md" \
-  && UPGRADE_GREP=$(grep -o "grep -rnE '[^']*' src" "$LIB/agent/AGENTS.md") && mkdir -p "$WORK/upgrade/src" \
+  && grep -qF 'Apps whose `eslint-disable` comments name `no-restricted-syntax` or `no-restricted-imports`' "$LIB/agent/EXISTING-APPS.md" \
+  && UPGRADE_GREP=$(grep -o "grep -rnE '[^']*' src" "$LIB/agent/EXISTING-APPS.md") && mkdir -p "$WORK/upgrade/src" \
   && printf '%s\n' '/* eslint-disable no-restricted-syntax */' 'x' '/* eslint-enable no-restricted-syntax */' '/* eslint-disable kleros-ui/no-restricted-syntax */' '/* eslint-enable kleros-ui/no-restricted-syntax */' '// eslint-disable-next-line kleros-ui/no-restricted-syntax, no-restricted-imports' > "$WORK/upgrade/src/Old.tsx" \
   && [[ "$(cd "$WORK/upgrade" && sh -c "$UPGRADE_GREP" | cut -d: -f2 | tr '\n' ' ')" == "1 3 6 " ]] \
   && awk '/^## 1\./ { on = 1; next } /^## / { on = 0 } on' "$LIB/agent/REVIEW.md" | grep -q 'eslint.config.\*.*`\.mts`' \
   && awk '/^## 1\./ { on = 1; next } /^## / { on = 0 } on' "$LIB/agent/REVIEW.md" | grep -qF 'kleros-ui.eslint.config.mjs' \
-  && awk '/^## Existing apps$/ { on = 1; next } /^## / { on = 0 } on' "$LIB/agent/AGENTS.md" | grep -q "Tailwind 3 or 4.0: move to 4.1.17 or later" \
-  && echo "gate: d.11 (DO-1, DO-5, CL-B1-1, D2-2; r3 fix D3-2, D3-4, S3-1): AGENTS.md, the README and REVIEW.md part 3 name a token set from code (style.setProperty) or by a class ([--token:...]), and part 3's command, run as printed in the app's folder, lists those added lines and skips var() and bg-(--token) uses; part 1 gives the hoisted @source an existing app writes and names the .ts and .mts lint configs init manages; the README and AGENTS.md tell an app whose eslint-disable comments name the core ids about them, and AGENTS.md's grep, run as printed, lists the old-id disable, its eslint-enable and a mixed line, and skips rewritten ones; Existing apps sets Tailwind 4.1.17 as the floor"
+  && grep -q "agent/EXISTING-APPS.md" "$LIB/agent/AGENTS.md" && grep -q "Tailwind 3 or 4.0: move to 4.1.17 or later" "$LIB/agent/EXISTING-APPS.md" \
+  && echo "gate: d.11 (DO-1, DO-5, CL-B1-1, D2-2; r3 fix D3-2, D3-4, S3-1): AGENTS.md and REVIEW.md part 3 name a token set from code (style.setProperty) or by a class ([--token:...]), and part 3's command, run as printed in the app's folder, lists those added lines and skips var() and bg-(--token) uses; part 1 gives the hoisted @source an existing app writes and names the .ts and .mts lint configs init manages; EXISTING-APPS.md tells an app whose eslint-disable comments name the core ids about them, and its grep, run as printed, lists the old-id disable, its eslint-enable and a mixed line, and skips rewritten ones; Existing apps sets Tailwind 4.1.17 as the floor"
 rm -rf "$WORK/diff.txt" "$WORK/upgrade"
 (cd "$T" && ! $CLI find progress bar >find.txt 2>&1 && grep -q '^usage: kleros-ui create' find.txt && ! grep -q '^    at ' find.txt \
   && grep -q "^| LinearProgress" "$LIB/agent/CATALOG.md" \
@@ -254,6 +251,10 @@ awk -v want="$(node -p 'const c = require(process.argv[1]); c.components.length 
 # d.8 review: a kit component missing from AGENTS.md or from the lint's KIT_NAMES is one agents re-declare unnoticed.
 node "$P/gate/kit-names.mjs" "$LIB/agent/catalog.json" "$LIB/agent/AGENTS.md" "$LIB/eslint/index.mjs" >/dev/null \
   && echo "gate: every kit component in the catalogue is named in agent/AGENTS.md and in the lint preset's KIT_NAMES"
+# 3.11 pilots (G5.5): the FileViewer export loads the viewer on first render, so importing the library or the kit
+# loads none of it, by the import graph and by an import with no DOM.
+node "$P/gate/viewer-graph.mjs" "$LIB" >/dev/null \
+  && echo "gate: 3.11 pilots (G5.5): nothing dist/index.js or dist/kit/index.js imports statically is a viewer file (dist/file-viewer but its wrapper, and the pdf.js chunk, which dist/file-viewer/index.js does reach), and both entries import in Node with no DOM, with no promise rejected in the half second after"
 # d.9 (guide): the starter as it ships (D18 import order, applyInitialTheme, Tailwind only), and the lint preset with no
 # styled mode (each styled-components use, CSS-in-JS imports, Card round, visual inline style, <style>).
 node "$P/gate/guide-starter.mjs" "$LIB/templates/poc" >/dev/null \
@@ -272,6 +273,16 @@ PL=$(mktemp -d -p "$WORK")
 node "$P/gate/preset-load-routes.mjs" "$LIB/eslint/index.mjs" "$PL" >/dev/null \
   && echo "gate: 3.11 second review: the lint preset says nothing when eslint-plugin-better-tailwindcss is absent, warns once when it is installed but throws, lacks a dependency or has no default export, and its library-name rule skips only a Next.js route file's default-exported Page"
 rm -rf "$PL"
+# 3.11 pilots (G2.3, B77): the app block says "no arbitrary values", so the preset flags arbitrary sizes, positions and
+# properties too (class patterns tested with the stand-in plugin, as review-preset.mjs does).
+PP=$(mktemp -d -p "$WORK")
+node "$P/gate/preset-pilots.mjs" "$LIB/eslint/index.mjs" "$PP/a" arbitrary >/dev/null \
+  && echo "gate: 3.11 pilots: the lint preset flags arbitrary sizes and positions (w-[317px], max-h-[80vh], top-[3px], translate-x-[5px], w-(--x)) and arbitrary properties ([margin-top:13px]), and passes scale sizes, min-[...]: and max-[...]: variants and custom properties ([--x:...])"
+# 3.11 pilots (G2.6, B64): near-copies the pilots hand-wrote, pointed to the part, in route files too; role="alert"
+# and a raw <main> are not reported.
+node "$P/gate/preset-pilots.mjs" "$LIB/eslint/index.mjs" "$PP/n" near-copies >/dev/null \
+  && echo "gate: 3.11 pilots: the lint preset points a raw <details> to Accordion (one report per disclosure) and navigator.clipboard to Copiable, in Next.js route files too, and reports neither role=\"alert\" nor a raw <main>"
+rm -rf "$PP"
 # d.9 (D13): this app has no Storybook, so new writes no stories file; stories with Storybook are gated in step 9.
 # d.11 (B2): new takes --intent, and the entry holds its words (an entry without them is gated in step 10).
 (cd "$T" && $CLI new VoteTallyBar --kind data --intent "vote tally, vote count bar" >/dev/null && [[ -f src/components/VoteTallyBar/VoteTallyBar.tsx ]] \
@@ -290,7 +301,7 @@ C=$(mktemp -d -p "$WORK")
 (cd "$C" && mkdir "My App" && touch "My App/.prompt.txt" && $CREATE "My App" --no-install >/dev/null \
   && for f in package.json index.html vite.config.ts tsconfig.json eslint.config.js src/main.tsx src/index.css src/App.tsx .gitignore; do [[ -f "My App/$f" ]] || exit 1; done \
   && grep -c "kleros-ui:start" "My App/AGENTS.md" | grep -qx 1 \
-  && node -e 'const p = require(process.argv[1]); process.exit(p.name === "my-app" && p.dependencies["@kleros/ui-components-library"] === "^" + process.argv[2] && p.scripts["ui:check"] ? 0 : 1)' "$C/My App/package.json" "$VERSION" \
+  && node -e 'const p = require(process.argv[1]); process.exit(p.name === "my-app" && p.dependencies["@kleros/ui-components-library"] === (process.argv[2].includes("-") ? "" : "^") + process.argv[2] && p.scripts["ui:check"] ? 0 : 1)' "$C/My App/package.json" "$VERSION" \
   && $CREATE lib-app --lib ./vendor/x.tgz --no-install >/dev/null && grep -q '"@kleros/ui-components-library": "file:../vendor/x.tgz"' lib-app/package.json \
   && $CREATE abs-app --lib "$C/vendor/x.tgz" --no-install >/dev/null && grep -qF "\"@kleros/ui-components-library\": \"file:$C/vendor/x.tgz\"" abs-app/package.json \
   && $CREATE url-app --lib https://example.com/x.tgz --no-install >/dev/null && grep -qF '"@kleros/ui-components-library": "https://example.com/x.tgz"' url-app/package.json \
@@ -298,7 +309,7 @@ C=$(mktemp -d -p "$WORK")
   && ! $CREATE "My App" --no-install >refused.txt 2>&1 && grep -q "src/App.tsx" refused.txt \
   && mkdir src-file && touch src-file/src && ! $CREATE src-file --no-install >sf.txt 2>&1 && grep -qF 'src-file already has src (not a folder)' sf.txt \
   && [[ "$(ls -A src-file)" == "src" ]]) \
-  && echo "gate: create writes the starter into a non-empty folder, names it, sets ^$VERSION (or --lib: a relative path as file: from the app, an absolute path or a URL as given, name@version as the version), runs init, and refuses to overwrite, a file where a folder goes included"
+  && echo "gate: create writes the starter into a non-empty folder, names it, sets $VERSION's own spec (exact for a prerelease, else ^; or --lib: a relative path as file: from the app, an absolute path or a URL as given, name@version as the version), runs init, and refuses to overwrite, a file where a folder goes included"
 rm -rf "$C"
 # (b) After `npm install ./vendor/x.tgz` in an empty folder (all three pilot-4 agents did that): create . merges the
 # starter into that package.json, keeps its library spec and its React, and adds the rest.
@@ -309,6 +320,16 @@ mkdir "$M/cell"
   && node -e 'const p = require(process.argv[1]); const d = p.dependencies, v = p.devDependencies; process.exit(p.name === "cell" && p.type === "module" && d["@kleros/ui-components-library"] === "file:vendor/x.tgz" && d.react === "^18.2.0" && d["react-dom"] && v.vite && v.eslint && p.scripts.build && p.scripts["ui:check"] ? 0 : 1)' "$M/cell/package.json") \
   && echo "gate: create . merges into an existing package.json, keeps its library spec and React, adds the rest and runs init"
 rm -rf "$M"
+# (b2) G1.8 (pilots of 25 Nov, A S1, B96): the tsconfig create writes type-checks ES2022 library methods. On es2020,
+# [1, 2].at(-1) failed a new app's ui:check with TS2550 (and replaceAll, from ES2021, too). A config that extends the
+# app's compiles one file; types: [] since vite/client is not installed here.
+E=$(mktemp -d -p "$WORK")
+(cd "$E" && $CREATE app --no-install >/dev/null \
+  && printf 'export const last = [1, 2].at(-1);\nexport const words = "a-b".replaceAll("-", " ");\n' > app/es2022.ts \
+  && echo '{ "extends": "./tsconfig.json", "compilerOptions": { "types": [] }, "include": ["es2022.ts"] }' > app/tsconfig.es2022.json \
+  && nice "$TSC" -p app/tsconfig.es2022.json >tsc.txt 2>&1) \
+  && echo "gate: the tsconfig create writes type-checks ES2022 library methods ([1, 2].at(-1), replaceAll), which es2020 failed with TS2550"
+rm -rf "$E"
 # (c) The CSS scan in ui:check: a redefined token and colour literals in declaration values, never #ids in selectors or
 # anything in comments (fixture lines 1-3); 0 on the starter's CSS. d.9: the fixture is also a CSS file outside the
 # Tailwind entry, and the summary counts the new kinds; d.9 review: each of its 9 rules is a Tailwind-only finding, so

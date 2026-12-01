@@ -14,7 +14,7 @@ export interface ErrorStateProps {
 }
 
 /**
- * Error block for a failed load: core `AlertMessage` plus an optional Retry button.
+ * Error block for a failed load: core `AlertMessage` plus an optional Retry button; it is a live region (role alert): add no live region around it.
  * @intent error, failed, something went wrong, retry, load failure, error message, fetch error
  * @example <ErrorState message={error.message} onRetry={refetch} />
  */
@@ -63,7 +63,7 @@ export interface QueryStateProps<T> {
 }
 
 /**
- * Handles the loading, error, empty and loaded states of one request in a single place.
+ * Handles the loading, error, empty and loaded states of one request in a single place: spread the query (`{...query}`), pass `onRetry={refetch}` and `empty={{ title }}`, and render the data in `{(data) => ...}`; its error state is `ErrorState`, a live region: add no live region (`aria-live`) around a QueryState.
  * Fits TanStack Query and wagmi results directly: `<QueryState {...query}>` works because they expose `{ isLoading, isPending, isError, data }`.
  * @intent loading, error, empty, data fetching, query state, skeleton, retry, tanstack query, react-query, wagmi, async state
  * @example

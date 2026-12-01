@@ -7,3 +7,5 @@
 [click me](javascript:alert('xss-md-link'))
 
 <iframe src="https://evil.example/frame"></iframe>
+
+![tracking pixel](https://evil.example/pixel.png)
