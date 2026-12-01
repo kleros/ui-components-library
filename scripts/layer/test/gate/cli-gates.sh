@@ -918,8 +918,17 @@ rm -rf "$G"
 # workspace app with packageManager in the root's package.json only), no prebuild added, the other build* scripts named,
 # one CI line. A build that runs the check, and a second init, change nothing; with no build script, nothing is added.
 # check with no kleros-ui.json says first that the app was set up by hand: run init.
+# A build with ";" or "||" goes in ( ): run through sh with a kleros-ui that fails, none of its commands run and it
+# exits 1 (ungrouped, "check && false || touch x" touches x and exits 0); with one that passes, all of them run. A
+# redirect's "&" (2>&1) is no reason for a group.
 G=$(mktemp -d -p "$WORK")
-mkdir -p "$G/npm" "$G/pre" "$G/mono/web" "$G/wired" "$G/none"
+mkdir -p "$G/npm" "$G/pre" "$G/mono/web" "$G/wired" "$G/none" "$G/semi" "$G/or" "$G/redirect" "$G/fail" "$G/pass"
+echo '{"name":"semi","type":"module","scripts":{"build":"touch built; touch reported"}}' > "$G/semi/package.json"
+echo '{"name":"or","type":"module","scripts":{"build":"false || touch fallback"}}' > "$G/or/package.json"
+echo '{"name":"redirect","type":"module","scripts":{"build":"vite build > build.log 2>&1"}}' > "$G/redirect/package.json"
+printf '#!/bin/sh\nexit 1\n' > "$G/fail/kleros-ui"; printf '#!/bin/sh\nexit 0\n' > "$G/pass/kleros-ui"; chmod +x "$G/fail/kleros-ui" "$G/pass/kleros-ui"
+IN_GROUP='kleros-ui: your build script is in ( ) now, so every command in it waits for ui:check'
+build() { PATH="$G/$1:$PATH" sh -c "$(node -p 'require(process.argv[1]).scripts.build' "$PWD/package.json")"; }
 echo '{"name":"npm","type":"module","scripts":{"build":"tsc --noEmit && vite build","build-devnet":"vite build --mode devnet","build:ok":"kleros-ui check && vite build"}}' > "$G/npm/package.json"
 echo '{"name":"pre","type":"module","scripts":{"prebuild":"node gen.js","build":"vite build"}}' > "$G/pre/package.json"
 echo '{"name":"mono","private":true,"packageManager":"yarn@4.9.2","workspaces":["web"]}' > "$G/mono/package.json"
@@ -938,10 +947,16 @@ PUT='kleros-ui: put "kleros-ui check && " in front of your build script, so npm 
   && (cd "$G/mono/web" && twice && [[ "$(scripts)" == '[null,"kleros-ui check && vite build"]' ]] && grep -qxF "$PUT" i1.txt && ! grep -q 'in front of' i2.txt) \
   && (cd "$G/wired" && twice && [[ "$(scripts)" == '[null,"npm run ui:check && vite build"]' ]] && ! grep -q 'prebuild\|in front of' i1.txt && grep -q "$UNTIL" i1.txt) \
   && (cd "$G/none" && twice && [[ "$(scripts)" == '[null,null]' ]] && grep -qx 'kleros-ui: no build script here, so no build runs ui:check' i1.txt && ! grep -q "$UNTIL" i1.txt) \
+  && (cd "$G/semi" && twice && [[ "$(scripts)" == '[null,"kleros-ui check && (touch built; touch reported)"]' ]] && grep -qxF "$PUT" i1.txt && grep -qxF "$IN_GROUP" i1.txt \
+    && { build fail; [[ $? -eq 1 ]]; } && [[ ! -e built && ! -e reported ]] && build pass && [[ -e built && -e reported ]]) \
+  && (cd "$G/or" && twice && [[ "$(scripts)" == '[null,"kleros-ui check && (false || touch fallback)"]' ]] && grep -qxF "$IN_GROUP" i1.txt \
+    && { build fail; [[ $? -eq 1 ]]; } && [[ ! -e fallback ]] && build pass && [[ -e fallback ]]) \
+  && (cd "$G/redirect" && twice && [[ "$(scripts)" == '[null,"kleros-ui check && vite build > build.log 2>&1"]' ]] && ! grep -qF "$IN_GROUP" i1.txt) \
+  && (cd "$G/npm" && ! grep -qF "$IN_GROUP" i1.txt) \
   && stubs "$G/hand" && (cd "$G/hand" && echo '{"name":"hand","type":"module"}' > package.json && { $CLI check >c1.txt 2>&1; [[ $? -eq 1 ]]; } \
     && [[ "$(head -1 c1.txt)" == "kleros-ui: no kleros-ui.json here, so this app was set up by hand: run npx -p @kleros/ui-components-library@$(node -p "require('$LIB/package.json').version") kleros-ui init first" ]] \
     && $CLI init >/dev/null 2>&1 && { $CLI check >c2.txt 2>&1; [[ -s c2.txt ]]; } && ! grep -q 'set up by hand' c2.txt) \
-  && echo "gate: 3.11 pilots (G1.4): init puts the baseline-honouring kleros-ui check in front of an existing app's build under npm (an own prebuild kept) and in a Yarn 4 workspace, adding no prebuild, names the other build* scripts it left and the CI step, says the build stops at ui:check until it passes, and changes no build that runs the check (nor on a second init); check with no kleros-ui.json says first to run init"
+  && echo "gate: 3.11 pilots (G1.4): init puts the baseline-honouring kleros-ui check in front of an existing app's build under npm (an own prebuild kept) and in a Yarn 4 workspace, adding no prebuild, names the other build* scripts it left and the CI step, says the build stops at ui:check until it passes, and changes no build that runs the check (nor on a second init); a build with \";\" or \"||\" goes in ( ), so a failed check runs none of it; check with no kleros-ui.json says first to run init"
 rm -rf "$G"
 
 # 3.11 pilots (G1.7, B32): create pins a prerelease exactly (a caret on 3.11.0-beta.1 also takes beta.2 and 3.11.0),

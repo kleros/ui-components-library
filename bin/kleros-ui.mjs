@@ -630,14 +630,19 @@ function workspaceRoot(pj) {
 // --build), so findings ui:baseline recorded do not stop the build. It goes in front of build itself, which every
 // package manager runs (Yarn 2+ and --ignore-scripts run no prebuild); an own prebuild is kept. A build that already
 // runs the check is left as it is, and so are the other build* scripts, which init names.
+// `check && a; b` runs b when the check fails, and so do `||`, a lone `&` and a line break: a build that has one goes
+// in ( ), so the check gates all of it.
+const UNGATED = /;|\|\||(?<![&>])&(?![&>])|\n/;
 // The lines init prints about it, and whether npm run build runs the check now.
 function wireBuild(scripts) {
   const b = scriptText(scripts.build);
   const lines = [];
   if (!b.trim()) lines.push("kleros-ui: no build script here, so no build runs ui:check");
   else if (!UI_CHECK.test(b)) {
-    scripts.build = `kleros-ui check && ${b}`;
+    const group = UNGATED.test(b);
+    scripts.build = `kleros-ui check && ${group ? `(${b})` : b}`;
     lines.push('kleros-ui: put "kleros-ui check && " in front of your build script, so npm run build runs ui:check first');
+    if (group) lines.push("kleros-ui: your build script is in ( ) now, so every command in it waits for ui:check");
   }
   const others = Object.keys(scripts).filter((k) => /^build./.test(k) && !UI_CHECK.test(scriptText(scripts[k])));
   if (others.length) lines.push(`kleros-ui: left ${others.join(", ")} as ${others.length > 1 ? "they are; they do" : "it is; it does"} not run ui:check`);
