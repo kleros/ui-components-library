@@ -3023,7 +3023,8 @@ function componentProblems(c, problems, scaffold) {
 }
 const scaffoldKey = (file, check) => `${toPosix(file)}|${check}`;
 // `held`: what the baseline holds of those four. null holds none (no baseline, --build, or a build that ignores the
-// baseline); true holds every one (a baseline recorded before ui:baseline wrote "scaffold"); else its "scaffold" counts.
+// baseline). Else { all, counts }: `all` holds every one (a baseline recorded before ui:baseline wrote "scaffold"),
+// and `counts` are its "scaffold" counts.
 async function setupProblems(notes = [], held = null) {
   const c = config();
   const problems = [];
@@ -3093,15 +3094,15 @@ async function setupProblems(notes = [], held = null) {
     if (sameMajor && tailwind && staleTailwindStep()) problems.push(`AGENTS.md block still says this app has no Tailwind: run ${NPX} sync`);
   }
   // A finding the baseline holds is a note; one it does not hold, or holds fewer of, fails.
-  let all = false;
+  let noted = false;
   componentProblems(c, problems, (file, check, n, text) => {
-    const had = held === true ? n : (held?.[scaffoldKey(file, check)] ?? 0);
+    const had = held?.all ? n : (held?.counts[scaffoldKey(file, check)] ?? 0);
     if (n > had) return problems.push(had ? `${text} (${BASELINE} holds ${had})` : text);
     notes.push(text);
     heldScaffold += n;
-    all = held === true;
+    noted = true;
   });
-  if (all)
+  if (noted && held.all)
     notes.push(
       `${BASELINE} was recorded before ui:baseline listed a local component's missing prop JSDoc, <QueryState>, <Form> or folder, so each of those is a note, on a new component too. Run npm run ui:baseline once: check then fails on new ones`,
     );
@@ -3151,7 +3152,8 @@ async function check({ build = false } = {}) {
   // baseline recorded before it listed them); not under --build (no baseline), nor in an app whose build ignores one
   // (create's, where ui:baseline refuses).
   const own = [];
-  const all = await setupProblems(own, base && !buildIgnoresBaseline(readJson("package.json", null)?.scripts) ? (base.scaffold ?? true) : null);
+  const scaffold = base && !buildIgnoresBaseline(readJson("package.json", null)?.scripts) ? { all: !base.scaffold, counts: base.scaffold ?? {} } : null;
+  const all = await setupProblems(own, scaffold);
   const notes = build ? all.filter((p) => BUILD_NOTES.test(p)) : [];
   const problems = all.filter((p) => !notes.includes(p));
   notes.push(...own);
