@@ -1117,7 +1117,8 @@ rm -rf "$G"
 
 # PR #133 review (thread 5): create in a member folder of a workspace, where npm hoists the library to the root's
 # node_modules (a stub npm first in PATH links the pack there; the root also links the real Tailwind, as in the d.9
-# review gate above, since check asks it which files it scans). create runs init from the hoisted copy, so it prints no
+# review gate above, since check asks it which files it scans, and holds the stub tsc and eslint, where a workspace
+# install puts them: from a member folder npm 10's npx finds only those). create runs init from the hoisted copy, so it prints no
 # "has no kleros-ui CLI" line; the AGENTS.md block and create's last line name ../node_modules/...; the starter's
 # @source and App.tsx's first comment get that path, so the new app passes its own check. With the library in the app's
 # own node_modules (the same stub, linking it there) both starter files stay byte for byte as the starter has them.
@@ -1136,7 +1137,7 @@ UP=../node_modules/@kleros/ui-components-library
   && grep -qxF "Coding agents: before any UI, read $UP/agent/AGENTS.md whole." c.txt \
   && grep -qF "look it up in $UP/agent/CATALOG.md" AGENTS.md && ! grep -qE '(^|[^./])node_modules/@kleros' AGENTS.md \
   && grep -qxF "@source \"../$UP\";" src/index.css && grep -qF "Copy a recipe from $UP/recipes/" src/App.tsx \
-  && bins . && $CLI check >k.txt 2>&1 && grep -qx "ui:check passed" k.txt) \
+  && bins "$H/mono" && $CLI check >k.txt 2>&1 && grep -qx "ui:check passed" k.txt) \
   && (cd "$H/solo" && PATH="$H/own:$PATH" $CREATE . >c.txt 2>&1 && ! grep -q "parent folder's node_modules" c.txt \
     && grep -qxF 'Coding agents: before any UI, read node_modules/@kleros/ui-components-library/agent/AGENTS.md whole.' c.txt \
     && cmp -s src/index.css "$LIB/templates/poc/src/index.css" && cmp -s src/App.tsx "$LIB/templates/poc/src/App.tsx") \
