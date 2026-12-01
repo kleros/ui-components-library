@@ -1114,3 +1114,31 @@ ONCE='run `npm run ui:baseline` once'
   && $CLI baseline >b.txt 2>&1 && [[ -f kleros-ui-baseline.json ]]) \
   && echo "gate: 3.11 pilots (G2.5): create puts kleros-ui check --build in front of a build it keeps (in ( ) when it has a \";\", an own prebuild kept, no prebuild added) and leaves a folder whose prebuild already runs it; ui:baseline refuses (exit 1, nothing recorded) where the build or prebuild runs kleros-ui check --build (create's starter build, a kept build and such a prebuild), and init run again there does not suggest it; an app init set up still records one"
 rm -rf "$G"
+
+# PR #133 review (thread 5): create in a member folder of a workspace, where npm hoists the library to the root's
+# node_modules (a stub npm first in PATH links the pack there; the root also links the real Tailwind, as in the d.9
+# review gate above, since check asks it which files it scans). create runs init from the hoisted copy, so it prints no
+# "has no kleros-ui CLI" line; the AGENTS.md block and create's last line name ../node_modules/...; the starter's
+# @source and App.tsx's first comment get that path, so the new app passes its own check. With the library in the app's
+# own node_modules (the same stub, linking it there) both starter files stay byte for byte as the starter has them.
+# Before this, create said the installed library had no CLI, wrote node_modules/... paths that are not there, and the
+# new app failed its check on the @source (seen in an npm workspace on b792573).
+H=$(mktemp -d -p "$WORK")
+mkdir -p "$H/hoist" "$H/own" "$H/solo" "$H/mono/web" "$H/mono/node_modules/@tailwindcss"
+for t in tailwindcss @tailwindcss/node @tailwindcss/oxide; do ln -s "$P/tools/node_modules/$t" "$H/mono/node_modules/$t"; done
+echo '{"name":"mono","private":true,"workspaces":["web"]}' > "$H/mono/package.json"
+printf '#!/bin/sh\nmkdir -p ../node_modules/@kleros && ln -s "%s" ../node_modules/@kleros/ui-components-library\n' "$LIB" > "$H/hoist/npm"
+printf '#!/bin/sh\nmkdir -p node_modules/@kleros && ln -s "%s" node_modules/@kleros/ui-components-library\n' "$LIB" > "$H/own/npm"
+chmod +x "$H/hoist/npm" "$H/own/npm"
+UP=../node_modules/@kleros/ui-components-library
+(cd "$H/mono/web" && PATH="$H/hoist:$PATH" $CREATE . >c.txt 2>&1 && ! grep -q 'has no kleros-ui CLI' c.txt \
+  && grep -qxF "kleros-ui: @kleros/ui-components-library is in a parent folder's node_modules ($UP), so src/index.css and src/App.tsx name it by that path" c.txt \
+  && grep -qxF "Coding agents: before any UI, read $UP/agent/AGENTS.md whole." c.txt \
+  && grep -qF "look it up in $UP/agent/CATALOG.md" AGENTS.md && ! grep -qE '(^|[^./])node_modules/@kleros' AGENTS.md \
+  && grep -qxF "@source \"../$UP\";" src/index.css && grep -qF "Copy a recipe from $UP/recipes/" src/App.tsx \
+  && bins . && $CLI check >k.txt 2>&1 && grep -qx "ui:check passed" k.txt) \
+  && (cd "$H/solo" && PATH="$H/own:$PATH" $CREATE . >c.txt 2>&1 && ! grep -q "parent folder's node_modules" c.txt \
+    && grep -qxF 'Coding agents: before any UI, read node_modules/@kleros/ui-components-library/agent/AGENTS.md whole.' c.txt \
+    && cmp -s src/index.css "$LIB/templates/poc/src/index.css" && cmp -s src/App.tsx "$LIB/templates/poc/src/App.tsx") \
+  && echo "gate: PR #133 review: in a workspace member, where the install hoists the library to a parent's node_modules, create runs init from that copy; the AGENTS.md block, create's last line, the entry's @source and App.tsx's comment name its path from the app, and the new app passes ui:check; with the library in the app's own node_modules the starter's files stay as they are"
+rm -rf "$H"

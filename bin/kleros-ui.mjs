@@ -653,6 +653,26 @@ function wireBuild(scripts) {
 // The last line of create and init: the guide's path from the app, read whole, before any UI.
 const readGuide = (lib) => `Coding agents: before any UI, read ${lib}/agent/AGENTS.md whole.`;
 
+// The starter names the library by its path in the app's own node_modules in two places: the Tailwind entry's @source
+// (a path from src/) and App.tsx's first comment (a path from the app). In a workspace member npm hoists the library to
+// a parent's node_modules, where that @source points at no folder: Tailwind scans nothing there, with no error, and
+// the new app fails its own ui:check. The edits init --from-create makes then, as [file, its new text]. Only the
+// starter's own words are replaced, so a line the user has changed stays. None when the library is in the app's own
+// node_modules, or under no node_modules above the app (--no-install, a CLI run from the npx cache or a checkout).
+function hoistedStarterEdits() {
+  const local = `node_modules/${LIB}`;
+  const lib = libPath();
+  const up = lib.endsWith(`/${local}`) ? lib.slice(0, -local.length) : "";
+  if (!up || up.replaceAll("../", "")) return [];
+  return [
+    ["src/index.css", `@source "../${local}"`, `@source "../${lib}"`],
+    ["src/App.tsx", `from ${local}/recipes/`, `from ${lib}/recipes/`],
+  ].flatMap(([file, was, now]) => {
+    const text = existsSync(file) && statSync(file).isFile() ? readFileSync(file, "utf8") : "";
+    return text.includes(was) ? [[file, text.replace(was, now)]] : [];
+  });
+}
+
 function init({ fromCreate = false } = {}) {
   const pj = readJson("package.json", null);
   if (!pj) throw new Error("kleros-ui: run init in the app root (no package.json here)");
@@ -667,7 +687,8 @@ function init({ fromCreate = false } = {}) {
   // write, not after it.
   const dangling = fromCreate ? [] : CHECK_LINTS.filter((f) => taken(f) && !existsSync(f));
   const rewrite = lintRewrite({ fromCreate, entry: () => (existsSync(CONFIG) ? null : detectedEntry().cssEntry) });
-  const problems = [...initWrites(), ...dangling, ...(rewrite ? [rewrite] : [])].map((f) => writeProblem(f)).filter(Boolean);
+  const hoisted = fromCreate ? hoistedStarterEdits() : [];
+  const problems = [...initWrites(), ...dangling, ...(rewrite ? [rewrite] : []), ...hoisted.map(([f]) => f)].map((f) => writeProblem(f)).filter(Boolean);
   if (problems.length) throw new Error(`kleros-ui init: ${problems.join("; ")}. ${WRITES_ONLY}. Nothing was written.`);
   // The lint config's klerosUI() options come from kleros-ui.json: one that is not valid JSON, or a "lintDirs" that is
   // not a list of folders, stops init here, before its first write.
@@ -686,6 +707,9 @@ function init({ fromCreate = false } = {}) {
   const build = fromCreate ? null : wireBuild(pj.scripts);
   writeJson("package.json", pj);
   const lint = wireLint(pj, { fromCreate });
+  for (const [f, text] of hoisted) write(f, text);
+  if (hoisted.length)
+    console.log(`kleros-ui: ${LIB} is in a parent folder's node_modules (${libPath()}), so ${hoisted.map(([f]) => f).join(" and ")} name${hoisted.length > 1 ? "" : "s"} it by that path`);
   console.log(`kleros-ui ${pkg.version}: wrote AGENTS.md block, ${claude ? "CLAUDE.md and Cursor pointers" : "the Cursor pointer (CLAUDE.md is AGENTS.md)"}, ${CONFIG}, ${lint}, ui:check`);
   // A lint config with no config of the app's own and no TypeScript parser to set cannot parse a .ts or .tsx file;
   // check fails on each one, and baseline refuses (parseErrors).
@@ -1051,6 +1075,7 @@ function create({ dir: target, lib, install }) {
   if (keptScripts.length) console.log(`kleros-ui: kept your scripts ${keptScripts.join(", ")}`);
   if (buildNote) console.log(buildNote);
 
+  const own = join(dir, "node_modules", LIB);
   if (install) {
     console.log(`kleros-ui: npm install in ${target}`);
     const r = spawnSync("npm", ["install", "--no-fund", "--no-audit"], { cwd: dir, stdio: "inherit" });
@@ -1069,7 +1094,6 @@ function create({ dir: target, lib, install }) {
     }
     // npm can exit 0 and still not install the library: it reads a spec it cannot use as a folder path and links a
     // folder that does not exist. A library hoisted to a parent's node_modules (a workspace) is fine.
-    const own = join(dir, "node_modules", LIB);
     if (!existsSync(join(own, "package.json")) && (taken(own) || !packageDir(LIB, dirname(dir)))) {
       console.error(
         `kleros-ui create: npm install exited 0, but ${LIB} is not installed in ${target}: npm could not use the spec ${spec}. Set ${LIB} in its package.json to a version (e.g. ${OWN_SPEC}) or to the tarball as file:<path>, then run npm install and ${NPX} init --from-create there. ${readGuide(`node_modules/${LIB}`)}`,
@@ -1077,8 +1101,11 @@ function create({ dir: target, lib, install }) {
       process.exit(1);
     }
   }
-  // init through the app's own copy, so the agent block names the installed version and its path in node_modules.
-  const installed = join(dir, "node_modules", LIB, "bin/kleros-ui.mjs");
+  // init through the copy the app resolves, so the agent block names the installed version and its path from the app:
+  // the app's own copy, or, after an install in a workspace member, the one npm hoisted to a parent's node_modules.
+  const copy = (install && !taken(own) && packageDir(LIB, dirname(dir))) || own;
+  const fromApp = toPosix(relative(dir, copy));
+  const installed = join(copy, "bin/kleros-ui.mjs");
   if (existsSync(installed)) {
     const r = spawnSync(process.execPath, [installed, "init", "--from-create"], { cwd: dir, stdio: "inherit" });
     if (r.error) console.error(`kleros-ui create: ${spawnFailed(process.execPath, r.error)}, so init did not run in ${target}`);
@@ -1086,7 +1113,7 @@ function create({ dir: target, lib, install }) {
   } else {
     if (install) console.log(`kleros-ui: the installed ${LIB} has no kleros-ui CLI; ran init from ${pkg.version}`);
     process.chdir(dir);
-    LIB_PATH = `node_modules/${LIB}`;
+    LIB_PATH = fromApp;
     init({ fromCreate: true });
   }
   const cd = relative(here, dir);
@@ -1103,7 +1130,7 @@ function create({ dir: target, lib, install }) {
       ? "  npm run build      runs kleros-ui check --build first"
       : `  npm run build      your own build script${how}; the starter's is ${starter.scripts.build}`,
   );
-  console.log(readGuide(`node_modules/${LIB}`));
+  console.log(readGuide(fromApp));
 }
 
 // A path as it can be pasted into a shell: quoted when it has a space or any other special character.
