@@ -631,18 +631,19 @@ function workspaceRoot(pj) {
 // package manager runs (Yarn 2+ and --ignore-scripts run no prebuild); an own prebuild is kept. A build that already
 // runs the check is left as it is, and so are the other build* scripts, which init names.
 // `check && a; b` runs b when the check fails, and so do `||`, a lone `&` and a line break: a build that has one goes
-// in ( ), so the check gates all of it.
+// in ( ), so the check gates all of it. create puts its own check (--build) in front of a build it keeps the same way.
 const UNGATED = /;|\|\||(?<![&>])&(?![&>])|\n/;
+const gated = (check, b) => ({ build: `${check} && ${UNGATED.test(b) ? `(${b})` : b}`, grouped: UNGATED.test(b) });
 // The lines init prints about it, and whether npm run build runs the check now.
 function wireBuild(scripts) {
   const b = scriptText(scripts.build);
   const lines = [];
   if (!b.trim()) lines.push("kleros-ui: no build script here, so no build runs ui:check");
   else if (!UI_CHECK.test(b)) {
-    const group = UNGATED.test(b);
-    scripts.build = `kleros-ui check && ${group ? `(${b})` : b}`;
+    const g = gated("kleros-ui check", b);
+    scripts.build = g.build;
     lines.push('kleros-ui: put "kleros-ui check && " in front of your build script, so npm run build runs ui:check first');
-    if (group) lines.push("kleros-ui: your build script is in ( ) now, so every command in it waits for ui:check");
+    if (g.grouped) lines.push("kleros-ui: your build script is in ( ) now, so every command in it waits for ui:check");
   }
   const others = Object.keys(scripts).filter((k) => /^build./.test(k) && !UI_CHECK.test(scriptText(scripts[k])));
   if (others.length) lines.push(`kleros-ui: left ${others.join(", ")} as ${others.length > 1 ? "they are; they do" : "it is; it does"} not run ui:check`);
@@ -1003,21 +1004,17 @@ function create({ dir: target, lib, install }) {
     pj.scripts = { ...starter.scripts, ...ownScripts };
     for (const [name, cmd] of Object.entries(starter.scripts || {}))
       if (ownScripts[name] !== undefined && ownScripts[name] !== cmd) keptScripts.push(`${name} (the starter's is ${cmd})`);
-    // The starter's build runs `kleros-ui check --build` first. An app's own build is kept, so the check goes in a
-    // prebuild, which npm, pnpm, Yarn 1 and bun run before `build` (Yarn 2+ and --ignore-scripts do not). An app's own
-    // prebuild is kept too, and then nothing runs the check at build time: create says so. Only the --build check
-    // counts (plain `kleros-ui check` or ui:check honours the baseline), and a script that is not a string is no
-    // script.
+    // The starter's build runs `kleros-ui check --build` first. An app's own build is kept, with the same check in
+    // front of it, as init puts its own (wireBuild): every package manager runs build itself, and Yarn 2+ and
+    // --ignore-scripts run no prebuild. An own prebuild is kept. Only the --build check counts (plain `kleros-ui check`
+    // or ui:check honours the baseline): a build or prebuild that already runs it is left as it is. A script that is
+    // not a string is no script.
     if (ownScripts.build !== undefined) {
       const [b, p] = [ownScripts.build, ownScripts.prebuild].map(scriptText);
       if (!BUILD_CHECK.test(b) && !BUILD_CHECK.test(p)) {
-        if (ownScripts.prebuild === undefined) {
-          pj.scripts.prebuild = "kleros-ui check --build";
-          buildNote = "kleros-ui: kept your build script and added \"prebuild\": \"kleros-ui check --build\", so npm run build runs the checks first (npm, pnpm and Yarn 1 run a prebuild; Yarn 2+ and --ignore-scripts skip it)";
-        } else if (UI_CHECK.test(b) || UI_CHECK.test(p))
-          buildNote = `kleros-ui: kept your build and prebuild scripts. They run ui:check, which skips what kleros-ui-baseline.json lists; for the checks with no baseline, put "kleros-ui check --build && " in front of your prebuild (${p})`;
-        else
-          buildNote = `kleros-ui: kept your build and prebuild scripts, so npm run build does not run the checks. Put "kleros-ui check --build && " in front of your prebuild (${p}), or run npm run ui:check before each build`;
+        const g = gated("kleros-ui check --build", b);
+        pj.scripts.build = g.build;
+        buildNote = `kleros-ui: kept your build script and put "kleros-ui check --build && " in front of it, so npm run build runs the checks first${g.grouped ? "; it is in ( ) now, so every command in it waits for the checks" : ""}`;
       }
     }
     const has = (name) => old.dependencies?.[name] ?? old.devDependencies?.[name];
@@ -1097,14 +1094,10 @@ function create({ dir: target, lib, install }) {
   if (cd) console.log(`  cd ${shellQuote(cd)}`);
   if (!install) console.log("  npm install");
   console.log("  npm run ui:check   tsc, the look lint, the app's CSS and the component registry: the definition of done");
-  const [sb, sp] = [pj.scripts.build, pj.scripts.prebuild].map(scriptText);
-  const how = BUILD_CHECK.test(sb)
+  // A kept build runs the check itself (its own, or the one put in front above), or the app's own prebuild does.
+  const how = BUILD_CHECK.test(scriptText(pj.scripts.build))
     ? ", which runs kleros-ui check --build"
-    : BUILD_CHECK.test(sp)
-      ? ", with kleros-ui check --build in its prebuild"
-      : UI_CHECK.test(sb) || UI_CHECK.test(sp)
-        ? ", which runs ui:check (the baseline applies)"
-        : ", which does not run the checks";
+    : ", with kleros-ui check --build in its prebuild, which Yarn 2+ and --ignore-scripts skip";
   console.log(
     pj.scripts.build === starter.scripts.build
       ? "  npm run build      runs kleros-ui check --build first"
@@ -3092,8 +3085,8 @@ async function setupProblems(notes = [], held = false) {
       notes.push(`${CONFIG}: ${x.name} has no intent words, so the next lookup cannot find it by what it does. Add what someone would search for to its "intent" array, e.g. ["period badge", "status chip"] (${NPX} new <Name> --intent "words" writes them)`);
   return problems;
 }
-// `--build` is what the starter's build runs first (`kleros-ui check --build && vite build`; create adds it as a
-// prebuild when it keeps an app's own build). The same checks, with two differences:
+// `--build` is what the starter's build runs first (`kleros-ui check --build && vite build`; create puts it in front
+// of an app's own build when it keeps one). The same checks, with two differences:
 // - an agent block that only needs `sync` (a library upgrade), or no agent block at all (a build context without
 //   AGENTS.md, such as a Docker image that leaves out *.md), is a note, not a failure;
 // - no baseline applies: lint, tsc and CSS findings all stop the build, so `ui:baseline` cannot switch

@@ -1070,20 +1070,31 @@ fs.writeFileSync(f, JSON.stringify(c, null, 2))' \
 rm -rf "$G"
 
 # 3.11 pilots (G2.5, B56): ui:baseline refuses, records nothing and exits 1 in an app whose build or prebuild runs
-# kleros-ui check --build, which ignores the baseline: create's starter build, and the prebuild create adds beside a
-# folder's own build. So ui:check keeps failing there until the findings are fixed, and init run again there no longer
-# says to run it. In an app init set up (a build with the baseline-honouring kleros-ui check), it records as before.
+# kleros-ui check --build, which ignores the baseline: create's starter build, a folder's own build that create kept,
+# and a prebuild that runs it. So ui:check keeps failing there until the findings are fixed, and init run again there
+# no longer says to run it. In an app init set up (a build with the baseline-honouring kleros-ui check), it records as
+# before.
+# (#133 review) create puts "kleros-ui check --build && " in front of a build it keeps, as init puts its own check, and
+# adds no prebuild (Yarn 2+ runs none): a build with ";" goes in ( ), an own prebuild is kept, and a folder whose
+# prebuild already runs the check is left as it is, with the Yarn caveat in Next steps.
 G=$(mktemp -d -p "$WORK")
-mkdir -p "$G/merged" && echo '{"name":"merged","scripts":{"build":"vite build"}}' > "$G/merged/package.json"
+mkdir -p "$G/merged" "$G/pre" "$G/hand" && echo '{"name":"merged","scripts":{"build":"tsc -b; vite build"}}' > "$G/merged/package.json"
+echo '{"name":"pre","scripts":{"prebuild":"node gen.js","build":"vite build"}}' > "$G/pre/package.json"
+echo '{"name":"hand","scripts":{"prebuild":"kleros-ui check --build","build":"vite build"}}' > "$G/hand/package.json"
 stubs "$G/own"
+KEPT='kleros-ui: kept your build script and put "kleros-ui check --build && " in front of it, so npm run build runs the checks first'
 REFUSE="kleros-ui baseline: this app's build runs kleros-ui check --build (as create wires a new app), which ignores the baseline, so a baseline would make ui:check pass while npm run build still fails. A new app has nothing old to baseline: fix what ui:check lists. Nothing was recorded."
 ONCE='run `npm run ui:baseline` once'
-(cd "$G" && $CREATE app --no-install >/dev/null 2>&1 && (cd merged && $CREATE . --no-install >/dev/null 2>&1) \
-  && node -e 'process.exit(require(process.argv[1]).scripts.prebuild === "kleros-ui check --build" ? 0 : 1)' "$G/merged/package.json" \
-  && for d in app merged; do (cd $d && { $CLI baseline >b.txt 2>&1; [[ $? -eq 1 ]]; } && grep -qxF "$REFUSE" b.txt && [[ ! -e kleros-ui-baseline.json ]]) || exit 1; done \
+(cd "$G" && $CREATE app --no-install >/dev/null 2>&1 && for d in merged pre hand; do (cd $d && $CREATE . --no-install >c.txt 2>&1) || exit 1; done \
+  && (cd merged && [[ "$(scripts)" == '[null,"kleros-ui check --build && (tsc -b; vite build)"]' ]] && grep -qxF "$KEPT; it is in ( ) now, so every command in it waits for the checks" c.txt \
+    && grep -qxF "  npm run build      your own build script, which runs kleros-ui check --build; the starter's is kleros-ui check --build && vite build" c.txt) \
+  && (cd pre && [[ "$(scripts)" == '["node gen.js","kleros-ui check --build && vite build"]' ]] && grep -qxF "$KEPT" c.txt) \
+  && (cd hand && [[ "$(scripts)" == '["kleros-ui check --build","vite build"]' ]] && ! grep -q 'in front of it' c.txt \
+    && grep -q '^  npm run build      your own build script, with kleros-ui check --build in its prebuild, which Yarn 2+ and --ignore-scripts skip; ' c.txt) \
+  && for d in app merged pre hand; do (cd $d && { $CLI baseline >b.txt 2>&1; [[ $? -eq 1 ]]; } && grep -qxF "$REFUSE" b.txt && [[ ! -e kleros-ui-baseline.json ]]) || exit 1; done \
   && (cd app && $CLI init >i.txt 2>&1 && ! grep -qF "$ONCE" i.txt) \
   && cd own && printf '{"name":"own","type":"module","scripts":{"build":"vite build"},"devDependencies":{"tailwindcss":"^4.1.0"}}\n' > package.json && echo '{}' > package-lock.json \
   && $CLI init >i.txt 2>&1 && grep -qF "$ONCE" i.txt && mkdir -p src && cp "$LIB/templates/poc/src/index.css" "$LIB/templates/poc/src/main.tsx" src/ \
   && $CLI baseline >b.txt 2>&1 && [[ -f kleros-ui-baseline.json ]]) \
-  && echo "gate: 3.11 pilots (G2.5): ui:baseline refuses (exit 1, nothing recorded) where the build or prebuild runs kleros-ui check --build (create's starter build and its prebuild beside an own build), and init run again there does not suggest it; an app init set up still records one"
+  && echo "gate: 3.11 pilots (G2.5): create puts kleros-ui check --build in front of a build it keeps (in ( ) when it has a \";\", an own prebuild kept, no prebuild added) and leaves a folder whose prebuild already runs it; ui:baseline refuses (exit 1, nothing recorded) where the build or prebuild runs kleros-ui check --build (create's starter build, a kept build and such a prebuild), and init run again there does not suggest it; an app init set up still records one"
 rm -rf "$G"
