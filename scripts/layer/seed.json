@@ -18,7 +18,7 @@
     [
       "Modal",
       "modal, dialog, popup, overlay, confirm",
-      "isOpen, onOpenChange(open), fluid (sizes to its content; default fixed 328x200); no title prop; a width class sets the dialog's width, with a 1rem phone gutter: className=\"w-full max-w-xl\""
+      "isOpen, onOpenChange(open), fluid (sizes to its content, up to 90dvh and 100vw - 2rem, and scrolls past that: add no max-height or overflow of your own; default fixed 328x200); no title prop; a width class sets the dialog's width, with a 1rem phone gutter: className=\"w-full max-w-xl\""
     ],
     [
       "Tag",

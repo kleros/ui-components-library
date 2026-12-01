@@ -49,7 +49,7 @@
         "overlay",
         "confirm"
       ],
-      "props": "isOpen, onOpenChange(open), fluid (sizes to its content; default fixed 328x200); no title prop; a width class sets the dialog's width, with a 1rem phone gutter: className=\"w-full max-w-xl\""
+      "props": "isOpen, onOpenChange(open), fluid (sizes to its content, up to 90dvh and 100vw - 2rem, and scrolls past that: add no max-height or overflow of your own; default fixed 328x200); no title prop; a width class sets the dialog's width, with a 1rem phone gutter: className=\"w-full max-w-xl\""
     },
     {
       "name": "Tag",
@@ -877,7 +877,7 @@
         "error message",
         "fetch error"
       ],
-      "description": "Error block for a failed load: core `AlertMessage` plus an optional Retry button."
+      "description": "Error block for a failed load: core `AlertMessage` plus an optional Retry button; it is a live region (role alert): add no live region around it."
     },
     {
       "name": "QueryState",
@@ -895,7 +895,7 @@
         "wagmi",
         "async state"
       ],
-      "description": "Handles the loading, error, empty and loaded states of one request in a single place: spread the query (`{...query}`), pass `onRetry={refetch}` and `empty={{ title }}`, and render the data in `{(data) => ...}`."
+      "description": "Handles the loading, error, empty and loaded states of one request in a single place: spread the query (`{...query}`), pass `onRetry={refetch}` and `empty={{ title }}`, and render the data in `{(data) => ...}`; its error state is `ErrorState`, a live region: add no live region (`aria-live`) around a QueryState."
     },
     {
       "name": "StatusBadge",
