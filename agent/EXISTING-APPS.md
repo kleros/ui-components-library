@@ -8,7 +8,9 @@ steps in order, in the app's own folder (`web/` in a monorepo, never the workspa
 2. Tailwind 4.1.17 or later and the lint's Tailwind plugin:
    `npm install -D tailwindcss@^4.1.17 @tailwindcss/vite@^4.1.17 eslint-plugin-better-tailwindcss@^4.10.0`
    (`yarn add -D` in a Yarn workspace). Tailwind 3 or 4.0: move to 4.1.17 or later. An app that had no Tailwind also
-   adds it to its Vite config: `import tailwindcss from "@tailwindcss/vite";` and `tailwindcss()` in `plugins`.
+   adds it to its Vite config: `import tailwindcss from "@tailwindcss/vite";` and `tailwindcss()` in `plugins`. A
+   Next.js app installs `@tailwindcss/postcss@^4.1.17` in place of `@tailwindcss/vite` and adds `postcss.config.mjs`:
+   `export default { plugins: { "@tailwindcss/postcss": {} } };`.
 3. Create `src/index.css` with the starter's four lines when the app has no Tailwind entry (a CSS file with
    `@import "tailwindcss"`); otherwise give that entry the same four. `@source` is the library's folder as seen from
    the file: `../node_modules/...` in a single package, `../../node_modules/...` from `web/src` in a workspace that
@@ -34,7 +36,8 @@ steps in order, in the app's own folder (`web/` in a monorepo, never the workspa
 
 ## Also
 - Old CSS and styled-components code stay until a ticket is about that file.
-- After a library update: `npx -p @kleros/ui-components-library kleros-ui sync`, then `npm run ui:baseline` once.
+- After a library update: `npx -p @kleros/ui-components-library kleros-ui sync`, then `npm run ui:baseline` once, on a
+  branch with no other UI changes.
 - TypeScript: the starter uses `"moduleResolution": "bundler"`. With `"node"`, set `"esModuleInterop": true`. `node16`
   and `nodenext` are not supported. On TS2550 for `.at()` or `.replaceAll()`, set
   `"target": "es2022", "lib": ["dom", "es2022"]`.
