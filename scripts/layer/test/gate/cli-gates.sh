@@ -937,7 +937,7 @@ echo '{"name":"wired","type":"module","scripts":{"build":"npm run ui:check && vi
 echo '{"name":"none","type":"module","scripts":{}}' > "$G/none/package.json"
 for d in npm pre wired; do echo '{}' > "$G/$d/package-lock.json"; done
 scripts() { node -e 'const s = require(process.argv[1]).scripts; console.log(JSON.stringify([s.prebuild ?? null, s.build ?? null]))' "$PWD/package.json"; }
-twice() { $CLI init >i1.txt 2>&1 && B=$(md5sum < package.json) && $CLI init >i2.txt 2>&1 && [[ "$(md5sum < package.json)" == "$B" ]]; }
+twice() { $CLI init >i1.txt 2>&1 && B=$(sha256sum < package.json) && $CLI init >i2.txt 2>&1 && [[ "$(sha256sum < package.json)" == "$B" ]]; }
 UNTIL='; until ui:check passes, npm run build stops at it (.*agent/EXISTING-APPS\.md has the setup steps)$'
 PUT='kleros-ui: put "kleros-ui check && " in front of your build script, so npm run build runs ui:check first'
 (cd "$G/npm" && twice && [[ "$(scripts)" == '[null,"kleros-ui check && tsc --noEmit && vite build"]' ]] && grep -qxF "$PUT" i1.txt \
