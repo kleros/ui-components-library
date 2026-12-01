@@ -12,7 +12,8 @@ steps in order, in the app's own folder (`web/` in a monorepo, never the workspa
    Next.js app installs `@tailwindcss/postcss@^4.1.17` in place of `@tailwindcss/vite` and adds `postcss.config.mjs`:
    `export default { plugins: { "@tailwindcss/postcss": {} } };`.
 3. Create `src/index.css` with the starter's four lines when the app has no Tailwind entry (a CSS file with
-   `@import "tailwindcss"`); otherwise give that entry the same four. `@source` is the library's folder as seen from
+   `@import "tailwindcss"`); otherwise give that entry the same four. In an app with no `src/` folder, create it
+   beside the app's own CSS (`styles/index.css`), not in a new `src/`. `@source` is the library's folder as seen from
    the file: `../node_modules/...` in a single package, `../../node_modules/...` from `web/src` in a workspace that
    hoists the library (Court).
    ```css
