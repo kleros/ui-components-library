@@ -3022,9 +3022,8 @@ function componentProblems(c, problems, scaffold) {
   }
 }
 const scaffoldKey = (file, check) => `${toPosix(file)}|${check}`;
-// `held`: what the baseline holds of those four. null holds none (no baseline, --build, or a build that ignores the
-// baseline). Else { all, counts }: `all` holds every one (a baseline recorded before ui:baseline wrote "scaffold"),
-// and `counts` are its "scaffold" counts.
+// `held`: the baseline's "scaffold" counts of those four. null holds none (no baseline, --build, or a build that
+// ignores the baseline), and so does a baseline with no "scaffold" list.
 async function setupProblems(notes = [], held = null) {
   const c = config();
   const problems = [];
@@ -3094,18 +3093,12 @@ async function setupProblems(notes = [], held = null) {
     if (sameMajor && tailwind && staleTailwindStep()) problems.push(`AGENTS.md block still says this app has no Tailwind: run ${NPX} sync`);
   }
   // A finding the baseline holds is a note; one it does not hold, or holds fewer of, fails.
-  let noted = false;
   componentProblems(c, problems, (file, check, n, text) => {
-    const had = held?.all ? n : (held?.counts[scaffoldKey(file, check)] ?? 0);
+    const had = held?.[scaffoldKey(file, check)] ?? 0;
     if (n > had) return problems.push(had ? `${text} (${BASELINE} holds ${had})` : text);
     notes.push(text);
     heldScaffold += n;
-    noted = true;
   });
-  if (noted && held?.all)
-    notes.push(
-      `${BASELINE} was recorded before ui:baseline listed a local component's missing prop JSDoc, <QueryState>, <Form> or folder, so each of those is a note, on a new component too. Run npm run ui:baseline once: check then fails on new ones`,
-    );
   // An entry with no intent words is one the next lookup in kleros-ui.json cannot find by what it does.
   // A note, never a failure, under --build too. Entries init recorded as "existing" (Court's) have none and are skipped.
   const hasWords = (v) => (Array.isArray(v) ? v : [v]).some((w) => typeof w === "string" && w.trim());
@@ -3148,11 +3141,10 @@ async function check({ build = false } = {}) {
   const css = cssCounts();
   const okCss = cssCheck(base, css, { build });
   // setupProblems' own notes in both modes, after the --build ones. A baseline holds an init app's existing code, so
-  // the findings it recorded of the scaffold checks added after 3.11.0-beta.1 are notes there (all of them, for a
-  // baseline recorded before it listed them); not under --build (no baseline), nor in an app whose build ignores one
-  // (create's, where ui:baseline refuses).
+  // the findings it recorded of the scaffold checks added after 3.11.0-beta.1 are notes there; not under --build (no
+  // baseline), nor in an app whose build ignores one (create's, where ui:baseline refuses).
   const own = [];
-  const scaffold = base && !buildIgnoresBaseline(readJson("package.json", null)?.scripts) ? { all: !base.scaffold, counts: base.scaffold ?? {} } : null;
+  const scaffold = base && !buildIgnoresBaseline(readJson("package.json", null)?.scripts) ? (base.scaffold ?? {}) : null;
   const all = await setupProblems(own, scaffold);
   const notes = build ? all.filter((p) => BUILD_NOTES.test(p)) : [];
   const problems = all.filter((p) => !notes.includes(p));
