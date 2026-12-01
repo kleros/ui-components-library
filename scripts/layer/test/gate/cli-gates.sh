@@ -354,6 +354,16 @@ stubs "$E"
   && echo "gate: PR #127 review (F4): init records src/global.css, the one stylesheet that imports tailwindcss, as cssEntry in kleros-ui.json and the lint config, and check orders style.css against it; a cssEntry naming a missing file while src/global.css imports tailwindcss fails check"
 rm -rf "$E"
 
+# 1 Dec pilots (N19): in an app set up by hand there is no kleros-ui.json, so the entry check looked for is the
+# starter's, and the setup line says that, not that "cssEntry" in kleros-ui.json names it.
+E2=$(mktemp -d -p "$WORK")
+stubs "$E2"
+(cd "$E2" && printf "$TOOLS\n" e2 > package.json && mkdir src && sed '$d' "$LIB/templates/poc/src/index.css" > src/global.css \
+  && ! $CLI check >o1.txt 2>&1 && [[ ! -e kleros-ui.json ]] && ! grep -q '"cssEntry" in kleros-ui.json is' o1.txt \
+  && grep -qF "setup: there is no kleros-ui.json, so check read the Tailwind entry at src/index.css (the starter's), which does not exist, while src/global.css imports tailwindcss, so check skipped the Tailwind entry's @source, theme import and import order. npx -p @kleros/ui-components-library kleros-ui init writes kleros-ui.json, where \"cssEntry\" names the app's Tailwind entry" o1.txt) \
+  && echo "gate: 1 Dec pilots (N19): with no kleros-ui.json, check's setup line says the Tailwind entry it read is the starter's and that init writes kleros-ui.json, and does not name a cssEntry setting in a file that is not there"
+rm -rf "$E2"
+
 # PR #127 review (F18): in a baselined app, a tsc error with no file position (TS5083: an "extends" naming a missing
 # file) fails check beside the old located error, which tsc still prints; ui:baseline refuses it, says why, and leaves
 # the baseline as it was.
@@ -449,7 +459,7 @@ NOTS="env -u npm_config_package PATH=$K/nots node $LIB/bin/kleros-ui.mjs"
   && ! grep -q 'tsc@2' h.txt && grep -q 'eslint@10\.16\.0' h.txt && ! grep -q 'has no TypeScript' a.txt \
   && (cd js && printf "$TOOLS\n" js > package.json && $CLI init >../i.txt 2>&1) \
   && grep -q '^kleros-ui: this app has no TypeScript (no tsconfig\.json, or typescript is not installed)\. kleros-ui check works on TypeScript apps only: add typescript as a devDependency and a tsconfig\.json\. npm run ui:check fails until they are there\.$' i.txt \
-  && grep -q '^ui:check failed (tsc failed, lint failed, ' e.txt \
+  && [[ "$(grep -hc '^ui:check failed (tsc did not run, lint did not run, ' e.txt g.txt h.txt)" == $'1\n1\n1' ]] \
   && grep -q '^kleros-ui: could not start npx (ENOENT), so eslint did not run' f.txt && grep -q '^kleros-ui baseline: ESLint and tsc failed (above). Nothing was recorded.' f.txt \
   && ! grep -qE 'TypeError|^ +at ' a.txt b.txt c.txt d.txt e.txt f.txt g.txt h.txt i.txt) \
   && echo "gate: PR #127 second review (F8, F12/F13): with a stub npm first in PATH, create runs npm install and then init from the app's installed copy; an install that exits 0 without the library, or exits 1, stops create with its own message, which ends with the line to read agent/AGENTS.md whole; with no npm or npx in PATH, create, check and baseline exit 1 naming the command that did not start, with no stack; the PATH hint is for a missing npx alone, and an npx the system refuses to run (EACCES) is said to be that; with no tsc to run, check says typescript is not installed and that it works on TypeScript apps only, without npm's line about tsc@2.0.4, and init says the same in an app with no tsconfig.json"

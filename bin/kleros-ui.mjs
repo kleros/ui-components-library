@@ -2313,6 +2313,11 @@ const spawnFailed = (cmd, e) => `could not start ${cmd} (${e.code || e.message})
 // status did not start.
 const NO_STDIN = ["ignore", "pipe", "pipe"];
 const started = (r) => !r.error || typeof r.status === "number";
+// The tools that gave no report because they never ran (npx did not start, or found no typescript or eslint to run):
+// check's summary says "did not run" for them, and "failed" for a tool that ran.
+const notRun = new Set();
+// `npx --no` found no package to run, in npm's words.
+const NO_PACKAGE = /npx canceled due to missing packages/;
 // npx as check and baseline run tsc and ESLint: stdout and stderr go to two files in a temp folder and are read back.
 // Under that sandbox a Node child's stdout and stderr reach a file and never a pipe, so through pipes tsc's errors and
 // ESLint's JSON report were lost. With no temp folder to write (a read-only sandbox), pipes.
@@ -2448,6 +2453,7 @@ function lintCounts({ dirs } = {}) {
   const r = npxRun(lint.args, lint.env);
   if (!started(r)) {
     console.error(npxFailed(r.error, "eslint"));
+    notRun.add("lint");
     return null;
   }
   let results;
@@ -2456,6 +2462,7 @@ function lintCounts({ dirs } = {}) {
     if (!Array.isArray(results)) throw new Error("not a list of results");
   } catch {
     process.stderr.write(r.stderr || r.stdout || "eslint printed no JSON report\n");
+    if (NO_PACKAGE.test(r.stderr)) notRun.add("lint");
     return null;
   }
   const counts = {};
@@ -2524,6 +2531,7 @@ function tscCounts() {
   const r = npxRun(["--no", "--", "tsc", "--noEmit", "--pretty", "false", "-p", tsProject()]);
   if (!started(r)) {
     console.error(npxFailed(r.error, "tsc"));
+    notRun.add("tsc");
     return null;
   }
   const counts = {};
@@ -2555,9 +2563,12 @@ function tscCounts() {
     const out = r.stderr || r.stdout || "";
     // `npx --no` found no tsc to run. Offline, npx fails on the registry instead, so an app with no typescript in any
     // node_modules above it gets the line too, after npx's own output.
-    const noTsc = /npx canceled due to missing packages/.test(out);
+    const noTsc = NO_PACKAGE.test(out);
     if (!noTsc) process.stderr.write(out || "tsc failed\n");
-    if (noTsc || !packageDir("typescript")) console.error(`kleros-ui: typescript is not installed here, so tsc did not run. ${TS_ONLY}.`);
+    if (noTsc || !packageDir("typescript")) {
+      console.error(`kleros-ui: typescript is not installed here, so tsc did not run. ${TS_ONLY}.`);
+      notRun.add("tsc");
+    }
     return null;
   }
   return { counts, messages };
@@ -3001,9 +3012,15 @@ async function setupProblems(notes = [], held = false) {
     const tw = css !== null && reachesTailwind(entry);
     if (!tw) {
       const others = tailwindEntries().filter((f) => f !== appPath(entry));
+      const state = css === null ? "does not exist" : "does not import tailwindcss";
+      const have = `${others.join(", ")} ${others.length > 1 ? "import" : "imports"}`;
+      const skipped = "so check skipped the Tailwind entry's @source, theme import and import order";
+      // With no kleros-ui.json the entry is the starter's, not a setting the app made (1 Dec pilots, N19).
       if (others.length)
         problems.push(
-          `"cssEntry" in ${CONFIG} is ${entry}, which ${css === null ? "does not exist" : "does not import tailwindcss"}, while ${others.join(", ")} ${others.length > 1 ? "import" : "imports"} it, so check skipped the Tailwind entry's @source, theme import and import order. Set "cssEntry" in ${CONFIG} to the app's Tailwind entry, then run ${NPX} init again, which sets it in the cssEntry the lint config passes to klerosUI() too`,
+          existsSync(CONFIG)
+            ? `"cssEntry" in ${CONFIG} is ${entry}, which ${state}, while ${have} it, ${skipped}. Set "cssEntry" in ${CONFIG} to the app's Tailwind entry, then run ${NPX} init again, which sets it in the cssEntry the lint config passes to klerosUI() too`
+            : `there is no ${CONFIG}, so check read the Tailwind entry at ${entry} (the starter's), which ${state}, while ${have} tailwindcss, ${skipped}. ${NPX} init writes ${CONFIG}, where "cssEntry" names the app's Tailwind entry`,
         );
     }
     problems.push(...(await sourceProblems(notes)));
@@ -3114,9 +3131,9 @@ async function check({ build = false } = {}) {
   for (const p of notes) console.log(`note: ${p}`);
   for (const p of problems) console.log(`setup: ${p}`);
   const ok = okTsc && okLint && okCss && !problems.length;
-  const state = (x) => (x ? "ok" : "failed");
+  const state = (x, tool) => (x ? "ok" : notRun.has(tool) ? "did not run" : "failed");
   const name = build ? "kleros-ui check --build" : "ui:check";
-  console.log(ok ? `${name} passed` : `${name} failed (tsc ${state(okTsc)}, lint ${state(okLint)}, css ${state(okCss)}, setup ${problems.length} problem(s))`);
+  console.log(ok ? `${name} passed` : `${name} failed (tsc ${state(okTsc, "tsc")}, lint ${state(okLint, "lint")}, css ${state(okCss)}, setup ${problems.length} problem(s))`);
   // After a pass, what ran and what it cannot see; after a failure, the total per check (a parse error counts as a
   // lint error; a tool that gave no report, said above, has no count).
   const count = (label, word, more = 0) => `${label} ${label in fresh ? plural(fresh[label] + more, `new ${word}`) : "not counted (above)"}`;
