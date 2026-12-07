@@ -4,7 +4,9 @@ For an app that already exists; a new app comes from `create`. The rules in `age
 steps in order, in the app's own folder (`web/` in a monorepo, never the workspace root).
 
 1. `npx -p @kleros/ui-components-library kleros-ui init`. From here the app's build runs `ui:check` first and stops
-   until it passes. Add `npm run ui:check` as a CI step for any other `build*` script init names.
+   until it passes. Add `npm run ui:check` as a CI step for any other `build*` script init names. An app whose source
+   imports generated code (GraphQL or contract codegen): put its generator in front of the check in `build`
+   (`npm run generate && kleros-ui check && ...`), and run it before `ui:check` and `ui:baseline`.
 2. Tailwind 4.1.17 or later and the lint's Tailwind plugin:
    `npm install -D tailwindcss@^4.1.17 @tailwindcss/vite@^4.1.17 eslint-plugin-better-tailwindcss@^4.10.0`
    (`yarn add -D` in a Yarn workspace). Tailwind 3 or 4.0: move to 4.1.17 or later. An app that had no Tailwind also

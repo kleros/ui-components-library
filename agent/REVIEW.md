@@ -6,7 +6,7 @@ branch with `main`: use the pull request's base branch if it is another.
 ## 1. The setup was made by `create` or `init`, not by hand
 - `package.json` has `"ui:check": "kleros-ui check"` and `"ui:baseline": "kleros-ui baseline"`, and its build runs the
   check first: `kleros-ui check --build && ` in front of the build in an app `create` made, `kleros-ui check && ` in
-  front of the build in an app `init` set up.
+  front of the build in an app `init` set up (after its code generator, if it has one).
 - `kleros-ui.json` is at the app root, with `cssEntry` and `components` (and `theme` when the app has a theme).
 - The lint config: an existing app keeps its own `eslint.config.*`, with init's `kleros-ui.eslint.config.mjs` (`.mts` for a TypeScript config) beside it. In an app `create` made, the `eslint.config.*` starts with `// Managed by kleros-ui init:`.
 - The JS entry imports `@kleros/ui-components-library/style.css` first, then the Tailwind entry.
