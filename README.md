@@ -117,7 +117,7 @@ Run the CLI commands as `npx -p @kleros/ui-components-library kleros-ui <command
 - [agent/CATALOG.md](agent/CATALOG.md): every component, the kit and the known gaps.
 - [agent/LOOK.md](agent/LOOK.md): which token goes where.
 - [agent/REVIEW.md](agent/REVIEW.md): the checklist for reviewing a pull request.
-- [CONTRIBUTING.md](CONTRIBUTING.md): working on this library, tests, visual regression and publishing.
+- [CONTRIBUTING.md](https://github.com/kleros/ui-components-library/blob/main/CONTRIBUTING.md): working on this library, tests, visual regression and publishing.
 - [CHANGELOG.md](CHANGELOG.md)
 
 ## License

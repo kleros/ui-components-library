@@ -179,7 +179,10 @@ grep -q "kleros-ui create" "$LIB/README.md" && grep -q "npx -p @kleros/ui-compon
   && node -e 'const p = require(process.argv[1]); if (["react", "react-dom", "react-is"].some((k) => k in (p.dependencies || {}) || !(k in p.peerDependencies)) || "prepare" in (p.scripts || {})) process.exit(1)' "$LIB/package.json" \
   && node -e 'const p = require(process.argv[1]).peerDependencies; process.exit(["tailwindcss", "@tailwindcss/postcss"].every((k) => p[k] === "^4.0.11") ? 0 : 1)' "$LIB/package.json" \
   && grep -qF 'Tailwind CSS 4: `^4.0.11` for the components, 4.1.17 or later for the kit and the lint preset' "$LIB/README.md" \
-  && echo "gate: README leads with create from the starter and names init, the agent guide and React 18; React is a peer only; the Tailwind peers stay ^4.0.11 (no break for core-only apps) and the README names the kit's 4.1.17 floor; no prepare script"
+  && (cd "$LIB" && grep -oE '\]\([^)#]+\)' README.md | sed 's/^](//; s/)$//' | grep -vE '^[a-z]+:' > "$WORK/readme-links.txt" \
+    && [[ -s "$WORK/readme-links.txt" ]] && while read -r f; do [[ -e "$f" ]] || exit 1; done < "$WORK/readme-links.txt") \
+  && echo "gate: README leads with create from the starter and names init, the agent guide and React 18; React is a peer only; the Tailwind peers stay ^4.0.11 (no break for core-only apps) and the README names the kit's 4.1.17 floor; no prepare script; each relative link in the README is a file in the pack"
+rm -f "$WORK/readme-links.txt"
 # d.10: D33, D31, the starter's prebuild, and no install or prepare script in the pack.
 # d.11 (T6): D34's text is now the theme file: Theme usage sets token values only there, in @layer base, through
 # npx -p @kleros/ui-components-library kleros-ui theme (still no bare "Override them like this"), and Setup 1b's entry is the four lines plus the theme
