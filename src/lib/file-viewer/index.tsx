@@ -57,12 +57,15 @@ interface FileViewerProps {
    *   `application/octet-stream` files, shown by sending the file's URL to
    *   Microsoft's viewer (view.officeapps.live.com); the file must be public.
    * - `csv`: a table.
-   * - `video`: mp4, QuickTime and AVI files in a `<video>`.
+   *
+   * PDF, images, video (mp4, QuickTime and AVI), Markdown and plain text are
+   * always on.
    */
-  allow?: readonly ("html" | "office" | "csv" | "video")[];
+  allow?: readonly ("html" | "office" | "csv")[];
 }
 
-// On by default: PDF, images (SVG through `<img>`), Markdown (text/markdown,
+// On by default: PDF, images (SVG through `<img>`), video (mp4, QuickTime and
+// AVI in a `<video controls>` that does not autoplay), Markdown (text/markdown,
 // and text/plain unless named .txt) and plain text (text/plain named .txt).
 const DEFAULT_RENDERERS = [
   PDFRenderer,
@@ -73,6 +76,7 @@ const DEFAULT_RENDERERS = [
   BMPRenderer,
   TIFFRenderer,
   SvgDocRenderer,
+  VideoRenderer,
   MarkdownDocRenderer,
 ];
 
@@ -80,7 +84,6 @@ const OPT_IN_RENDERERS = {
   html: HTMLRenderer,
   office: MSDocRenderer,
   csv: CSVRenderer,
-  video: VideoRenderer,
 };
 
 const SAFE_URL_SCHEMES = new Set(["http:", "https:", "blob:", "data:"]);
@@ -204,10 +207,10 @@ const NoRendererFallback = ({
 );
 
 /**
- * Displays a file from a URL inside the application: PDFs, images, Markdown
- * and plain text, plus HTML, Office, CSV and video files named in `allow`. A
- * `text/plain` file renders as Markdown unless its `fileName` or URL path ends
- * in `.txt`.
+ * Displays a file from a URL inside the application: PDFs, images, video,
+ * Markdown and plain text, plus HTML, Office and CSV files named in `allow`.
+ * A `text/plain` file renders as Markdown unless its `fileName` or URL path
+ * ends in `.txt`.
  *
  * Security: rejects `javascript:`, `vbscript:`, `file:`, and other unlisted
  * schemes up front so a hostile `url` can't deliver code execution through

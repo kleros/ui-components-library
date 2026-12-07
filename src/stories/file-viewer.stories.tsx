@@ -176,14 +176,14 @@ export const FileViewer: Story = {
           "#pdf-zoom-in, #pdf-zoom-out, #pdf-zoom-reset, #pdf-toggle-pagination",
         reason:
           "Dependency defect: react-doc-viewer's PDF controls are icon-only buttons with no accessible name.",
-        source: "src/lib/file-viewer/index.tsx:208",
+        source: "src/lib/file-viewer/index.tsx:269",
       },
       {
         rule: "color-contrast",
         selector: "#pdf-page-info",
         reason:
           "Dependency defect: react-doc-viewer's grey #999999 page counter is 2.8:1 on white.",
-        source: "src/lib/file-viewer/index.tsx:208",
+        source: "src/lib/file-viewer/index.tsx:269",
         themes: ["light"],
       },
     ),
@@ -232,7 +232,7 @@ export const Image: Story = {
     selector: "#image-img",
     reason:
       "Dependency defect: react-doc-viewer's image renderer sets no alt attribute.",
-    source: "src/lib/file-viewer/index.tsx:208",
+    source: "src/lib/file-viewer/index.tsx:269",
   }),
   args: {
     themeUI: "light",

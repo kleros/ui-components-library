@@ -1,6 +1,6 @@
 /**
- * FileViewer with untrusted files: Markdown links and images, plain text, and
- * the renderers that are off unless `allow` names them.
+ * FileViewer with untrusted files: Markdown links and images, plain text, video,
+ * and the renderers that are off unless `allow` names them.
  *
  * No external network: every file is a fetch stub with an explicit
  * Content-Type (the doc viewer types a file by its HEAD response), remote
@@ -412,7 +412,6 @@ describe("FileViewer, renderers off by default", () => {
     // the Office renderer also claims octet-stream, a common gateway type
     { file: "blob.bin", body: "bytes", type: "application/octet-stream" },
     { file: "data.csv", body: "name,amount\nalice,1\n", type: "text/csv" },
-    { file: "clip.mp4", body: "not-a-real-mp4", type: "video/mp4" },
   ];
 
   it.each(types)(
@@ -424,6 +423,31 @@ describe("FileViewer, renderers off by default", () => {
 
       expect(container.textContent).toContain(FALLBACK);
       expect(container.querySelector("iframe, table, video")).toBeNull();
+    },
+  );
+});
+
+describe("FileViewer, video", () => {
+  // The doc viewer's video renderer: mp4, QuickTime and AVI.
+  it.each(["video/mp4", "video/quicktime", "video/x-msvideo"])(
+    "plays a bare URL served as %s with no props",
+    async (type) => {
+      const url = serve("ipfs/QmVideo", "not-a-real-video", type);
+      const container = await renderSettled(<FileViewer url={url} />);
+      const video = container.querySelector<HTMLVideoElement>(
+        "#video-renderer video",
+      );
+
+      expect(container.textContent).not.toContain(FALLBACK);
+      expect(video).not.toBeNull();
+      // a player with controls that waits for the user: no autoplay, no loop
+      expect(Array.from(video?.attributes ?? [], (a) => a.name).sort()).toEqual(
+        ["class", "controls", "src"],
+      );
+      expect(video?.getAttribute("src")).toBe(url);
+      expect(video?.autoplay).toBe(false);
+      expect(video?.paused).toBe(true);
+      expect(remoteRequests()).toEqual([]);
     },
   );
 });
@@ -499,10 +523,12 @@ describe("FileViewer, allow", () => {
     await expect.poll(() => container.querySelector("table")).not.toBeNull();
   });
 
-  it("video renders a <video>", async () => {
+  it("has no video value: video plays without it", async () => {
+    const url = serve("ipfs/QmVideo", "not-a-real-video", "video/mp4");
     const container = await renderSettled(
       <FileViewer
-        url={serve("clip.mp4", "not-a-real-mp4", "video/mp4")}
+        url={url}
+        // @ts-expect-error -- "video" is not a value of allow: video is always on
         allow={["video"]}
       />,
     );

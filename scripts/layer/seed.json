@@ -158,7 +158,7 @@
     [
       "FileViewer",
       "file viewer, document viewer, pdf preview, attachment",
-      "url, fileName, allow (off by default: \"html\", \"office\", \"csv\", \"video\", for trusted files only; on: PDF, images, SVG, Markdown, plain text), className; the response's Content-Type picks the renderer, not the extension (text/plain renders as Markdown, or as plain text when fileName or the URL path ends in .txt), and a file on another origin needs CORS for HEAD and GET; PDFs load the pdf.js worker from unpkg.com, which a Content-Security-Policy must allow; its code (about 0.9 MB, 240 kB gzipped) loads on first render, with \"Loading file\" in its frame until then and in a server render: don't wrap it in React.lazy"
+      "url, fileName, allow (off by default: \"html\", \"office\", \"csv\", for trusted files only; on: PDF, images, SVG, video, Markdown, plain text), className; the response's Content-Type picks the renderer, not the extension (text/plain renders as Markdown, or as plain text when fileName or the URL path ends in .txt), and a file on another origin needs CORS for HEAD and GET; PDFs load the pdf.js worker from unpkg.com, which a Content-Security-Policy must allow; its code (about 0.9 MB, 240 kB gzipped) loads on first render, with \"Loading file\" in its frame until then and in a server render: don't wrap it in React.lazy"
     ],
     [
       "AlertMessage",
