@@ -221,7 +221,8 @@ export function Band({ children, className, ...props }: Readonly<BandProps>) {
 // leaves no empty "Main" landmark. 0 and "" are content.
 const hasSlot = (slot: React.ReactNode) => slot !== undefined && slot !== null && typeof slot !== "boolean";
 
-export interface AppHeaderProps extends React.HTMLAttributes<HTMLElement> {
+// No children: the header's content is its three slots, and children would not be rendered.
+export interface AppHeaderProps extends Omit<React.HTMLAttributes<HTMLElement>, "children"> {
   /** The app's name or logo, usually a link home. */
   brand?: React.ReactNode;
   /** Links to the app's screens: kit `Link` with `active`, or a router's Link with `linkClass`. Rendered in a `nav` named "Main"; on a phone it wraps under the brand. */
@@ -235,6 +236,7 @@ export interface AppHeaderProps extends React.HTMLAttributes<HTMLElement> {
  * Renders a `header` with a bottom border. Put it above the `Page`, outside it (in App), so a screen that returns its
  * own Page keeps it.
  * A slot that is undefined, null or false renders nothing, so `nav={isSignedIn && links}` leaves no empty nav landmark.
+ * It takes no children: everything goes in `brand`, `nav` or `actions`.
  * @intent app header, site header, top bar, nav bar, navigation, masthead, brand, logo, menu, header with links
  * @example <AppHeader brand="Tidewatch" nav={<Link href="/" active>Home</Link>} actions={<ThemeToggle />} />
  */
