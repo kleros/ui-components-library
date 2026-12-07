@@ -173,6 +173,7 @@ E=$(mktemp -d -p "$WORK")
   && grep -q '"ui:baseline"' package.json) \
   && echo "gate: init in an existing app leaves eslint.config.mjs as it was and writes kleros-ui.eslint.config.mjs, which imports it (no parser warning), and records existing component folders and files"
 rm -rf "$E"
+# CONTRIBUTING.md is not in the pack, so its npm publish step is read from the repo, and only the command's --help runs.
 grep -q "kleros-ui create" "$LIB/README.md" && grep -q "npx -p @kleros/ui-components-library kleros-ui init" "$LIB/README.md" && grep -q "from the starter" "$LIB/README.md" \
   && ! grep -q "node_modules/@kleros/ui-components-library/templates" "$LIB/README.md" && grep -q "agent/AGENTS.md" "$LIB/README.md" \
   && grep -q "React 19 is not supported" "$LIB/README.md" \
@@ -181,7 +182,7 @@ grep -q "kleros-ui create" "$LIB/README.md" && grep -q "npx -p @kleros/ui-compon
   && grep -qF 'Tailwind CSS 4: `^4.0.11` for the components, 4.1.17 or later for the kit and the lint preset' "$LIB/README.md" \
   && (cd "$LIB" && grep -oE '\]\([^)#]+\)' README.md | sed 's/^](//; s/)$//' | grep -vE '^[a-z]+:' > "$WORK/readme-links.txt" \
     && [[ -s "$WORK/readme-links.txt" ]] && while read -r f; do [[ -e "$f" ]] || exit 1; done < "$WORK/readme-links.txt") \
-  && PUBLISH=$(grep -E '^[0-9]+\. npm:' "$REPO/CONTRIBUTING.md" | grep -oE '`yarn [^`]*`' | tail -1 | tr -d '`') && [[ -n "$PUBLISH" ]] \
+  && PUBLISH=$(grep -E '^[0-9]+\. npm:' "$REPO/CONTRIBUTING.md" | grep -oE '`yarn [^`]*`' | tail -1 | tr -d '`') && [[ "$PUBLISH" == "yarn npm publish"* ]] \
   && (cd "$REPO" && ${PUBLISH%% -*} --help >/dev/null 2>&1) \
   && node -e 'const p = require(process.argv[1]); process.exit(!p.name.startsWith("@") || p.publishConfig?.access || / --access public( |$)/.test(process.argv[2]) ? 0 : 1)' "$REPO/package.json" "$PUBLISH" \
   && echo "gate: README leads with create from the starter and names init, the agent guide and React 18; React is a peer only; the Tailwind peers stay ^4.0.11 (no break for core-only apps) and the README names the kit's 4.1.17 floor; no prepare script; each relative link in the README is a file in the pack; CONTRIBUTING.md's npm publish step is a command of the repo's pinned Yarn (its --help exits 0), with --access public for this scoped package"
