@@ -58,7 +58,9 @@ const useInBrowser = () =>
 
 /**
  * Displays a file from a URL inside the application: PDFs, images, Markdown
- * and plain text, plus HTML, Office, CSV and video files named in `allow`.
+ * and plain text, plus HTML, Office, CSV and video files named in `allow`. A
+ * `text/plain` file renders as Markdown unless its `fileName` or URL path ends
+ * in `.txt`.
  *
  * The viewer's code (about 0.9 MB, 240 kB gzipped) loads in the browser on
  * first render, not when the library is imported. Until it arrives, and in a

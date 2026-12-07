@@ -24,7 +24,11 @@ import "@cyntler/react-doc-viewer/dist/index.css";
 interface FileViewerProps {
   /** URL of the file to display. Supports https:, http:, blob:, and data: URIs. */
   url: string;
-  /** Optional file name override (used for download). Useful when the URL path lacks a meaningful filename. */
+  /**
+   * Optional file name override (used for download). Useful when the URL path lacks a meaningful filename.
+   * A `text/plain` file renders as Markdown unless this name or the URL path ends in `.txt` (any case),
+   * which shows it as plain text.
+   */
   fileName?: string;
   /** Override the DocViewer config. Merged shallowly over the defaults. */
   config?: IConfig;
@@ -58,7 +62,8 @@ interface FileViewerProps {
   allow?: readonly ("html" | "office" | "csv" | "video")[];
 }
 
-// On by default: PDF, images (SVG through `<img>`), Markdown and plain text.
+// On by default: PDF, images (SVG through `<img>`), Markdown (text/markdown,
+// and text/plain unless named .txt) and plain text (text/plain named .txt).
 const DEFAULT_RENDERERS = [
   PDFRenderer,
   PNGRenderer,
@@ -200,7 +205,9 @@ const NoRendererFallback = ({
 
 /**
  * Displays a file from a URL inside the application: PDFs, images, Markdown
- * and plain text, plus HTML, Office, CSV and video files named in `allow`.
+ * and plain text, plus HTML, Office, CSV and video files named in `allow`. A
+ * `text/plain` file renders as Markdown unless its `fileName` or URL path ends
+ * in `.txt`.
  *
  * Security: rejects `javascript:`, `vbscript:`, `file:`, and other unlisted
  * schemes up front so a hostile `url` can't deliver code execution through

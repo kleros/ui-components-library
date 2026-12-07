@@ -4,10 +4,11 @@ import ReactMarkdown, { type Components } from "react-markdown";
 
 import { cn } from "../../utils";
 
-// The file is untrusted. Links keep only http, https and mailto (any other URL
-// becomes "" and its link plain text) and open in a new tab. Images are never
-// loaded, so a tracking pixel sends nothing: each shows as a link with its alt
-// text and host.
+// The file is untrusted, and every text/plain file but a .txt one is rendered
+// as Markdown here. Raw HTML shows as its text. Links keep only http, https and
+// mailto (any other URL becomes "" and its link plain text) and open in a new
+// tab. Images are never loaded, so a tracking pixel sends nothing: each shows
+// as a link with its alt text and host.
 const urlTransform = (url: string) =>
   /^(https?|mailto):/i.test(url) ? url : "";
 
@@ -81,12 +82,13 @@ const MarkdownDocRenderer: DocRenderer = ({
     text = fileData;
   }
 
-  // Gateways (Kleros' among them) serve .md as text/plain, so a .md name
-  // stays Markdown; any other text/plain file is shown as plain text.
+  // Gateways (Kleros' among them) serve Markdown as text/plain, often at a URL
+  // with no file name (`/ipfs/<CID>`), so text/plain renders as Markdown. Only
+  // a file whose fileName or URL path ends in .txt is shown as plain text.
   const isPlainText =
     currentDocument.fileType === "text/plain" &&
-    ![currentDocument.fileName, currentDocument.uri.split(/[?#]/)[0]].some(
-      (name) => name && /\.(md|markdown)$/i.test(name),
+    [currentDocument.fileName, currentDocument.uri.split(/[?#]/)[0]].some(
+      (name) => name && /\.txt$/i.test(name),
     );
   if (isPlainText)
     return (

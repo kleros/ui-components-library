@@ -6,6 +6,9 @@
  * Content-Type (the doc viewer types a file by its HEAD response), remote
  * image URLs point at 127.0.0.1:9 (Chromium refuses that port), and the
  * Office iframe src is captured and replaced with about:blank.
+ *
+ * Paths such as `ipfs/QmExample` stand for a gateway URL with no file name,
+ * which a gateway serves as `text/plain; charset=utf-8` when it holds text.
  */
 import React, { useState } from "react";
 import { act, render } from "@testing-library/react";
@@ -82,6 +85,33 @@ const MARKDOWN = [
   "",
 ].join("\n");
 
+// Raw HTML and a javascript: link, as in the stories' malicious-markdown.md.
+const RAW_HTML = [
+  "# Raw HTML fixture",
+  "",
+  "<script>alert('script')</script>",
+  "",
+  `<img src="${REMOTE_IMAGE}" onerror="alert('onerror')">`,
+  "",
+  "[click me](javascript:alert('link'))",
+  "",
+  '<iframe src="https://127.0.0.1:9/frame"></iframe>',
+  "",
+].join("\n");
+
+const GATEWAY_TEXT = "text/plain; charset=utf-8";
+
+// Every text/plain file but a .txt one is Markdown, so each check on untrusted
+// Markdown runs on a .md file and on a URL with no file name.
+const MARKDOWN_SOURCES = [
+  { label: "a .md file", file: "untrusted.md", type: "text/plain" },
+  {
+    label: "a bare text/plain URL",
+    file: "ipfs/QmUntrusted",
+    type: GATEWAY_TEXT,
+  },
+];
+
 describe("FileViewer, Markdown", () => {
   // Kleros' gateway serves .md as text/plain: the file name decides.
   it("renders a .md file served as text/plain as Markdown", async () => {
@@ -92,6 +122,44 @@ describe("FileViewer, Markdown", () => {
     expect(container.querySelector("#md-renderer h1")?.textContent).toBe(
       "Untrusted markdown fixture",
     );
+  });
+
+  // Evidence URLs are often a content id with no file name or extension.
+  it("renders a bare URL served as text/plain as Markdown", async () => {
+    const container = await renderSettled(
+      <FileViewer
+        url={serve(
+          "ipfs/QmExample",
+          "# Evidence heading\n\nSome *emphasis*.",
+          GATEWAY_TEXT,
+        )}
+      />,
+    );
+
+    expect(container.querySelector("#txt-renderer")).toBeNull();
+    expect(container.querySelector("#md-renderer h1")?.textContent).toBe(
+      "Evidence heading",
+    );
+    expect(container.querySelector("#md-renderer em")?.textContent).toBe(
+      "emphasis",
+    );
+  });
+
+  it("renders a bare URL with a .md or .markdown fileName as Markdown", async () => {
+    for (const fileName of ["evidence.md", "evidence.MARKDOWN"]) {
+      const { container, unmount } = render(
+        <FileViewer
+          url={serve("ipfs/QmNamed", "# Named", GATEWAY_TEXT)}
+          fileName={fileName}
+        />,
+      );
+      await settled(container);
+
+      expect(container.querySelector("#md-renderer h1")?.textContent).toBe(
+        "Named",
+      );
+      unmount();
+    }
   });
 
   it("switches from one .md file to another on a mounted viewer", async () => {
@@ -145,25 +213,28 @@ describe("FileViewer, Markdown", () => {
       .toBe("Inline");
   });
 
-  it("keeps a linked image as one link to the link's target", async () => {
-    const container = await renderSettled(
-      <FileViewer
-        url={serve(
-          "badge.md",
-          `[![badge](${REMOTE_IMAGE})](https://example.org/target)`,
-          "text/plain",
-        )}
-      />,
-    );
-    const links = Array.from(
-      container.querySelectorAll<HTMLAnchorElement>("#md-renderer a"),
-    ).map((a) => [a.textContent, a.getAttribute("href")]);
+  it.each(MARKDOWN_SOURCES)(
+    "keeps a linked image as one link to the link's target ($label)",
+    async ({ file, type }) => {
+      const container = await renderSettled(
+        <FileViewer
+          url={serve(
+            file,
+            `[![badge](${REMOTE_IMAGE})](https://example.org/target)`,
+            type,
+          )}
+        />,
+      );
+      const links = Array.from(
+        container.querySelectorAll<HTMLAnchorElement>("#md-renderer a"),
+      ).map((a) => [a.textContent, a.getAttribute("href")]);
 
-    expect(links).toEqual([
-      ["Image: badge (127.0.0.1:9)", "https://example.org/target"],
-    ]);
-    expect(container.querySelectorAll("img")).toHaveLength(0);
-  });
+      expect(links).toEqual([
+        ["Image: badge (127.0.0.1:9)", "https://example.org/target"],
+      ]);
+      expect(container.querySelectorAll("img")).toHaveLength(0);
+    },
+  );
 
   it("renders a file served as text/markdown as Markdown", async () => {
     const container = await renderSettled(
@@ -175,62 +246,95 @@ describe("FileViewer, Markdown", () => {
     );
   });
 
-  it("keeps only http, https and mailto links, opened in a new tab", async () => {
-    const container = await renderSettled(
-      <FileViewer url={serve("links.md", MARKDOWN, "text/plain")} />,
-    );
-    const links = Array.from(
-      container.querySelectorAll<HTMLAnchorElement>("#md-renderer a"),
-    )
-      .filter((a) => a.textContent?.endsWith("link"))
-      .map((a) => ({
-        text: a.textContent,
-        href: a.getAttribute("href"),
-        target: a.getAttribute("target"),
-        rel: a.getAttribute("rel"),
-      }));
+  it.each(MARKDOWN_SOURCES)(
+    "keeps only http, https and mailto links, opened in a new tab ($label)",
+    async ({ file, type }) => {
+      const container = await renderSettled(
+        <FileViewer url={serve(file, MARKDOWN, type)} />,
+      );
+      const links = Array.from(
+        container.querySelectorAll<HTMLAnchorElement>("#md-renderer a"),
+      )
+        .filter((a) => a.textContent?.endsWith("link"))
+        .map((a) => ({
+          text: a.textContent,
+          href: a.getAttribute("href"),
+          target: a.getAttribute("target"),
+          rel: a.getAttribute("rel"),
+        }));
 
-    const newTab = { target: "_blank", rel: "noopener noreferrer" };
-    expect(links).toEqual([
-      { text: "https link", href: "https://evil.example/phish", ...newTab },
-      { text: "http link", href: "http://evil.example/phish", ...newTab },
-      { text: "mailto link", href: "mailto:victim@example.com", ...newTab },
-    ]);
-    // the other links stay as their text
-    for (const text of ["irc link", "xmpp link", "javascript link"])
-      expect(container.textContent).toContain(text);
-    expect(container.textContent).toContain("relative link");
-  });
+      const newTab = { target: "_blank", rel: "noopener noreferrer" };
+      expect(links).toEqual([
+        { text: "https link", href: "https://evil.example/phish", ...newTab },
+        { text: "http link", href: "http://evil.example/phish", ...newTab },
+        { text: "mailto link", href: "mailto:victim@example.com", ...newTab },
+      ]);
+      // the other links stay as their text
+      for (const text of ["irc link", "xmpp link", "javascript link"])
+        expect(container.textContent).toContain(text);
+      expect(container.textContent).toContain("relative link");
+    },
+  );
 
-  it("shows images as a link with the alt text and host, never loads them", async () => {
-    const container = await renderSettled(
-      <FileViewer url={serve("images.md", MARKDOWN, "text/plain")} />,
-    );
-    // give an <img> time to start loading if one was rendered
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    const imageLinks = Array.from(
-      container.querySelectorAll<HTMLAnchorElement>("#md-renderer a"),
-    )
-      .filter((a) => a.textContent?.startsWith("Image"))
-      .map((a) => [a.textContent, a.getAttribute("href"), a.rel, a.target]);
+  it.each(MARKDOWN_SOURCES)(
+    "shows images as a link with the alt text and host, never loads them ($label)",
+    async ({ file, type }) => {
+      const container = await renderSettled(
+        <FileViewer url={serve(file, MARKDOWN, type)} />,
+      );
+      // give an <img> time to start loading if one was rendered
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const imageLinks = Array.from(
+        container.querySelectorAll<HTMLAnchorElement>("#md-renderer a"),
+      )
+        .filter((a) => a.textContent?.startsWith("Image"))
+        .map((a) => [a.textContent, a.getAttribute("href"), a.rel, a.target]);
 
-    expect(container.querySelectorAll("img")).toHaveLength(0);
-    expect(remoteRequests()).not.toContain(REMOTE_IMAGE);
-    expect(imageLinks).toEqual([
-      [
-        "Image: tracking pixel (127.0.0.1:9)",
-        REMOTE_IMAGE,
-        "noopener noreferrer",
-        "_blank",
-      ],
-      [
-        "Image (127.0.0.1:9)",
-        "http://127.0.0.1:9/no-alt.png",
-        "noopener noreferrer",
-        "_blank",
-      ],
-    ]);
-  });
+      expect(container.querySelectorAll("img")).toHaveLength(0);
+      expect(remoteRequests()).not.toContain(REMOTE_IMAGE);
+      expect(imageLinks).toEqual([
+        [
+          "Image: tracking pixel (127.0.0.1:9)",
+          REMOTE_IMAGE,
+          "noopener noreferrer",
+          "_blank",
+        ],
+        [
+          "Image (127.0.0.1:9)",
+          "http://127.0.0.1:9/no-alt.png",
+          "noopener noreferrer",
+          "_blank",
+        ],
+      ]);
+    },
+  );
+
+  it.each(MARKDOWN_SOURCES)(
+    "leaves raw HTML and javascript: links inert ($label)",
+    async ({ file, type }) => {
+      const container = await renderSettled(
+        <FileViewer url={serve(file, RAW_HTML, type)} />,
+      );
+      // give a script, handler or frame time to run or load if one was rendered
+      await new Promise((resolve) => setTimeout(resolve, 300));
+
+      expect(container.querySelector("#md-renderer h1")?.textContent).toBe(
+        "Raw HTML fixture",
+      );
+      expect(
+        container.querySelectorAll(
+          "#proxy-renderer :is(script, iframe, img, embed, object, [onerror])",
+        ),
+      ).toHaveLength(0);
+      const clickMe = Array.from(
+        container.querySelectorAll("#md-renderer p"),
+      ).find((p) => p.textContent === "click me");
+      expect(clickMe?.querySelector("a")).toBeNull();
+      expect(clickMe?.closest("a")).toBeNull();
+      expect(observed.dialogs).toEqual([]);
+      expect(remoteRequests()).toEqual([]);
+    },
+  );
 });
 
 describe("FileViewer, plain text", () => {
@@ -242,7 +346,7 @@ describe("FileViewer, plain text", () => {
     "x".repeat(400),
   ].join("\n");
 
-  it("shows text/plain as escaped text with its line breaks, wrapped", async () => {
+  it("shows a .txt file as escaped text with its line breaks, wrapped", async () => {
     const container = await renderSettled(
       <div style={{ width: 400 }}>
         <FileViewer url={serve("notes.txt", TEXT, "text/plain")} />
@@ -263,6 +367,38 @@ describe("FileViewer, plain text", () => {
     expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth);
     expect(remoteRequests()).not.toContain(REMOTE_IMAGE);
   });
+
+  // A .txt name, from fileName or the URL path, in any case.
+  it.each([
+    {
+      label: "fileName notes.txt",
+      file: "ipfs/QmNotes",
+      fileName: "notes.txt",
+    },
+    {
+      label: "fileName NOTES.TXT",
+      file: "ipfs/QmNotes",
+      fileName: "NOTES.TXT",
+    },
+    { label: "a URL path ending .txt before ?", file: "notes.txt?download=1" },
+    {
+      label: "a URL path ending .TXT before #",
+      file: "ipfs/QmNotes/NOTES.TXT#top",
+    },
+  ])(
+    "shows text/plain as plain text for $label",
+    async ({ file, fileName }) => {
+      const container = await renderSettled(
+        <FileViewer
+          url={serve(file, TEXT, GATEWAY_TEXT)}
+          fileName={fileName}
+        />,
+      );
+
+      expect(container.querySelector("#md-renderer")).toBeNull();
+      expect(container.querySelector("#txt-renderer")?.textContent).toBe(TEXT);
+    },
+  );
 });
 
 describe("FileViewer, renderers off by default", () => {

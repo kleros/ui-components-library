@@ -567,7 +567,7 @@ const failedResponseStory = (
     await expect(observed.requests.some((url) => url.endsWith(fileName))).toBe(
       true,
     );
-    // The body renders as plain text: 2026-10-09-ui-components-library-file-viewer-http-error-body.
+    // The body (text/plain) renders as Markdown: 2026-10-09-ui-components-library-file-viewer-http-error-body.
     await expect(canvasElement.querySelector("canvas, img")).toBeNull();
     await expectOnlyLocalRequests();
   },
@@ -695,6 +695,39 @@ export const MaliciousSvgFile: Story = {
   },
 };
 
+const MALICIOUS_MARKDOWN_URL = "./fixtures/malicious-markdown.md";
+
+/** The malicious Markdown fixture rendered as Markdown, with nothing run,
+ * loaded or linked that should not be. */
+const expectMaliciousMarkdownInert: Story["play"] = async ({
+  canvasElement,
+}) => {
+  const canvas = within(canvasElement);
+  await expect(
+    await canvas.findByRole(
+      "heading",
+      { name: "Malicious markdown fixture" },
+      LOAD,
+    ),
+  ).toBeVisible();
+  await expect(canvasElement.querySelector("#md-renderer h1")).not.toBeNull();
+  await expect(
+    canvasElement.querySelector("script, iframe, embed, object, [onerror]"),
+  ).toBeNull();
+  await expect(canvas.getByText("click me").closest("a")).toBeNull();
+  await expect(canvasElement.querySelector("img")).toBeNull();
+  const image = canvas.getByRole("link", {
+    name: "Image: tracking pixel (evil.example)",
+  });
+  await expect(image.getAttribute("href")).toBe(
+    "https://evil.example/pixel.png",
+  );
+  await expect(image.getAttribute("rel")).toBe("noopener noreferrer");
+  await expect(image.getAttribute("target")).toBe("_blank");
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  await expectOnlyLocalRequests();
+};
+
 /** Markdown with `<script>`, event-handler HTML, a `javascript:` link, an
  * iframe and a remote image. None of it may execute or reach the network: the
  * link stays text and the image shows as a link. */
@@ -703,29 +736,31 @@ export const MaliciousMarkdownFile: Story = {
     themeUI: "light",
     backgroundUI: "light",
     className: "w-[800px]",
-    url: "./fixtures/malicious-markdown.md",
+    url: MALICIOUS_MARKDOWN_URL,
     fileName: "malicious-markdown.md",
   },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(
-      await canvas.findByText("Malicious markdown fixture", {}, LOAD),
-    ).toBeVisible();
-    await expect(
-      canvasElement.querySelector("script, iframe, embed, object, [onerror]"),
-    ).toBeNull();
-    await expect(canvas.getByText("click me").closest("a")).toBeNull();
-    await expect(canvasElement.querySelector("img")).toBeNull();
-    const image = canvas.getByRole("link", {
-      name: "Image: tracking pixel (evil.example)",
+  play: expectMaliciousMarkdownInert,
+};
+
+/** The same file at a URL with no file name, served as `text/plain` as an IPFS
+ * gateway serves it. Every `text/plain` file not named `.txt` renders as
+ * Markdown, with the same guarantees. */
+export const MaliciousMarkdownWithoutFileName: Story = {
+  beforeEach: () => {
+    observed.stubs.set("ipfs/QmMaliciousMarkdown", async () => {
+      const source = await (await fetch(MALICIOUS_MARKDOWN_URL)).text();
+      return new Response(source, {
+        headers: { "content-type": "text/plain; charset=utf-8" },
+      });
     });
-    await expect(image.getAttribute("href")).toBe(
-      "https://evil.example/pixel.png",
-    );
-    await expect(image.getAttribute("rel")).toBe("noopener noreferrer");
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    await expectOnlyLocalRequests();
   },
+  args: {
+    themeUI: "light",
+    backgroundUI: "light",
+    className: "w-[800px]",
+    url: "./ipfs/QmMaliciousMarkdown",
+  },
+  play: expectMaliciousMarkdownInert,
 };
 
 /** The observer itself: anything off-origin must be classified as remote. */
