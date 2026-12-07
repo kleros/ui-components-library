@@ -60,11 +60,13 @@ export const CompactPagination: Story = {
     const next = canvas.getByRole("button", { name: "Next page" });
 
     await step("on the first page 'previous' is disabled", async () => {
-      await expect(previous).toBeDisabled();
+      // aria-disabled, not the disabled attribute, so it keeps focus
+      await expect(previous).toHaveAttribute("aria-disabled", "true");
+      await expect(previous).not.toHaveAttribute("disabled");
       await expect(previous).toHaveClass(
         "[&>svg]:fill-klerosUIComponentsStroke",
       );
-      await expect(next).toBeEnabled();
+      await expect(next).not.toHaveAttribute("aria-disabled");
       await expect(next).toHaveClass(
         "[&>svg]:fill-klerosUIComponentsPrimaryBlue",
       );
@@ -75,6 +77,7 @@ export const CompactPagination: Story = {
     await step("'next' advances one page at a time", async () => {
       await userEvent.click(next);
       await expect(args.callback).toHaveBeenLastCalledWith(2);
+      await expect(previous).not.toHaveAttribute("aria-disabled");
       await expect(previous).toHaveClass(
         "[&>svg]:fill-klerosUIComponentsPrimaryBlue",
       );
@@ -84,7 +87,7 @@ export const CompactPagination: Story = {
     });
 
     await step("on the last page 'next' is disabled", async () => {
-      await expect(next).toBeDisabled();
+      await expect(next).toHaveAttribute("aria-disabled", "true");
       await expect(next).toHaveClass("[&>svg]:fill-klerosUIComponentsStroke");
       await userEvent.click(next);
       await expect(args.callback).toHaveBeenCalledTimes(5);
@@ -94,6 +97,7 @@ export const CompactPagination: Story = {
       previous.focus();
       await userEvent.keyboard("{Enter}");
       await expect(args.callback).toHaveBeenLastCalledWith(5);
+      await expect(next).not.toHaveAttribute("aria-disabled");
       await expect(next).toHaveClass(
         "[&>svg]:fill-klerosUIComponentsPrimaryBlue",
       );
