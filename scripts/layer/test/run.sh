@@ -180,10 +180,10 @@ grep -q "kleros-ui create" "$LIB/README.md" && grep -q "npx -p @kleros/ui-compon
   && node -e 'const p = require(process.argv[1]); if (["react", "react-dom", "react-is"].some((k) => k in (p.dependencies || {}) || !(k in p.peerDependencies)) || "prepare" in (p.scripts || {})) process.exit(1)' "$LIB/package.json" \
   && node -e 'const p = require(process.argv[1]).peerDependencies; process.exit(["tailwindcss", "@tailwindcss/postcss"].every((k) => p[k] === "^4.0.11") ? 0 : 1)' "$LIB/package.json" \
   && grep -qF 'Tailwind CSS 4: `^4.0.11` for the components, 4.1.17 or later for the kit and the lint preset' "$LIB/README.md" \
-  && (cd "$LIB" && grep -oE '\]\([^)#]+\)' README.md | sed 's/^](//; s/)$//' | grep -vE '^[a-z]+:' > "$WORK/readme-links.txt" \
+  && (cd "$LIB" && grep -oE '\]\([^)]+\)' README.md | sed 's/^](//; s/)$//; s/#.*$//' | grep -vE '^$|^[a-z]+:' > "$WORK/readme-links.txt" \
     && [[ -s "$WORK/readme-links.txt" ]] && while read -r f; do [[ -e "$f" ]] || exit 1; done < "$WORK/readme-links.txt") \
   && PUBLISH=$(grep -E '^[0-9]+\. npm:' "$REPO/CONTRIBUTING.md" | grep -oE '`yarn [^`]*`' | tail -1 | tr -d '`') && [[ "$PUBLISH" == "yarn npm publish"* ]] \
-  && node -e 'const p = require(process.argv[1]); process.exit(!p.name.startsWith("@") || p.publishConfig?.access || / --access public( |$)/.test(process.argv[2]) ? 0 : 1)' "$REPO/package.json" "$PUBLISH" \
+  && node -e 'const p = require(process.argv[1]); process.exit(!p.name.startsWith("@") || p.publishConfig?.access === "public" || / --access public( |$)/.test(process.argv[2]) ? 0 : 1)' "$REPO/package.json" "$PUBLISH" \
   && echo "gate: README leads with create from the starter and names init, the agent guide and React 18; React is a peer only; the Tailwind peers stay ^4.0.11 (no break for core-only apps) and the README names the kit's 4.1.17 floor; no prepare script; each relative link in the README is a file in the pack; CONTRIBUTING.md's npm publish step is yarn npm publish (the pinned Yarn has no yarn publish), with --access public for this scoped package"
 rm -f "$WORK/readme-links.txt"
 # d.10: D33, D31, the starter's prebuild, and no install or prepare script in the pack.

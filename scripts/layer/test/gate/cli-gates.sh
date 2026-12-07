@@ -446,6 +446,7 @@ rm -rf "$Z"
 # (b) to (d) ends with the line to read agent/AGENTS.md whole, once: tw-codex-sandbox's npm install failed. (#133 review)
 # The library is installed nowhere then, and a workspace may hoist it to a parent folder's node_modules, so that line
 # gives the guide's path from the app's folder or from that parent folder (the hoisting gate below has both layouts).
+ends_with() { [[ "$(grep -F "$1" "$2")" == *"$1" ]]; } # <text> <file>: the one line that has the text ends with it
 ONCE_INSTALLED="Coding agents: before any UI, once the library is installed, read its agent/AGENTS.md whole: node_modules/@kleros/ui-components-library/agent/AGENTS.md from the app's folder or, where a workspace hoists the library, from the parent folder whose node_modules has it."
 K=$(mktemp -d -p "$WORK")
 mkdir -p "$K/ok" "$K/none" "$K/fail" "$K/only"
@@ -471,6 +472,7 @@ NOTS="env -u npm_config_package PATH=$K/nots node $LIB/bin/kleros-ui.mjs"
   && { $ONLY create d >d.txt 2>&1; [[ $? -eq 1 ]]; } && grep -q '^kleros-ui create: could not start npm (ENOENT), so nothing was installed in d' d.txt \
   && ! grep -q 'not on the registry' d.txt && [[ -f d/src/App.tsx ]] \
   && [[ "$(grep -hcF "init --from-create there. $ONCE_INSTALLED" b.txt c.txt d.txt)" == $'1\n1\n1' ]] \
+  && ends_with "$ONCE_INSTALLED" b.txt && ends_with "$ONCE_INSTALLED" c.txt && ends_with "$ONCE_INSTALLED" d.txt \
   && [[ "$(cat b.txt c.txt d.txt | grep -c 'AGENTS.md whole')" == 3 ]] \
   && (cd a && { $ONLY check >../e.txt 2>&1; [[ $? -eq 1 ]]; } \
     && { $DENY check >../g.txt 2>&1; [[ $? -eq 1 ]]; } && { $NOTS check >../h.txt 2>&1; [[ $? -eq 1 ]]; } \
@@ -952,9 +954,11 @@ rm -rf "$G"
 # does stop there (a failing kleros-ui runs none of it), so init says so; so does the second init of a build init put in
 # ( ). So does a build with plain commands joined by "&&" in front of the check (a code generator, as EXISTING-APPS.md
 # step 1 has it): the generator runs, and a failed check runs none of what follows; an "&&" inside a quote is no such
-# chain.
+# chain, in a command or in a VAR="..." value, and npm ui:check (no run) is not the check.
 G=$(mktemp -d -p "$WORK")
-mkdir -p "$G/npm" "$G/pre" "$G/mono/web" "$G/wired" "$G/none" "$G/semi" "$G/or" "$G/redirect" "$G/fail" "$G/pass" "$G/fast" "$G/echo" "$G/late" "$G/env" "$G/gen" "$G/quoted"
+mkdir -p "$G/npm" "$G/pre" "$G/mono/web" "$G/wired" "$G/none" "$G/semi" "$G/or" "$G/redirect" "$G/fail" "$G/pass" "$G/fast" "$G/echo" "$G/late" "$G/env" "$G/gen" "$G/quoted" "$G/assign" "$G/npmbare"
+echo '{"name":"assign","type":"module","scripts":{"build":"MSG=\"see kleros-ui check && docs\" touch built"}}' > "$G/assign/package.json"
+echo '{"name":"npmbare","type":"module","scripts":{"build":"npm ui:check && touch built"}}' > "$G/npmbare/package.json"
 echo '{"name":"gen","type":"module","scripts":{"build":"touch generated && kleros-ui check && touch built"}}' > "$G/gen/package.json"
 echo "{\"name\":\"quoted\",\"type\":\"module\",\"scripts\":{\"build\":\"echo 'a && kleros-ui check && b' && touch built\"}}" > "$G/quoted/package.json"
 echo '{"name":"fast","type":"module","scripts":{"ui:check:fast":"echo fast","build":"npm run ui:check:fast && touch built","build:x":"npm run ui:check-foo && vite build"}}' > "$G/fast/package.json"
@@ -994,7 +998,7 @@ PUT='kleros-ui: put "kleros-ui check && " in front of your build script, so npm 
     && { build fail; [[ $? -eq 1 ]]; } && [[ ! -e built ]]) \
   && (cd "$G/gen" && twice && [[ "$(scripts)" == '[null,"touch generated && kleros-ui check && touch built"]' ]] && grep -q "$UNTIL" i1.txt \
     && ! grep -qF "$LEFT" i1.txt && ! grep -qF "$PUT" i1.txt && { build fail; [[ $? -eq 1 ]]; } && [[ -e generated && ! -e built ]]) \
-  && (for d in echo late quoted; do (cd "$G/$d" && B0=$(scripts) && twice && [[ "$(scripts)" == "$B0" ]] \
+  && (for d in echo late quoted assign npmbare; do (cd "$G/$d" && B0=$(scripts) && twice && [[ "$(scripts)" == "$B0" ]] \
     && grep -qxF "$LEFT" i1.txt && ! grep -q "$UNTIL" i1.txt && ! grep -qF "$PUT" i1.txt) || exit 1; done) \
   && (cd "$G/env" && twice && [[ "$(scripts)" == '[null,"FOO=1 kleros-ui check && touch built"]' ]] && grep -q "$UNTIL" i1.txt \
     && ! grep -qF "$LEFT" i1.txt && ! grep -qF "$PUT" i1.txt && { build fail; [[ $? -eq 1 ]]; } && [[ ! -e built ]]) \
@@ -1190,7 +1194,7 @@ printf '#!/bin/sh\necho "npm error: stub" >&2\nexit 1\n' > "$H/fail/npm"
 chmod +x "$H/hoist/npm" "$H/own/npm" "$H/fail/npm"
 UP=../node_modules/@kleros/ui-components-library
 GUIDE=node_modules/@kleros/ui-components-library/agent/AGENTS.md
-(cd "$H/mono/web2" && { PATH="$H/fail:$PATH" $CREATE . >c.txt 2>&1; [[ $? -eq 1 ]]; } && [[ "$(grep -cF "init --from-create there. $ONCE_INSTALLED" c.txt)" == 1 ]]) \
+(cd "$H/mono/web2" && { PATH="$H/fail:$PATH" $CREATE . >c.txt 2>&1; [[ $? -eq 1 ]]; } && [[ "$(grep -cF "init --from-create there. $ONCE_INSTALLED" c.txt)" == 1 ]] && ends_with "$ONCE_INSTALLED" c.txt) \
   && (cd "$H/mono/web" && PATH="$H/hoist:$PATH" $CREATE . >c.txt 2>&1 && ! grep -q 'has no kleros-ui CLI' c.txt \
   && grep -qxF "kleros-ui: @kleros/ui-components-library is in a parent folder's node_modules ($UP), so src/index.css and src/App.tsx name it by that path" c.txt \
   && grep -qxF "Coding agents: before any UI, read $UP/agent/AGENTS.md whole." c.txt \
