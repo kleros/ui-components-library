@@ -656,15 +656,20 @@ const oneGroup = (r) => {
 // A build that starts with the check: kleros-ui check (npx, npm exec, bunx, pnpm, pnpm exec, yarn, yarn run or yarn exec
 // in front, npx's --yes, --no or -y and -p <package> after it, flags such as --build after the check) or a package
 // manager's run of ui:check, after any VAR=value assignments, alone or followed by "&&" and a rest that a failed check
-// stops whole (no ";", "||", lone "&" or line break, or one ( ) group). Then npm run build stops at a failed check; for
-// another build that names the check, init cannot tell. Each part has one way to match, so a long script that is no
-// such build fails the match at once.
+// stops whole (no ";", "||", lone "&" or line break, or one ( ) group). Plain commands joined by "&&" may stand in front
+// of it (a code generator, as agent/EXISTING-APPS.md step 1 has it): they run first and change nothing about what a
+// failed check stops. Then npm run build stops at a failed check; for another build that names the check, init cannot
+// tell. Each part has one way to match, so a long script that is no such build fails the match at once.
 const WORD = String.raw`[^\s;&|()<>]`;
 const RUNNER = String.raw`(?:npx|bunx|npm\s+exec|pnpm\s+exec|pnpm|yarn\s+(?:run|exec)|yarn)(?:\s+(?:--yes|--no|-y))?(?:\s+-p\s+${WORD}+)?\s+`;
 const CHECK_CMD = String.raw`(?:[A-Za-z_]\w*=${WORD}*\s+)*(?:(?:${RUNNER})?kleros-ui\s+check|(?:npm|pnpm|yarn|bun)(?:\s+run(?:-script)?)?\s+ui:check)`;
 const CHECK_FIRST = new RegExp(String.raw`^\s*${CHECK_CMD}(?![\w:.-])(?:\s+--?\w[\w-]*(?:=${WORD}*)?)*\s*(?:&&([\s\S]*))?$`);
+// A plain command: no quote, "#", backtick, ( ), redirect or operator, so the "&&" after it is the shell's.
+const PLAIN = /^[^;&|()<>"'`#\n]+$/;
 const checkFirst = (b) => {
-  const m = CHECK_FIRST.exec(b);
+  let m = CHECK_FIRST.exec(b);
+  for (let from = 0, i = b.indexOf("&&"); !m && i !== -1 && PLAIN.test(b.slice(from, i)); from = i + 2, i = b.indexOf("&&", from))
+    m = CHECK_FIRST.exec(b.slice(i + 2));
   const rest = m ? (m[1] ?? "").trim() : "";
   return Boolean(m) && (!UNGATED.test(rest) || oneGroup(rest));
 };

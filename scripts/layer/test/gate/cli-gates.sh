@@ -944,9 +944,13 @@ rm -rf "$G"
 # joined by "&&" (in an echo, or "npm run ui:check; ...") is left as it is, and init says it cannot tell whether a failed
 # check stops all of it, not that the build stops at it. One that starts with it after VAR=value is left as it is and
 # does stop there (a failing kleros-ui runs none of it), so init says so; so does the second init of a build init put in
-# ( ).
+# ( ). So does a build with plain commands joined by "&&" in front of the check (a code generator, as EXISTING-APPS.md
+# step 1 has it): the generator runs, and a failed check runs none of what follows; an "&&" inside a quote is no such
+# chain.
 G=$(mktemp -d -p "$WORK")
-mkdir -p "$G/npm" "$G/pre" "$G/mono/web" "$G/wired" "$G/none" "$G/semi" "$G/or" "$G/redirect" "$G/fail" "$G/pass" "$G/fast" "$G/echo" "$G/late" "$G/env"
+mkdir -p "$G/npm" "$G/pre" "$G/mono/web" "$G/wired" "$G/none" "$G/semi" "$G/or" "$G/redirect" "$G/fail" "$G/pass" "$G/fast" "$G/echo" "$G/late" "$G/env" "$G/gen" "$G/quoted"
+echo '{"name":"gen","type":"module","scripts":{"build":"touch generated && kleros-ui check && touch built"}}' > "$G/gen/package.json"
+echo "{\"name\":\"quoted\",\"type\":\"module\",\"scripts\":{\"build\":\"echo 'a && kleros-ui check && b' && touch built\"}}" > "$G/quoted/package.json"
 echo '{"name":"fast","type":"module","scripts":{"ui:check:fast":"echo fast","build":"npm run ui:check:fast && touch built","build:x":"npm run ui:check-foo && vite build"}}' > "$G/fast/package.json"
 echo "{\"name\":\"echo\",\"type\":\"module\",\"scripts\":{\"build\":\"touch built && echo 'remember: npm run ui:check'\"}}" > "$G/echo/package.json"
 echo '{"name":"late","type":"module","scripts":{"build":"npm run ui:check; touch built"}}' > "$G/late/package.json"
@@ -982,7 +986,9 @@ PUT='kleros-ui: put "kleros-ui check && " in front of your build script, so npm 
   && (cd "$G/fast" && twice && [[ "$(scripts)" == '[null,"kleros-ui check && npm run ui:check:fast && touch built"]' ]] && grep -qxF "$PUT" i1.txt \
     && grep -q "$UNTIL" i1.txt && grep -q "$UNTIL" i2.txt && grep -qx 'kleros-ui: left build:x as it is; it does not run ui:check' i1.txt \
     && { build fail; [[ $? -eq 1 ]]; } && [[ ! -e built ]]) \
-  && (for d in echo late; do (cd "$G/$d" && B0=$(scripts) && twice && [[ "$(scripts)" == "$B0" ]] \
+  && (cd "$G/gen" && twice && [[ "$(scripts)" == '[null,"touch generated && kleros-ui check && touch built"]' ]] && grep -q "$UNTIL" i1.txt \
+    && ! grep -qF "$LEFT" i1.txt && ! grep -qF "$PUT" i1.txt && { build fail; [[ $? -eq 1 ]]; } && [[ -e generated && ! -e built ]]) \
+  && (for d in echo late quoted; do (cd "$G/$d" && B0=$(scripts) && twice && [[ "$(scripts)" == "$B0" ]] \
     && grep -qxF "$LEFT" i1.txt && ! grep -q "$UNTIL" i1.txt && ! grep -qF "$PUT" i1.txt) || exit 1; done) \
   && (cd "$G/env" && twice && [[ "$(scripts)" == '[null,"FOO=1 kleros-ui check && touch built"]' ]] && grep -q "$UNTIL" i1.txt \
     && ! grep -qF "$LEFT" i1.txt && ! grep -qF "$PUT" i1.txt && { build fail; [[ $? -eq 1 ]]; } && [[ ! -e built ]]) \
@@ -993,7 +999,7 @@ PUT='kleros-ui: put "kleros-ui check && " in front of your build script, so npm 
   && stubs "$G/hand" && (cd "$G/hand" && echo '{"name":"hand","type":"module"}' > package.json && { $CLI check >c1.txt 2>&1; [[ $? -eq 1 ]]; } \
     && [[ "$(head -1 c1.txt)" == "kleros-ui: no kleros-ui.json here, so this app was set up by hand: run npx -p @kleros/ui-components-library@$(node -p "require('$LIB/package.json').version") kleros-ui init first" ]] \
     && $CLI init >/dev/null 2>&1 && { $CLI check >c2.txt 2>&1; [[ -s c2.txt ]]; } && ! grep -q 'set up by hand' c2.txt) \
-  && echo "gate: 3.11 pilots (G1.4): init puts the baseline-honouring kleros-ui check in front of an existing app's build under npm (an own prebuild kept) and in a Yarn 4 workspace, adding no prebuild, names the other build* scripts it left and the CI step, says the build stops at ui:check until it passes, and changes no build that runs the check (nor on a second init); a build with \";\" or \"||\" goes in ( ), so a failed check runs none of it; a build that runs ui:check:fast gets the check in front, and a build that names ui:check without starting with it joined by \"&&\" is left as it is with a line that init cannot tell whether a failed check stops all of it, not that the build stops at it (one that starts with it after VAR=value still gets that); check with no kleros-ui.json says first to run init"
+  && echo "gate: 3.11 pilots (G1.4): init puts the baseline-honouring kleros-ui check in front of an existing app's build under npm (an own prebuild kept) and in a Yarn 4 workspace, adding no prebuild, names the other build* scripts it left and the CI step, says the build stops at ui:check until it passes, and changes no build that runs the check (nor on a second init); a build with \";\" or \"||\" goes in ( ), so a failed check runs none of it; a build that runs ui:check:fast gets the check in front, and a build that names ui:check without starting with it joined by \"&&\" is left as it is with a line that init cannot tell whether a failed check stops all of it, not that the build stops at it (one that starts with it after VAR=value, or after plain commands joined by \"&&\", still gets that); check with no kleros-ui.json says first to run init"
 rm -rf "$G"
 
 # 3.11 pilots (G1.7, B32): create pins a prerelease exactly (a caret on 3.11.0-beta.1 also takes beta.2 and 3.11.0),
