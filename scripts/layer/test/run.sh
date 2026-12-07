@@ -226,7 +226,12 @@ printf '%s\n' '+  el.style.setProperty("--klerosUIComponentsPrimaryBlue", "#05a"
   '+  <p className="text-klerosUIComponentsPrimaryText" style={{ color: "var(--klerosUIComponentsPrimaryText)" }} />' ' const old = "--klerosUIComponentsStroke";' \
   '+  <p className="bg-(--klerosUIComponentsPrimaryBlue) text-(--color-klerosUIComponentsPrimaryText)" />' \
   '+  <p className="[--klerosUIComponentsPrimaryBlue:var(--klerosUIComponentsSecondaryBlue)]" />' > "$WORK/diff.txt"
-[[ "$(sh -c "$REVIEW_AWK" < "$WORK/diff.txt" | grep -c 'setProperty\|--color-klerosUIComponentsPrimaryText\|\[--klerosUIComponentsPrimaryBlue:')" == "3" ]] && [[ "$(sh -c "$REVIEW_AWK" < "$WORK/diff.txt" | wc -l)" == "3" ]] \
+# Part 5's first command lists the added lines with a raw tag only, which is what its lead-in says it lists.
+REVIEW_RAW=$(awk '/^## 5\./ { on = 1 } on && /git diff main\.\.\.HEAD/ { print; exit }' "$LIB/agent/REVIEW.md" | sed 's/^ *//; s/^git diff [^|]*| //')
+printf '%s\n' '+  <button onClick={go}>Go</button>' '+  void navigator.clipboard.writeText(text);' ' <input />' '+  <Buttons />' '+    <details' > "$WORK/raw.txt"
+[[ "$(sh -c "$REVIEW_RAW" < "$WORK/raw.txt" | tr '\n' '|')" == '+  <button onClick={go}>Go</button>|+    <details|' ]] \
+  && awk '/^## 5\./ { on = 1; next } /^## / { on = 0 } on' "$LIB/agent/REVIEW.md" | grep -qF 'This lists the added lines with one of those tags:' \
+  && [[ "$(sh -c "$REVIEW_AWK" < "$WORK/diff.txt" | grep -c 'setProperty\|--color-klerosUIComponentsPrimaryText\|\[--klerosUIComponentsPrimaryBlue:')" == "3" ]] && [[ "$(sh -c "$REVIEW_AWK" < "$WORK/diff.txt" | wc -l)" == "3" ]] \
   && grep -q "style.setProperty" "$LIB/agent/REVIEW.md" && grep -q "style.setProperty" "$LIB/agent/AGENTS.md" \
   && grep -qF '[--klerosUIComponentsPrimaryBlue:' "$LIB/agent/REVIEW.md" && grep -qF '[--klerosUIComponentsPrimaryBlue:' "$LIB/agent/AGENTS.md" \
   && grep -q "Run this in the app.s folder (where .kleros-ui.json. is" "$LIB/agent/REVIEW.md" \
@@ -238,8 +243,8 @@ printf '%s\n' '+  el.style.setProperty("--klerosUIComponentsPrimaryBlue", "#05a"
   && awk '/^## 1\./ { on = 1; next } /^## / { on = 0 } on' "$LIB/agent/REVIEW.md" | grep -q 'eslint.config.\*.*`\.mts`' \
   && awk '/^## 1\./ { on = 1; next } /^## / { on = 0 } on' "$LIB/agent/REVIEW.md" | grep -qF 'kleros-ui.eslint.config.mjs' \
   && grep -q "agent/EXISTING-APPS.md" "$LIB/agent/AGENTS.md" && grep -q "Tailwind 3 or 4.0: move to 4.1.17 or later" "$LIB/agent/EXISTING-APPS.md" \
-  && echo "gate: d.11 (DO-1, DO-5, CL-B1-1, D2-2; r3 fix D3-2, D3-4, S3-1): AGENTS.md and REVIEW.md part 3 name a token set from code (style.setProperty) or by a class ([--token:...]), and part 3's command, run as printed in the app's folder, lists those added lines and skips var() and bg-(--token) uses; part 1 gives the hoisted @source an existing app writes and names the .ts and .mts lint configs init manages; EXISTING-APPS.md tells an app whose eslint-disable comments name the core ids about them, and its grep, run as printed, lists the old-id disable, its eslint-enable and a mixed line, and skips rewritten ones; Existing apps sets Tailwind 4.1.17 as the floor"
-rm -rf "$WORK/diff.txt" "$WORK/upgrade"
+  && echo "gate: d.11 (DO-1, DO-5, CL-B1-1, D2-2; r3 fix D3-2, D3-4, S3-1): AGENTS.md and REVIEW.md part 3 name a token set from code (style.setProperty) or by a class ([--token:...]), and part 3's command, run as printed in the app's folder, lists those added lines and skips var() and bg-(--token) uses; part 1 gives the hoisted @source an existing app writes and names the .ts and .mts lint configs init manages; EXISTING-APPS.md tells an app whose eslint-disable comments name the core ids about them, and its grep, run as printed, lists the old-id disable, its eslint-enable and a mixed line, and skips rewritten ones; Existing apps sets Tailwind 4.1.17 as the floor; part 5's first command, run as printed, lists the added lines with a raw tag and not a navigator.clipboard line, as its lead-in says"
+rm -rf "$WORK/diff.txt" "$WORK/raw.txt" "$WORK/upgrade"
 (cd "$T" && ! $CLI find progress bar >find.txt 2>&1 && grep -q '^usage: kleros-ui create' find.txt && ! grep -q '^    at ' find.txt \
   && grep -q "^| LinearProgress" "$LIB/agent/CATALOG.md" \
   && grep -q "^| CircularProgress.*tone" "$LIB/agent/CATALOG.md") && echo "gate: no find command; CATALOG.md lists LinearProgress and CircularProgress with tone"

@@ -54,7 +54,7 @@ Fix: `npx -p @kleros/ui-components-library kleros-ui new <Name> --kind ui|data|f
 
 ## 5. No raw controls
 - New code uses the library's parts, not `<button>`, `<input>`, `<select>`, `<textarea>`, `<dialog>`, `<progress>`,
-  `<table>` or `<details>`, and `Copiable`, not `navigator.clipboard`. This lists the added lines with one:
+  `<table>` or `<details>`, and `Copiable`, not `navigator.clipboard`. This lists the added lines with one of those tags:
   ```sh
   git diff main...HEAD -- '*.tsx' '*.jsx' | grep -E '^\+.*<(button|input|select|textarea|dialog|progress|table|details)([[:space:]/>]|$)'
   ```
