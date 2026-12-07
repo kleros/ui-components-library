@@ -93,7 +93,7 @@ export const ICON_ONLY_PAGER_CLOSE = {
   selector: 'button[class*="svg"]',
   reason:
     "Library defect: CompactPagination's close-on-last-page button is icon-only.",
-  source: "src/lib/pagination/compact.tsx:71",
+  source: "src/lib/pagination/compact.tsx:95",
 } satisfies A11yException;
 
 export const TOOLTIP_TRIGGER_NESTED = {
