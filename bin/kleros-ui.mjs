@@ -638,26 +638,58 @@ function workspaceRoot(pj) {
 // init wires the check into an existing app's build, with the check that honours the baseline (`kleros-ui check`, not
 // --build), so findings ui:baseline recorded do not stop the build. It goes in front of build itself, which every
 // package manager runs (Yarn 2+ and --ignore-scripts run no prebuild); an own prebuild is kept. A build that already
-// runs the check is left as it is, and so are the other build* scripts, which init names.
+// names the check is left as it is, and so are the other build* scripts, which init names.
 // `check && a; b` runs b when the check fails, and so do `||`, a lone `&` and a line break: a build that has one goes
 // in ( ), so the check gates all of it. create puts its own check (--build) in front of a build it keeps the same way.
 const UNGATED = /;|\|\||(?<![&>])&(?![&>])|\n/;
 const gated = (check, b) => ({ build: `${check} && ${UNGATED.test(b) ? `(${b})` : b}`, grouped: UNGATED.test(b) });
-// The lines init prints about it, and whether npm run build runs the check now.
+// True when `r` is one ( ) group, as gated() writes it: its first "(" closes at its last character (quoted text skipped).
+const oneGroup = (r) => {
+  const s = r.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, '""');
+  let depth = 0;
+  for (let i = 0; i < s.length; i++) {
+    depth += s[i] === "(" ? 1 : s[i] === ")" ? -1 : 0;
+    if (depth <= 0) return s[0] === "(" && depth === 0 && i === s.length - 1;
+  }
+  return false;
+};
+// A build that starts with the check: kleros-ui check (npx, npm exec, bunx, pnpm, pnpm exec, yarn, yarn run or yarn exec
+// in front, npx's --yes, --no or -y and -p <package> after it, flags such as --build after the check) or a package
+// manager's run of ui:check, after any VAR=value assignments, alone or followed by "&&" and a rest that a failed check
+// stops whole (no ";", "||", lone "&" or line break, or one ( ) group). Then npm run build stops at a failed check; for
+// another build that names the check, init cannot tell. Each part has one way to match, so a long script that is no
+// such build fails the match at once.
+const WORD = String.raw`[^\s;&|()<>]`;
+const RUNNER = String.raw`(?:npx|bunx|npm\s+exec|pnpm\s+exec|pnpm|yarn\s+(?:run|exec)|yarn)(?:\s+(?:--yes|--no|-y))?(?:\s+-p\s+${WORD}+)?\s+`;
+const CHECK_CMD = String.raw`(?:[A-Za-z_]\w*=${WORD}*\s+)*(?:(?:${RUNNER})?kleros-ui\s+check|(?:npm|pnpm|yarn|bun)(?:\s+run(?:-script)?)?\s+ui:check)`;
+const CHECK_FIRST = new RegExp(String.raw`^\s*${CHECK_CMD}(?![\w:.-])(?:\s+--?\w[\w-]*(?:=${WORD}*)?)*\s*(?:&&([\s\S]*))?$`);
+const checkFirst = (b) => {
+  const m = CHECK_FIRST.exec(b);
+  const rest = m ? (m[1] ?? "").trim() : "";
+  return Boolean(m) && (!UNGATED.test(rest) || oneGroup(rest));
+};
+// The lines init prints about it, and whether npm run build runs the check now: init put it in front, or the build
+// already starts with it. Another build that names it (in an echo, after another command, through a runner checkFirst
+// does not know) is left as it is, and init says it cannot tell whether a failed check stops all of it.
 function wireBuild(scripts) {
   const b = scriptText(scripts.build);
   const lines = [];
+  let put = false;
   if (!b.trim()) lines.push("kleros-ui: no build script here, so no build runs ui:check");
   else if (!UI_CHECK.test(b)) {
     const g = gated("kleros-ui check", b);
     scripts.build = g.build;
+    put = true;
     lines.push('kleros-ui: put "kleros-ui check && " in front of your build script, so npm run build runs ui:check first');
     if (g.grouped) lines.push("kleros-ui: your build script is in ( ) now, so every command in it waits for ui:check");
-  }
+  } else if (!checkFirst(b))
+    lines.push(
+      'kleros-ui: left your build script as it is, since it names ui:check, but init cannot tell whether a failed ui:check stops all of it. It does when the script starts with "kleros-ui check && ", with the rest in ( ) when it has ";", "||", "&" or a line break',
+    );
   const others = Object.keys(scripts).filter((k) => /^build./.test(k) && !UI_CHECK.test(scriptText(scripts[k])));
   if (others.length) lines.push(`kleros-ui: left ${others.join(", ")} as ${others.length > 1 ? "they are; they do" : "it is; it does"} not run ui:check`);
   lines.push("kleros-ui: in CI, run npm run ui:check as a step of its own too");
-  return { lines, runs: Boolean(b.trim()) };
+  return { lines, runs: put || checkFirst(b) };
 }
 // The last line of create and init: the guide's path from the app, read whole, before any UI.
 const readGuide = (lib) => `Coding agents: before any UI, read ${lib}/agent/AGENTS.md whole.`;
@@ -923,8 +955,9 @@ const taken = (p) => {
 };
 // What create writes into dir and what there would stop it (starterPlan, below).
 // What a build or prebuild script runs: the build check (no baseline), or ui:check / plain `kleros-ui check` (baseline).
+// A script name is the whole name: ui:check:fast, ui:check-foo and my-ui:check are other scripts.
 const BUILD_CHECK = /\bkleros-ui check --build\b/;
-const UI_CHECK = /\bkleros-ui check\b|\bui:check\b/;
+const UI_CHECK = /(?<![\w:.-])(?:kleros-ui check|ui:check)(?![\w:.-])/;
 const scriptText = (s) => (typeof s === "string" ? s : "");
 // A build or prebuild that runs `kleros-ui check --build` (create's) ignores the baseline: ui:baseline refuses there.
 const buildIgnoresBaseline = (s) => [s?.build, s?.prebuild].map(scriptText).some((t) => BUILD_CHECK.test(t));
