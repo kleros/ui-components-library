@@ -120,6 +120,7 @@ const cases = {
   AppHeaderFalse: h(kit.AppHeader, { brand: "Tidewatch", nav: false, actions: false }),
   AppHeaderNull: h(kit.AppHeader, { brand: null, nav: null, actions: null }),
   AppHeaderZero: h(kit.AppHeader, { brand: 0, nav: "Docs" }),
+  AppHeaderEmptyList: h(kit.AppHeader, { brand: "Tidewatch", nav: [], actions: h(React.Fragment, null, false) }),
   AppFooter: h(kit.AppFooter, null, "© Kleros"),
   Link: h(kit.Link, { href: "/cases" }, "Cases"),
   LinkActive: h(kit.Link, { href: "/", active: true }, "Home"),
@@ -471,8 +472,8 @@ const checks = {
         && inContainer("AppHeader") && html("AppHeader").includes("Tidewatch") && /<nav aria-label="Main"[^>]*><a [^>]*aria-current="page"/.test(html("AppHeader"))
         && html("AppHeader").includes("<button>Go</button>") && html("AppHeaderBare").startsWith("<header") && html("AppHeaderBare").includes("Tidewatch")
         && !html("AppHeaderBare").includes("<nav"),
-      "AppHeader: a slot that is undefined, null or false renders nothing (no empty nav landmark or wrapper); 0 and a string render":
-        raw("AppHeaderFalse") === raw("AppHeaderBare") && /^<header [^>]*><div class="[^"]*"><\/div><\/header>$/.test(raw("AppHeaderNull"))
+      "AppHeader: a slot that is undefined, null, false or an empty list or fragment renders nothing (no empty nav landmark or wrapper); 0 and a string render":
+        raw("AppHeaderFalse") === raw("AppHeaderBare") && raw("AppHeaderEmptyList") === raw("AppHeaderBare") && /^<header [^>]*><div class="[^"]*"><\/div><\/header>$/.test(raw("AppHeaderNull"))
         && /^<header [^>]*><div class="[^"]*"><div [^>]*>0<\/div><nav aria-label="Main"[^>]*>Docs<\/nav><\/div><\/header>$/.test(raw("AppHeaderZero")),
       "AppHeader: no order class moves a slot, so Tab follows the order they are shown in; on a phone a brand before a nav has its own row":
         !/\border-/.test(raw("AppHeader")) && /^<header [^>]*><div class="[^"]*"><div class="[^"]*\bmax-sm:basis-full\b/.test(raw("AppHeader"))

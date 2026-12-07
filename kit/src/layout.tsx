@@ -217,9 +217,14 @@ export function Band({ children, className, ...props }: Readonly<BandProps>) {
   );
 }
 
-// A slot React would render nothing for (undefined, null, true or false) gets no wrapper either, so `nav={false}`
-// leaves no empty "Main" landmark. 0 and "" are content.
-const hasSlot = (slot: React.ReactNode) => slot !== undefined && slot !== null && typeof slot !== "boolean";
+// A slot React would render nothing for (undefined, null, true, false, "", a list or a fragment of only those) gets
+// no wrapper either, so `nav={false}` and an empty `links.map(...)` leave no empty "Main" landmark. 0 is content.
+const hasSlot = (slot: React.ReactNode): boolean => {
+  if (Array.isArray(slot)) return slot.some(hasSlot);
+  if (React.isValidElement(slot) && slot.type === React.Fragment)
+    return hasSlot((slot.props as { children?: React.ReactNode }).children);
+  return slot !== undefined && slot !== null && slot !== "" && typeof slot !== "boolean";
+};
 
 // No children: the header's content is its three slots, and children would not be rendered.
 export interface AppHeaderProps extends Omit<React.HTMLAttributes<HTMLElement>, "children"> {
@@ -235,7 +240,8 @@ export interface AppHeaderProps extends Omit<React.HTMLAttributes<HTMLElement>, 
  * Site header, above the `Page` and outside it: brand, nav and actions slots (each optional) in one row, in a `Container` so it lines up with `Page`; on a phone the brand has the first row, then the nav, then the actions at the right end.
  * Renders a `header` with a bottom border. Put it above the `Page`, outside it (in App), so a screen that returns its
  * own Page keeps it.
- * A slot that is undefined, null or false renders nothing, so `nav={isSignedIn && links}` leaves no empty nav landmark.
+ * A slot that is undefined, null, false, "" or an empty list or fragment renders nothing, so
+ * `nav={isSignedIn && links}` leaves no empty nav landmark.
  * It takes no children: everything goes in `brand`, `nav` or `actions`.
  * Tab goes brand, nav, actions, the order they are shown in at every width. On a phone (below Tailwind's `sm`, 640 px)
  * the actions share the nav's row (with no nav, the brand's) when both fit, else they go under it.

@@ -245,6 +245,11 @@ describe("AppHeader: an empty slot renders nothing", () => {
     { label: "null", value: null },
     { label: "false", value: false },
     { label: "true", value: true },
+    { label: "an empty string", value: "" },
+    { label: "an empty list", value: [] },
+    { label: "a list of nothing", value: [false, null, ""] },
+    { label: "an empty fragment", value: <></> },
+    { label: "a fragment of nothing", value: <>{false}</> },
   ])(
     "nav, brand and actions set to $label: no nav landmark, no empty wrapper, no added height",
     async ({ value }) => {
