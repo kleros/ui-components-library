@@ -37,8 +37,9 @@ steps in order, in the app's own folder (`web/` in a monorepo, never the workspa
 
 ## Also
 - Old CSS and styled-components code stay until a ticket is about that file.
-- After a library update: `npx -p @kleros/ui-components-library kleros-ui sync`, then `npm run ui:baseline` once, on a
-  branch with no other UI changes.
+- After a library update: `npx -p @kleros/ui-components-library kleros-ui sync`, then
+  `npx -p @kleros/ui-components-library kleros-ui init`, then `npm run ui:baseline` once, on a branch with no other UI
+  changes.
 - TypeScript: the starter uses `"moduleResolution": "bundler"`. With `"node"`, set `"esModuleInterop": true`. `node16`
   and `nodenext` are not supported. On TS2550 for `.at()` or `.replaceAll()`, set
   `"target": "es2022", "lib": ["dom", "es2022"]`.

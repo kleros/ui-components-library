@@ -9,7 +9,8 @@ is the old v2 API. It is short: read it whole.
 - Existing app whose `AGENTS.md` has no kleros-ui block: run `npx -p @kleros/ui-components-library kleros-ui init` in
   the app's own folder (`web/` in a monorepo) without asking first, do the steps in `agent/EXISTING-APPS.md`, and say
   in your summary what changed.
-- After a library update: `npx -p @kleros/ui-components-library kleros-ui sync`.
+- After a library update: `npx -p @kleros/ui-components-library kleros-ui sync`, then
+  `npx -p @kleros/ui-components-library kleros-ui init`.
 - Never write the setup by hand. React 18 only.
 
 ## Workflow (every UI task)

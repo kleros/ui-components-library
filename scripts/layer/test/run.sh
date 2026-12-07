@@ -229,6 +229,18 @@ printf '%s\n' '+  el.style.setProperty("--klerosUIComponentsPrimaryBlue", "#05a"
   '+  <p className="text-klerosUIComponentsPrimaryText" style={{ color: "var(--klerosUIComponentsPrimaryText)" }} />' ' const old = "--klerosUIComponentsStroke";' \
   '+  <p className="bg-(--klerosUIComponentsPrimaryBlue) text-(--color-klerosUIComponentsPrimaryText)" />' \
   '+  <p className="[--klerosUIComponentsPrimaryBlue:var(--klerosUIComponentsSecondaryBlue)]" />' > "$WORK/diff.txt"
+# The update steps a guide file gives after "- After a library update:", run as printed (the kleros-ui commands) in an
+# app init set up, whose build is then <before>: the build they leave is <after>. An earlier 3.11 prerelease's init left
+# the build without the check.
+update_build() { # <guide file> <before> <after>
+  local u r; u=$(mktemp -d -p "$WORK")
+  (cd "$u" && echo '{"name":"u","type":"module","scripts":{}}' > package.json && echo 'export default [];' > eslint.config.mjs \
+    && $CLI init >/dev/null 2>&1 && node -e 'const f = "package.json", p = JSON.parse(require("fs").readFileSync(f, "utf8")); p.scripts.build = process.argv[1]; require("fs").writeFileSync(f, JSON.stringify(p))' "$2" \
+    && awk '/^- After a library update:/ { on = 1; print; next } on && /^  / { print; next } { on = 0 }' "$1" | grep -oE 'kleros-ui (sync|init)' > steps.txt \
+    && while read -r _ cmd; do $CLI "$cmd" >/dev/null 2>&1 || exit 1; done < steps.txt \
+    && node -e 'process.exit(require(process.argv[1]).scripts.build === process.argv[2] ? 0 : 1)' "$u/package.json" "$3")
+  r=$?; rm -rf "$u"; return $r
+}
 # Part 5's first command lists the added lines with a raw tag only, which is what its lead-in says it lists.
 REVIEW_RAW=$(awk '/^## 5\./ { on = 1 } on && /git diff main\.\.\.HEAD/ { print; exit }' "$LIB/agent/REVIEW.md" | sed 's/^ *//; s/^git diff [^|]*| //')
 printf '%s\n' '+  <button onClick={go}>Go</button>' '+  void navigator.clipboard.writeText(text);' ' <input />' '+  <Buttons />' '+    <details' > "$WORK/raw.txt"
@@ -246,7 +258,9 @@ printf '%s\n' '+  <button onClick={go}>Go</button>' '+  void navigator.clipboard
   && awk '/^## 1\./ { on = 1; next } /^## / { on = 0 } on' "$LIB/agent/REVIEW.md" | grep -q 'eslint.config.\*.*`\.mts`' \
   && awk '/^## 1\./ { on = 1; next } /^## / { on = 0 } on' "$LIB/agent/REVIEW.md" | grep -qF 'kleros-ui.eslint.config.mjs' \
   && grep -q "agent/EXISTING-APPS.md" "$LIB/agent/AGENTS.md" && grep -q "Tailwind 3 or 4.0: move to 4.1.17 or later" "$LIB/agent/EXISTING-APPS.md" \
-  && echo "gate: d.11 (DO-1, DO-5, CL-B1-1, D2-2; r3 fix D3-2, D3-4, S3-1): AGENTS.md and REVIEW.md part 3 name a token set from code (style.setProperty) or by a class ([--token:...]), and part 3's command, run as printed in the app's folder, lists those added lines and skips var() and bg-(--token) uses; part 1 gives the hoisted @source an existing app writes and names the .ts and .mts lint configs init manages; EXISTING-APPS.md tells an app whose eslint-disable comments name the core ids about them, and its grep, run as printed, lists the old-id disable, its eslint-enable and a mixed line, and skips rewritten ones; Existing apps sets Tailwind 4.1.17 as the floor; part 5's first command, run as printed, lists the added lines with a raw tag and not a navigator.clipboard line, as its lead-in says"
+  && update_build "$LIB/agent/EXISTING-APPS.md" "tsc --noEmit && vite build" "kleros-ui check && tsc --noEmit && vite build" \
+  && update_build "$LIB/agent/AGENTS.md" "tsc --noEmit && vite build" "kleros-ui check && tsc --noEmit && vite build" \
+  && echo "gate: d.11 (DO-1, DO-5, CL-B1-1, D2-2; r3 fix D3-2, D3-4, S3-1): AGENTS.md and REVIEW.md part 3 name a token set from code (style.setProperty) or by a class ([--token:...]), and part 3's command, run as printed in the app's folder, lists those added lines and skips var() and bg-(--token) uses; part 1 gives the hoisted @source an existing app writes and names the .ts and .mts lint configs init manages; EXISTING-APPS.md tells an app whose eslint-disable comments name the core ids about them, and its grep, run as printed, lists the old-id disable, its eslint-enable and a mixed line, and skips rewritten ones; Existing apps sets Tailwind 4.1.17 as the floor; part 5's first command, run as printed, lists the added lines with a raw tag and not a navigator.clipboard line, as its lead-in says; the update steps in EXISTING-APPS.md and AGENTS.md, run as printed in an app whose build an earlier init left without the check, put kleros-ui check in front of it"
 rm -rf "$WORK/diff.txt" "$WORK/raw.txt" "$WORK/upgrade"
 (cd "$T" && ! $CLI find progress bar >find.txt 2>&1 && grep -q '^usage: kleros-ui create' find.txt && ! grep -q '^    at ' find.txt \
   && grep -q "^| LinearProgress" "$LIB/agent/CATALOG.md" \
