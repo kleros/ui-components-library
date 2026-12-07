@@ -413,9 +413,11 @@ describe("FileViewer, renderers off by default", () => {
     { file: "blob.bin", body: "bytes", type: "application/octet-stream" },
     { file: "data.csv", body: "name,amount\nalice,1\n", type: "text/csv" },
   ];
+  // each type at a URL with no file name too: the Content-Type alone decides
+  const bare = types.map((t, i) => ({ ...t, file: `ipfs/QmBare${i}` }));
 
-  it.each(types)(
-    "shows the fallback for $type",
+  it.each([...types, ...bare])(
+    "shows the fallback for $type at $file",
     async ({ file, body, type }) => {
       const container = await renderSettled(
         <FileViewer url={serve(file, body, type)} />,
