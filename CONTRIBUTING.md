@@ -82,6 +82,7 @@ yarn dlx chromatic --project-token=<CHROMATIC_PROJECT_TOKEN> --only-changed
 3. Commit: `git add -u && git commit -m "chore: release"`.
 4. Tag: `version=v$(jq -r .version package.json) && git tag -m $version $version`.
 5. Push both: `git push && git push --tags`.
-6. npm: `export YARN_NPM_AUTH_TOKEN=<npm token>`, then `yarn npm publish --access public`.
+6. npm: `export YARN_NPM_AUTH_TOKEN=<npm token>`, then `yarn npm publish --access public`. For a prerelease add
+   `--tag beta`: without a tag the version becomes `latest`.
 7. GitHub Packages: `npm login --registry https://npm.pkg.github.com --auth-type legacy` (your GitHub username and a
    personal access token), then `npm publish --registry https://npm.pkg.github.com`.
