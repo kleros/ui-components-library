@@ -85,6 +85,9 @@ const AccordionItem: React.FC<AccordionItemProps> = ({
         aria-expanded={expanded}
         aria-controls={bodyId}
         className={cn(
+          // accordion-item-button and accordion-item-body: fixed classes for
+          // app CSS, on every item (an id would repeat). See Accordion's JSDoc.
+          "accordion-item-button",
           "bg-klerosUIComponentsWhiteBackground border-klerosUIComponentsStroke border",
           "hover-medium-blue hover-short-transition hover:cursor-pointer",
           "rounded-[3px] px-4 py-[11.5px] md:px-8",
@@ -101,7 +104,7 @@ const AccordionItem: React.FC<AccordionItemProps> = ({
         style={{ height: expanded ? `${height.toString()}px` : 0 }}
         className="overflow-hidden transition-[height] duration-(--klerosUIComponentsTransitionSpeed) ease-in-out"
       >
-        <div className="p-4 md:p-8" ref={ref}>
+        <div className="accordion-item-body p-4 md:p-8" ref={ref}>
           {body}
         </div>
       </div>
