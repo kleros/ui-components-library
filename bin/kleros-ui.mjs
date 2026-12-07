@@ -111,8 +111,17 @@ const configOrNull = () => {
     return null;
   }
 };
-// The Tailwind entry kleros-ui.json names, else the starter's.
-const cssEntryOf = (c = config()) => c?.cssEntry || "src/index.css";
+// The Tailwind entry kleros-ui.json names, else the starter's. A "cssEntry" that is not a path (a number, a list, a blank
+// string) is no entry, as cssTargets reads it: every reader then takes the starter's, and cssEntryNotPath says why.
+const cssEntryOf = (c = config()) => {
+  const e = c?.cssEntry;
+  return typeof e === "string" && e.trim() ? e : "src/index.css";
+};
+// What is wrong with kleros-ui.json's "cssEntry" when it is there and not a path, else "".
+const cssEntryNotPath = (c) => {
+  const e = c?.cssEntry;
+  return e === undefined || (typeof e === "string" && e.trim()) ? "" : `"cssEntry" in ${CONFIG} is ${JSON.stringify(e)}, not a path`;
+};
 const declared = (pj, name) => Boolean(pj.dependencies?.[name] || pj.devDependencies?.[name]);
 const toPosix = (p) => p.split(sep).join("/");
 
@@ -2157,6 +2166,9 @@ function cssCounts(targets = cssTargets()) {
   // None with a broken kleros-ui.json: said above for the files named, and the whole-app scan stopped on it.
   const c = configOrNull();
   const entry = theme?.entry ?? (c && appPath(cssEntryOf(c)));
+  const notPath = cssEntryNotPath(c);
+  if (notPath)
+    console.error(`kleros-ui: ${notPath}, so the CSS scan took the starter's src/index.css for the Tailwind entry. Set it to the app's Tailwind entry, from the app root, such as "src/index.css".`);
   // The scanned stylesheets the entry reaches through its relative @imports, at any depth (through files this scan
   // skips too), each with the last of the entry's own @imports that leads there (its offset and its path), and the
   // offset of the entry's import of the theme file: a stylesheet reached after that import loads after the theme.
@@ -2256,6 +2268,9 @@ function themeCommand(args) {
   const c = config();
   if (c.theme !== undefined && (typeof c.theme !== "string" || !c.theme.trim()))
     throw new Error(`kleros-ui theme: "theme" in ${CONFIG} is ${JSON.stringify(c.theme)}, not a path; set it to the theme file's path from the app root, such as "${DEFAULT_THEME}", or remove it`);
+  // theme writes its import into the entry, so it does not guess one.
+  const notPath = cssEntryNotPath(c);
+  if (notPath) throw new Error(`kleros-ui theme: ${notPath}; set it to the app's Tailwind entry, from the app root, such as "src/index.css". Nothing was written.`);
   const file = appPath(c.theme ?? DEFAULT_THEME);
   const entry = appPath(cssEntryOf(c));
   const fail = (why) => {
