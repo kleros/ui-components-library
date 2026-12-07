@@ -693,6 +693,10 @@ function wireBuild(scripts) {
 }
 // The last line of create and init: the guide's path from the app, read whole, before any UI.
 const readGuide = (lib) => `Coding agents: before any UI, read ${lib}/agent/AGENTS.md whole.`;
+// The same line when create's install failed: the library is installed nowhere yet, and the install that works may put
+// it in the app's own node_modules or, in a workspace, in a parent folder's, so the path is given from either folder.
+const readGuideOnceInstalled = () =>
+  `Coding agents: before any UI, once the library is installed, read its agent/AGENTS.md whole: node_modules/${LIB}/agent/AGENTS.md from the app's folder or, where a workspace hoists the library, from the parent folder whose node_modules has it.`;
 
 // The starter names the library by its path in the app's own node_modules in two places: the Tailwind entry's @source
 // (a path from src/) and App.tsx's first comment (a path from the app). In a workspace member npm hoists the library to
@@ -1124,13 +1128,13 @@ function create({ dir: target, lib, install }) {
     // npm did not start (none in PATH): nothing to do with the library spec.
     if (r.error) {
       console.error(
-        `kleros-ui create: ${spawnFailed("npm", r.error)}, so nothing was installed in ${target}; the starter's files are in place. Install there with your package manager, then run ${NPX} init --from-create there. ${readGuide(`node_modules/${LIB}`)}`,
+        `kleros-ui create: ${spawnFailed("npm", r.error)}, so nothing was installed in ${target}; the starter's files are in place. Install there with your package manager, then run ${NPX} init --from-create there. ${readGuideOnceInstalled()}`,
       );
       process.exit(1);
     }
     if (r.status !== 0) {
       console.error(
-        `kleros-ui create: npm install failed in ${target}; the starter's files are in place. Fix the cause (a version not on the registry: set ${LIB} in its package.json to the tarball, as file:<path from the app>), then run npm install and ${NPX} init --from-create there. ${readGuide(`node_modules/${LIB}`)}`,
+        `kleros-ui create: npm install failed in ${target}; the starter's files are in place. Fix the cause (a version not on the registry: set ${LIB} in its package.json to the tarball, as file:<path from the app>), then run npm install and ${NPX} init --from-create there. ${readGuideOnceInstalled()}`,
       );
       process.exit(1);
     }
@@ -1138,7 +1142,7 @@ function create({ dir: target, lib, install }) {
     // folder that does not exist. A library hoisted to a parent's node_modules (a workspace) is fine.
     if (!existsSync(join(own, "package.json")) && (taken(own) || !packageDir(LIB, dirname(dir)))) {
       console.error(
-        `kleros-ui create: npm install exited 0, but ${LIB} is not installed in ${target}: npm could not use the spec ${spec}. Set ${LIB} in its package.json to a version (e.g. ${OWN_SPEC}) or to the tarball as file:<path>, then run npm install and ${NPX} init --from-create there. ${readGuide(`node_modules/${LIB}`)}`,
+        `kleros-ui create: npm install exited 0, but ${LIB} is not installed in ${target}: npm could not use the spec ${spec}. Set ${LIB} in its package.json to a version (e.g. ${OWN_SPEC}) or to the tarball as file:<path>, then run npm install and ${NPX} init --from-create there. ${readGuideOnceInstalled()}`,
       );
       process.exit(1);
     }

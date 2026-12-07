@@ -437,7 +437,10 @@ rm -rf "$Z"
 # (c) It exits 1: create gives the install-failed hint. (d) With only node in PATH, create, check and baseline exit 1
 # and name npm or npx, with no stack and no hint about the library spec. (baseline runs with the starter's build taken
 # out: in an app whose build runs check --build it refuses first, G2.5.) (G1.1, B1) Each of create's three messages in
-# (b) to (d) ends with the line to read agent/AGENTS.md whole, once: tw-codex-sandbox's npm install failed.
+# (b) to (d) ends with the line to read agent/AGENTS.md whole, once: tw-codex-sandbox's npm install failed. (#133 review)
+# The library is installed nowhere then, and a workspace may hoist it to a parent folder's node_modules, so that line
+# gives the guide's path from the app's folder or from that parent folder (the hoisting gate below has both layouts).
+ONCE_INSTALLED="Coding agents: before any UI, once the library is installed, read its agent/AGENTS.md whole: node_modules/@kleros/ui-components-library/agent/AGENTS.md from the app's folder or, where a workspace hoists the library, from the parent folder whose node_modules has it."
 K=$(mktemp -d -p "$WORK")
 mkdir -p "$K/ok" "$K/none" "$K/fail" "$K/only"
 printf '#!/bin/sh\necho "npm $*" > npm-args.txt\nmkdir -p node_modules/@kleros && ln -s "%s" node_modules/@kleros/ui-components-library\n' "$LIB" > "$K/ok/npm"
@@ -461,7 +464,7 @@ NOTS="env -u npm_config_package PATH=$K/nots node $LIB/bin/kleros-ui.mjs"
   && { PATH="$K/fail:$PATH" $CREATE c >c.txt 2>&1; [[ $? -eq 1 ]]; } && grep -q "^kleros-ui create: npm install failed in c; the starter's files are in place" c.txt \
   && { $ONLY create d >d.txt 2>&1; [[ $? -eq 1 ]]; } && grep -q '^kleros-ui create: could not start npm (ENOENT), so nothing was installed in d' d.txt \
   && ! grep -q 'not on the registry' d.txt && [[ -f d/src/App.tsx ]] \
-  && [[ "$(grep -hc 'init --from-create there\. Coding agents: before any UI, read node_modules/@kleros/ui-components-library/agent/AGENTS\.md whole\.$' b.txt c.txt d.txt)" == $'1\n1\n1' ]] \
+  && [[ "$(grep -hcF "init --from-create there. $ONCE_INSTALLED" b.txt c.txt d.txt)" == $'1\n1\n1' ]] \
   && [[ "$(cat b.txt c.txt d.txt | grep -c 'AGENTS.md whole')" == 3 ]] \
   && (cd a && { $ONLY check >../e.txt 2>&1; [[ $? -eq 1 ]]; } \
     && { $DENY check >../g.txt 2>&1; [[ $? -eq 1 ]]; } && { $NOTS check >../h.txt 2>&1; [[ $? -eq 1 ]]; } \
@@ -1158,22 +1161,27 @@ rm -rf "$G"
 # own node_modules (the same stub, linking it there) both starter files stay byte for byte as the starter has them.
 # Before this, create said the installed library had no CLI, wrote node_modules/... paths that are not there, and the
 # new app failed its check on the @source (seen in an npm workspace on b792573).
+# An install that fails in a member (web2) ends with the line the stub-npm gate above pins, which gives the guide's path
+# from the app's folder or from the parent folder whose node_modules has the library: the guide is there in each layout.
 H=$(mktemp -d -p "$WORK")
-mkdir -p "$H/hoist" "$H/own" "$H/solo" "$H/mono/web" "$H/mono/node_modules/@tailwindcss"
+mkdir -p "$H/hoist" "$H/own" "$H/fail" "$H/solo" "$H/mono/web" "$H/mono/web2" "$H/mono/node_modules/@tailwindcss"
 for t in tailwindcss @tailwindcss/node @tailwindcss/oxide; do ln -s "$P/tools/node_modules/$t" "$H/mono/node_modules/$t"; done
-echo '{"name":"mono","private":true,"workspaces":["web"]}' > "$H/mono/package.json"
+echo '{"name":"mono","private":true,"workspaces":["web","web2"]}' > "$H/mono/package.json"
 printf '#!/bin/sh\nmkdir -p ../node_modules/@kleros && ln -s "%s" ../node_modules/@kleros/ui-components-library\n' "$LIB" > "$H/hoist/npm"
 printf '#!/bin/sh\nmkdir -p node_modules/@kleros && ln -s "%s" node_modules/@kleros/ui-components-library\n' "$LIB" > "$H/own/npm"
-chmod +x "$H/hoist/npm" "$H/own/npm"
+printf '#!/bin/sh\necho "npm error: stub" >&2\nexit 1\n' > "$H/fail/npm"
+chmod +x "$H/hoist/npm" "$H/own/npm" "$H/fail/npm"
 UP=../node_modules/@kleros/ui-components-library
-(cd "$H/mono/web" && PATH="$H/hoist:$PATH" $CREATE . >c.txt 2>&1 && ! grep -q 'has no kleros-ui CLI' c.txt \
+GUIDE=node_modules/@kleros/ui-components-library/agent/AGENTS.md
+(cd "$H/mono/web2" && { PATH="$H/fail:$PATH" $CREATE . >c.txt 2>&1; [[ $? -eq 1 ]]; } && [[ "$(grep -cF "init --from-create there. $ONCE_INSTALLED" c.txt)" == 1 ]]) \
+  && (cd "$H/mono/web" && PATH="$H/hoist:$PATH" $CREATE . >c.txt 2>&1 && ! grep -q 'has no kleros-ui CLI' c.txt \
   && grep -qxF "kleros-ui: @kleros/ui-components-library is in a parent folder's node_modules ($UP), so src/index.css and src/App.tsx name it by that path" c.txt \
   && grep -qxF "Coding agents: before any UI, read $UP/agent/AGENTS.md whole." c.txt \
   && grep -qF "look it up in $UP/agent/CATALOG.md" AGENTS.md && ! grep -qE '(^|[^./])node_modules/@kleros' AGENTS.md \
   && grep -qxF "@source \"../$UP\";" src/index.css && grep -qF "Copy a recipe from $UP/recipes/" src/App.tsx \
-  && bins "$H/mono" && $CLI check >k.txt 2>&1 && grep -qx "ui:check passed" k.txt) \
+  && bins "$H/mono" && $CLI check >k.txt 2>&1 && grep -qx "ui:check passed" k.txt && [[ ! -e $GUIDE && -f ../$GUIDE ]]) \
   && (cd "$H/solo" && PATH="$H/own:$PATH" $CREATE . >c.txt 2>&1 && ! grep -q "parent folder's node_modules" c.txt \
     && grep -qxF 'Coding agents: before any UI, read node_modules/@kleros/ui-components-library/agent/AGENTS.md whole.' c.txt \
-    && cmp -s src/index.css "$LIB/templates/poc/src/index.css" && cmp -s src/App.tsx "$LIB/templates/poc/src/App.tsx") \
-  && echo "gate: PR #133 review: in a workspace member, where the install hoists the library to a parent's node_modules, create runs init from that copy; the AGENTS.md block, create's last line, the entry's @source and App.tsx's comment name its path from the app, and the new app passes ui:check; with the library in the app's own node_modules the starter's files stay as they are"
+    && cmp -s src/index.css "$LIB/templates/poc/src/index.css" && cmp -s src/App.tsx "$LIB/templates/poc/src/App.tsx" && [[ -f $GUIDE ]]) \
+  && echo "gate: PR #133 review: in a workspace member, where the install hoists the library to a parent's node_modules, create runs init from that copy; the AGENTS.md block, create's last line, the entry's @source and App.tsx's comment name its path from the app, and the new app passes ui:check; with the library in the app's own node_modules the starter's files stay as they are; an install that fails in a member gives the guide's path from the app's folder or from the parent folder that holds the library, where it is in each layout"
 rm -rf "$H"
