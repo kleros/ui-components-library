@@ -399,6 +399,18 @@ describe("FileViewer, plain text", () => {
       expect(container.querySelector("#txt-renderer")?.textContent).toBe(TEXT);
     },
   );
+
+  // What follows "data:" is the file, not a path: its last words are no name.
+  it("renders a data: URI whose text ends in .txt as Markdown", async () => {
+    const container = await renderSettled(
+      <FileViewer url="data:text/plain,%23%20Summary%0A%0ASee%20log.txt" />,
+    );
+
+    expect(container.querySelector("#txt-renderer")).toBeNull();
+    expect(container.querySelector("#md-renderer h1")?.textContent).toBe(
+      "Summary",
+    );
+  });
 });
 
 describe("FileViewer, renderers off by default", () => {

@@ -84,10 +84,14 @@ const MarkdownDocRenderer: DocRenderer = ({
 
   // Gateways (Kleros' among them) serve Markdown as text/plain, often at a URL
   // with no file name (`/ipfs/<CID>`), so text/plain renders as Markdown. Only
-  // a file whose fileName or URL path ends in .txt is shown as plain text.
+  // a file whose fileName or URL path ends in .txt is shown as plain text. A
+  // data: or blob: URI has no path: what follows "data:" is the file itself.
+  const urlPath = /^(?:data|blob):/i.test(currentDocument.uri)
+    ? undefined
+    : currentDocument.uri.split(/[?#]/)[0];
   const isPlainText =
     currentDocument.fileType === "text/plain" &&
-    [currentDocument.fileName, currentDocument.uri.split(/[?#]/)[0]].some(
+    [currentDocument.fileName, urlPath].some(
       (name) => name && /\.txt$/i.test(name),
     );
   if (isPlainText)
