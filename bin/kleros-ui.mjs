@@ -743,6 +743,9 @@ function init({ fromCreate = false } = {}) {
   // The lint config's klerosUI() options come from kleros-ui.json: one that is not valid JSON, or a "lintDirs" that is
   // not a list of folders, stops init here, before its first write.
   if (existsSync(CONFIG)) lintTargets();
+  // So does a "cssEntry" that is not a path: init would pass the starter's entry to klerosUI() in its place.
+  const notPath = existsSync(CONFIG) ? cssEntryNotPath(config()) : "";
+  if (notPath) throw new Error(`kleros-ui init: ${notPath}; set it to the app's Tailwind entry, from the app root, such as "src/index.css". Nothing was written.`);
   writeBlock("AGENTS.md");
   const claude = !sameFile("CLAUDE.md", "AGENTS.md");
   if (claude) pointer(POINTERS[0]);
@@ -3115,6 +3118,7 @@ const scaffoldKey = (file, check) => `${toPosix(file)}|${check}`;
 // ignores the baseline), and so does a baseline with no "scaffold" list.
 async function setupProblems(notes = [], held = null) {
   const c = config();
+  const entryNotPath = cssEntryNotPath(c);
   const problems = [];
   const agents = existsSync("AGENTS.md") ? readFileSync("AGENTS.md", "utf8") : "";
   const m = findMarker(agents, START_VERSION);
@@ -3127,6 +3131,9 @@ async function setupProblems(notes = [], held = null) {
     // none (no stylesheet yet). One that is missing, or does not import tailwindcss, while another stylesheet does
     // would skip them silently: a problem.
     const entry = cssEntryOf(c);
+    // A "cssEntry" that is not a path is the problem itself; the lines below would give the starter's entry as the file's.
+    if (entryNotPath)
+      problems.push(`${entryNotPath}, so check read the starter's ${entry}. Set "cssEntry" in ${CONFIG} to the app's Tailwind entry, from the app root, then run ${NPX} init again`);
     let css = null;
     try {
       css = stripComments(readFileSync(entry, "utf8"), false);
@@ -3141,7 +3148,7 @@ async function setupProblems(notes = [], held = null) {
       const have = `${others.join(", ")} ${others.length > 1 ? "import" : "imports"}`;
       const skipped = "so check skipped the Tailwind entry's @source, theme import and import order";
       // With no kleros-ui.json the entry is the starter's, not a setting the app made (1 Dec pilots, N19).
-      if (others.length)
+      if (others.length && !entryNotPath)
         problems.push(
           existsSync(CONFIG)
             ? `"cssEntry" in ${CONFIG} is ${entry}, which ${state}, while ${have} it, ${skipped}. Set "cssEntry" in ${CONFIG} to the app's Tailwind entry, then run ${NPX} init again, which sets it in the cssEntry the lint config passes to klerosUI() too`
@@ -3168,7 +3175,7 @@ async function setupProblems(notes = [], held = null) {
   const lintFile = CHECK_LINTS.find((f) => existsSync(f)) ?? LINT_CONFIGS.find((f) => existsSync(f));
   const lintText = lintFile ? readOr(lintFile) : "";
   const drift = lintText.startsWith(MANAGED) || lintText.startsWith(CHECK_LINT_HEAD) ? presetDrift(lintText) : null;
-  if (drift) problems.push(...presetProblems(lintFile, drift));
+  if (drift) problems.push(...presetProblems(lintFile, entryNotPath ? { ...drift, cssEntry: false } : drift));
   const react = reactProblems();
   if (react.length) problems.push(reactProblem(react));
   if (!m) problems.push(`AGENTS.md has no kleros-ui block: run npx -p ${LIB}@${pkg.version} kleros-ui init`);

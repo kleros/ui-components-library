@@ -235,18 +235,24 @@ rm -rf "$Q"
 # skips a folder the repo root's .gitignore names (the folder holding .git), as git does; a cssDirs that is not a list of folders
 # fails check. A cssEntry that is not a path (5, a list) is no entry: css and css <file> print the findings they print
 # with no cssEntry, plus one line that says it is not a path, and no stack (#133 review: a TypeError from appPath); theme
-# refuses it in one line and writes nothing.
+# and init refuse it in one line and write nothing, and check gives it as a setup problem, with no line that gives the
+# starter's entry as the one kleros-ui.json names.
 W=$(mktemp -d -p "$WORK")
 mkdir -p "$W/mono/web" "$W/link" "$W/marker" "$W/claude" "$W/vite" "$W/repo/.git" "$W/repo/web/report" "$W/repo/web/src" "$W/entry/src"
 printf "$TOOLS\n" entry > "$W/entry/package.json" && printf '@import "tailwindcss";\n.x { color: #fff; }\n' > "$W/entry/src/index.css" && printf '.y { color: #000; }\n' > "$W/entry/src/a.css"
 entry_json() { node -e 'const c = { componentsDir: "src/components", components: [] }; if (process.argv[1]) c.cssEntry = JSON.parse(process.argv[1]); require("fs").writeFileSync("kleros-ui.json", JSON.stringify(c))' "$1"; }
-not_path() { # <cssEntry as JSON>: css and css src/a.css as with none, plus the one line; theme refuses and writes nothing
+not_path() { # <cssEntry as JSON>: css and css src/a.css as with none, plus the one line; theme and init refuse and write nothing; check says so
   local line="kleros-ui: \"cssEntry\" in kleros-ui.json is $1, not a path, so the CSS scan took the starter's src/index.css for the Tailwind entry. Set it to the app's Tailwind entry, from the app root, such as \"src/index.css\"."
   entry_json "$1" && { $CLI css >e1.txt 2>&1; [[ $? -eq 1 ]]; } && { $CLI css src/a.css >n1.txt 2>&1; [[ $? -eq 1 ]]; } \
-    && [[ "$(grep '^css: ' e1.txt)" == "$(grep '^css: ' e0.txt)" ]] && [[ "$(grep '^css: ' n1.txt)" == "$(grep '^css: ' n0.txt)" ]] \
+    && [[ "$(grep -vxF "$line" e1.txt)" == "$(cat e0.txt)" ]] && [[ "$(grep -vxF "$line" n1.txt)" == "$(cat n0.txt)" ]] \
     && [[ "$(grep -cxF "$line" e1.txt)" == 1 && "$(grep -cxF "$line" n1.txt)" == 1 ]] && ! grep -qE 'TypeError|^ +at ' e1.txt n1.txt \
     && local before && before=$(snapshot .) && { $CLI theme >"$W/t1.txt" 2>&1; [[ $? -eq 1 ]]; } && [[ "$(snapshot .)" == "$before" ]] \
-    && grep -qxF "kleros-ui theme: \"cssEntry\" in kleros-ui.json is $1, not a path; set it to the app's Tailwind entry, from the app root, such as \"src/index.css\". Nothing was written." "$W/t1.txt"
+    && grep -qxF "kleros-ui theme: \"cssEntry\" in kleros-ui.json is $1, not a path; set it to the app's Tailwind entry, from the app root, such as \"src/index.css\". Nothing was written." "$W/t1.txt" \
+    && { $CLI init >"$W/t2.txt" 2>&1; [[ $? -eq 1 ]]; } && [[ "$(snapshot .)" == "$before" ]] \
+    && grep -qxF "kleros-ui init: \"cssEntry\" in kleros-ui.json is $1, not a path; set it to the app's Tailwind entry, from the app root, such as \"src/index.css\". Nothing was written." "$W/t2.txt" \
+    && { $CLI check >"$W/t3.txt" 2>&1; [[ $? -eq 1 ]]; } && ! grep -qE 'TypeError|^ +at ' "$W/t3.txt" \
+    && grep -qF "\"cssEntry\" in kleros-ui.json is $1, not a path, so check read the starter's src/index.css. Set \"cssEntry\" in kleros-ui.json to the app's Tailwind entry" "$W/t3.txt" \
+    && ! grep -qF '"cssEntry" in kleros-ui.json is src/index.css' "$W/t3.txt" && ! grep -qF 'while "cssEntry" in kleros-ui.json is "src/index.css"' "$W/t3.txt"
 }
 echo '{"name":"mono","workspaces":["web"]}' > "$W/mono/package.json" && echo 'export default [];' > "$W/mono/eslint.config.mjs"
 echo '{"name":"web","type":"module","scripts":{}}' > "$W/mono/web/package.json"
@@ -272,7 +278,7 @@ S1=$(snapshot "$W/mono"); S2=$(snapshot "$W/link"); S3=$(snapshot "$W/marker"); 
   && (cd "$W/entry" && entry_json "" && { $CLI css >e0.txt 2>&1; [[ $? -eq 1 ]]; } && { $CLI css src/a.css >n0.txt 2>&1; [[ $? -eq 1 ]]; } \
     && grep -qx 'css: 4 findings (0 token overrides, 2 colour literals, 2 Tailwind-only, 0 !important, 0 library internals) in 2 files scanned' e0.txt \
     && ! grep -q 'not a path' e0.txt n0.txt && not_path 5 && not_path '["src/index.css"]') \
-  && echo "gate: PR #127 review: init refuses a workspace root, an AGENTS.md linked outside the app and an AGENTS.md start marker with no end, and writes nothing; a CLAUDE.md linked to AGENTS.md gets no @AGENTS.md line; create . refuses a folder with a vite.config.js; the CSS scan skips what the repo root's .gitignore names; a cssDirs string fails check; a cssEntry that is not a path (5, a list) gives css and css <file> the findings they give with none, plus one line saying so and no stack, and theme refuses it, writing nothing"
+  && echo "gate: PR #127 review: init refuses a workspace root, an AGENTS.md linked outside the app and an AGENTS.md start marker with no end, and writes nothing; a CLAUDE.md linked to AGENTS.md gets no @AGENTS.md line; create . refuses a folder with a vite.config.js; the CSS scan skips what the repo root's .gitignore names; a cssDirs string fails check; a cssEntry that is not a path (5, a list) gives css and css <file> the findings they give with none, plus one line saying so and no stack; theme and init refuse it, writing nothing, and check gives it as a setup problem"
 rm -rf "$W"
 
 # PR #131 review (I1): an orphan start marker above a complete block (the layout #127's earlier init wrote) is refused
