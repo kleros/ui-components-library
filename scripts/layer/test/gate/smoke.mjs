@@ -116,6 +116,10 @@ const cases = {
   Band: h(kit.Band, { className: "bg-klerosUIComponentsMediumBlue" }, "hero"),
   AppHeader: h(kit.AppHeader, { brand: "Tidewatch", nav: h(kit.Link, { href: "/", active: true }, "Home"), actions: h("button", null, "Go") }),
   AppHeaderBare: h(kit.AppHeader, { brand: "Tidewatch" }),
+  // A slot that is undefined, null or false renders nothing (no empty nav landmark, no empty wrapper); 0 and a string do.
+  AppHeaderFalse: h(kit.AppHeader, { brand: "Tidewatch", nav: false, actions: false }),
+  AppHeaderNull: h(kit.AppHeader, { brand: null, nav: null, actions: null }),
+  AppHeaderZero: h(kit.AppHeader, { brand: 0, nav: "Docs" }),
   AppFooter: h(kit.AppFooter, null, "© Kleros"),
   Link: h(kit.Link, { href: "/cases" }, "Cases"),
   LinkActive: h(kit.Link, { href: "/", active: true }, "Home"),
@@ -467,6 +471,9 @@ const checks = {
         && inContainer("AppHeader") && html("AppHeader").includes("Tidewatch") && /<nav aria-label="Main"[^>]*><a [^>]*aria-current="page"/.test(html("AppHeader"))
         && html("AppHeader").includes("<button>Go</button>") && html("AppHeaderBare").startsWith("<header") && html("AppHeaderBare").includes("Tidewatch")
         && !html("AppHeaderBare").includes("<nav"),
+      "AppHeader: a slot that is undefined, null or false renders nothing (no empty nav landmark or wrapper); 0 and a string render":
+        raw("AppHeaderFalse") === raw("AppHeaderBare") && /^<header [^>]*><div class="[^"]*"><\/div><\/header>$/.test(raw("AppHeaderNull"))
+        && /^<header [^>]*><div class="[^"]*"><div [^>]*>0<\/div><nav aria-label="Main"[^>]*>Docs<\/nav><\/div><\/header>$/.test(raw("AppHeaderZero")),
       "AppFooter: a footer, its content in a Container": html("AppFooter").startsWith("<footer") && inContainer("AppFooter") && text("AppFooter") === "© Kleros",
       "Link: aria-current=page only when active; its classes are linkClass(active), which differ when active":
         html("LinkActive").includes('aria-current="page"') && !html("Link").includes("aria-current") && html("Link").includes('href="/cases"')
@@ -479,6 +486,6 @@ const checks = {
 const failed = Object.entries(checks).filter(([, pass]) => !pass).map(([name]) => name);
 for (const [name, pass] of Object.entries(checks)) console.log(`${pass ? "ok  " : "FAIL"} ${name}`);
 console.log(ok && !failed.length && !bad
-  ? "ok   ChainGuard gates on chain; KeyValueList, Sparkline (0, 1, flat points, no NaN) and WizardShell (first and last step buttons) render; d.9: Countdown and useCountdown with now give fixed text and start no interval, FormField labels match core labels, Grid fills its row (a lone item takes half), FormStack actions stack full width on a phone, applyInitialTheme follows ?theme= then the system and ThemeToggle starts from it; d.9 review: Grid keeps a min-width floor, actions in one wrapper fill a phone too, an unparseable deadline reads 0s and starts no interval; a pressable DataTable row takes Enter and Space and leaves a link click to the link; 3.11 review: Spinner, EmptyState and QueryState actions and errorTitle, InfoCard icon and word, StatusBadge neutral and accent, AddressDisplay link, DataTable highlight and widths, TokenAmount dust, useDarkMode and ThemeToggle in sync, Countdown onEnd and zero units, HelpTooltip, ChainGuard isConnecting, Section row, the templates' Dark story and the three recipes; G3: Container, Band, AppHeader, AppFooter, Link and linkClass, ExternalLink's SVG arrow and arrow={false}, the starter's header and footer"
+  ? "ok   ChainGuard gates on chain; KeyValueList, Sparkline (0, 1, flat points, no NaN) and WizardShell (first and last step buttons) render; d.9: Countdown and useCountdown with now give fixed text and start no interval, FormField labels match core labels, Grid fills its row (a lone item takes half), FormStack actions stack full width on a phone, applyInitialTheme follows ?theme= then the system and ThemeToggle starts from it; d.9 review: Grid keeps a min-width floor, actions in one wrapper fill a phone too, an unparseable deadline reads 0s and starts no interval; a pressable DataTable row takes Enter and Space and leaves a link click to the link; 3.11 review: Spinner, EmptyState and QueryState actions and errorTitle, InfoCard icon and word, StatusBadge neutral and accent, AddressDisplay link, DataTable highlight and widths, TokenAmount dust, useDarkMode and ThemeToggle in sync, Countdown onEnd and zero units, HelpTooltip, ChainGuard isConnecting, Section row, the templates' Dark story and the three recipes; G3: Container, Band, AppHeader (no empty slot), AppFooter, Link and linkClass, ExternalLink's SVG arrow and arrow={false}, the starter's header and footer"
   : `FAIL ${[!ok && "ChainGuard gate", bad && `${bad} render error(s)`, ...failed].filter(Boolean).join("; ")}`);
 process.exit(bad || !ok || failed.length ? 1 : 0);

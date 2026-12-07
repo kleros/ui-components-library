@@ -217,6 +217,10 @@ export function Band({ children, className, ...props }: Readonly<BandProps>) {
   );
 }
 
+// A slot React would render nothing for (undefined, null, true or false) gets no wrapper either, so `nav={false}`
+// leaves no empty "Main" landmark. 0 and "" are content.
+const hasSlot = (slot: React.ReactNode) => slot !== undefined && slot !== null && typeof slot !== "boolean";
+
 export interface AppHeaderProps extends React.HTMLAttributes<HTMLElement> {
   /** The app's name or logo, usually a link home. */
   brand?: React.ReactNode;
@@ -230,6 +234,7 @@ export interface AppHeaderProps extends React.HTMLAttributes<HTMLElement> {
  * Site header, above the `Page` and outside it: brand, nav and actions slots (each optional) in one row, in a `Container` so it lines up with `Page`; the nav wraps under the brand on a phone.
  * Renders a `header` with a bottom border. Put it above the `Page`, outside it (in App), so a screen that returns its
  * own Page keeps it.
+ * A slot that is undefined, null or false renders nothing, so `nav={isSignedIn && links}` leaves no empty nav landmark.
  * @intent app header, site header, top bar, nav bar, navigation, masthead, brand, logo, menu, header with links
  * @example <AppHeader brand="Tidewatch" nav={<Link href="/" active>Home</Link>} actions={<ThemeToggle />} />
  */
@@ -238,13 +243,13 @@ export function AppHeader({ brand, nav, actions, className, ...props }: Readonly
   return (
     <header className={cn("border-klerosUIComponentsStroke border-b", className)} {...props}>
       <Container className="flex flex-wrap items-center gap-x-6 gap-y-2 py-4">
-        {brand !== undefined && <div className="text-klerosUIComponentsPrimaryText text-lg font-semibold">{brand}</div>}
-        {nav !== undefined && (
+        {hasSlot(brand) && <div className="text-klerosUIComponentsPrimaryText text-lg font-semibold">{brand}</div>}
+        {hasSlot(nav) && (
           <nav aria-label="Main" className="flex flex-wrap items-center gap-4 max-sm:order-last max-sm:w-full">
             {nav}
           </nav>
         )}
-        {actions !== undefined && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
+        {hasSlot(actions) && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
       </Container>
     </header>
   );
