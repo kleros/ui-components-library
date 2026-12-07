@@ -12,10 +12,9 @@ LIB=$1; WORK=$2; P=$3; TSC=$4
 CLI="node $LIB/bin/kleros-ui.mjs"
 TOOLS='{"name":"%s","type":"module","devDependencies":{"tailwindcss":"^4.1.0"}}'
 # The stub eslint prints eslint-out.json for -f json when the fixture has one (the B1 baseline gate), else no errors.
-# d.11 (CL-B1-1): its plain run (check with no baseline) fails when the fixture has a file eslint-fail.
 stubs() {
   mkdir -p "$1/node_modules/.bin" "$1/node_modules/@kleros"
-  printf '#!/bin/sh\ncase " $* " in *" -f json "*) if [ -f eslint-out.json ]; then cat eslint-out.json; else echo "[]"; fi;; *) if [ -f eslint-fail ]; then exit 1; fi;; esac\nexit 0\n' > "$1/node_modules/.bin/eslint"
+  printf '#!/bin/sh\ncase " $* " in *" -f json "*) if [ -f eslint-out.json ]; then cat eslint-out.json; else echo "[]"; fi;; esac\nexit 0\n' > "$1/node_modules/.bin/eslint"
   printf '#!/bin/sh\nexit 0\n' > "$1/node_modules/.bin/tsc"
   chmod +x "$1/node_modules/.bin/eslint" "$1/node_modules/.bin/tsc"
   ln -s "$LIB" "$1/node_modules/@kleros/ui-components-library"
@@ -176,10 +175,8 @@ rm -rf "$A"
 # cli-lint-load.mjs gives the preset gate/eslint-stand-in.mjs). After init over an app config that sets its own
 # no-restricted-imports and no-restricted-syntax (left as it was; kleros-ui.eslint.config.mjs, which ui:check lints
 # with, imports it: review F2), the rules ESLint applies to src/App.tsx keep the app's options under the core ids and
-# the preset's (styled-components, raw <button>) under the kleros-ui ids. A baseline from before d.11
-# (no "version") counts the preset's errors under the core ids, read as the new ones: check passes on the same count
-# and fails on one more; an app's own core-id error is reported, not failed; ui:baseline writes "version", and then
-# one more fails.
+# the preset's (styled-components, raw <button>) under the kleros-ui ids. ui:baseline writes "version": check passes on
+# the same count and fails on one more.
 A=$(mktemp -d -p "$WORK")
 mkdir -p "$A/lint/node_modules/@kleros" && ln -s "$LIB" "$A/lint/node_modules/@kleros/ui-components-library"
 echo '{"name":"lint","type":"module","scripts":{}}' > "$A/lint/package.json"
@@ -208,12 +205,9 @@ const ok = r["no-restricted-imports"]?.[1]?.patterns?.[0]?.message === "APP RULE
   && m.pluginRules["kleros-ui"]?.["no-restricted-syntax"] === "builtin" && m.pluginRules["kleros-ui"]?.["no-restricted-imports"] === "builtin";
 process.exit(ok ? 0 : 1);') \
   && app "$A/base" \
-  && (cd "$A/base" && lintout kleros-ui/no-restricted-syntax && echo '{"lint":{"src/App.tsx|no-restricted-syntax":1},"tsc":{},"css":{}}' > kleros-ui-baseline.json \
-    && $CLI check | grep -qx "ui:check passed" \
-    && lintout kleros-ui/no-restricted-syntax kleros-ui/no-restricted-syntax && ! $CLI check >o1.txt && grep -q '^lint: 1 new (baseline 1):' o1.txt \
-    && lintout kleros-ui/no-restricted-syntax no-restricted-imports && $CLI check >o2.txt && grep -qx "ui:check passed" o2.txt \
-    && grep -q "^lint: 1 error under no-restricted-syntax or no-restricted-imports in 1 file, not failing: kleros-ui-baseline.json predates the lint preset's own rule ids (it has no \"version\")" o2.txt \
+  && (cd "$A/base" && lintout kleros-ui/no-restricted-syntax no-restricted-imports \
     && $CLI baseline >/dev/null && node -e 'const b = require(process.argv[1]); process.exit(b.version === process.argv[2] && b.lint["src/App.tsx|kleros-ui/no-restricted-syntax"] === 1 && b.lint["src/App.tsx|no-restricted-imports"] === 1 ? 0 : 1)' "$PWD/kleros-ui-baseline.json" "$(node -p 'require(process.argv[1]).version' "$LIB/package.json")" \
+    && $CLI check | grep -qx "ui:check passed" \
     && lintout kleros-ui/no-restricted-syntax no-restricted-imports no-restricted-imports && ! $CLI check >o3.txt && grep -q '^lint: 1 new (baseline 1):' o3.txt \
     && node -e 'console.log(JSON.stringify([{ filePath: process.argv[1] + "/src/Panel.tsx", messages: [{ ruleId: null, fatal: true, severity: 2, line: 1, column: 32, message: "Parsing error: Unexpected token :" }] }]))' "$PWD" > eslint-out.json \
     && cp kleros-ui-baseline.json b0.json && { $CLI baseline >b1.txt 2>&1; [[ $? -eq 1 ]]; } && cmp -s b0.json kleros-ui-baseline.json \
@@ -221,15 +215,15 @@ process.exit(ok ? 0 : 1);') \
     && grep -q "^The lint config needs a TypeScript parser, e.g. typescript-eslint's" b1.txt \
     && echo "{\"version\":\"$(node -p 'require(process.argv[1]).version' "$LIB/package.json")\",\"lint\":{\"src/Panel.tsx|fatal\":1},\"tsc\":{},\"css\":{}}" > kleros-ui-baseline.json \
     && ! $CLI check >o4.txt && grep -qx "lint: ESLint cannot parse 1 file, so it checks nothing else in it:" o4.txt && grep -qx "  src/Panel.tsx:1:32 Parsing error: Unexpected token :" o4.txt \
-    && grep -q '^ui:check failed (tsc ok, lint failed' o4.txt && rm kleros-ui-baseline.json && touch eslint-fail && ! $CLI check >o5.txt \
+    && grep -q '^ui:check failed (tsc ok, lint failed' o4.txt && rm kleros-ui-baseline.json && ! $CLI check >o5.txt \
     && grep -qx "lint: ESLint cannot parse 1 file, so it checks nothing else in it:" o5.txt) \
-  && echo "gate: d.11 (B1, D37): the lint preset sets kleros-ui/no-restricted-syntax and kleros-ui/no-restricted-imports, ESLint's own rules in its plugin, so after init an app's own no-restricted-imports and no-restricted-syntax options still apply; a baseline from before d.11 is read under the new ids (same count passes, one more fails, an app's own core-id error is reported, not failed), and ui:baseline writes \"version\"; a file ESLint cannot parse is never baselined: ui:baseline exits 1 naming it and the TypeScript parser and writes nothing, and check fails on it under a baseline that counted it and with none"
+  && echo "gate: d.11 (B1, D37): the lint preset sets kleros-ui/no-restricted-syntax and kleros-ui/no-restricted-imports, ESLint's own rules in its plugin, so after init an app's own no-restricted-imports and no-restricted-syntax options still apply; ui:baseline writes \"version\" and the counts under both ids (same count passes, one more fails); a file ESLint cannot parse is never baselined: ui:baseline exits 1 naming it and the TypeScript parser and writes nothing, and check fails on it under a baseline that counted it and with none"
 rm -rf "$A"
 
 # d.11 (CL-B1-1): an eslint-disable comment written for the d.10 preset names no-restricted-syntax, which no longer
 # silences the preset's error (now kleros-ui/no-restricted-syntax); ESLint reports the comment as unused and the error
-# as new. check names the comment, the error's line and the id to write: under a baseline from before d.11 the error is
-# reported, not failed; under a d.11 baseline it is new; with no baseline the failed ESLint run gets the same note. The
+# as new. check names the comment, the error's line and the id to write: under a baseline the error is new; with no
+# baseline it is new too, with the same note. The
 # stub prints what ESLint 9 prints for src/Legacy.tsx (an unused directive at the comment, the error on the next line).
 A=$(mktemp -d -p "$WORK")
 VER=$(node -p 'require(process.argv[1]).version' "$LIB/package.json")
@@ -240,11 +234,9 @@ app "$A/app" \
   { ruleId: null, severity: 1, line: 3, column: 6, message: "Unused eslint-disable directive (no problems were reported from '"'"'no-restricted-syntax'"'"')." },
   { ruleId: "kleros-ui/no-restricted-syntax", severity: 2, line: 4, column: 5, message: "Raw <button>: use Button from @kleros/ui-components-library (see agent/CATALOG.md)." },
 ] }]))' "$PWD" > eslint-out.json \
-    && echo '{"lint":{},"tsc":{},"css":{}}' > kleros-ui-baseline.json && $CLI check >o1.txt && grep -qx "ui:check passed" o1.txt && grep -q "$NOTE" o1.txt \
-    && grep -q "^lint: 1 error under an eslint-disable comment that names the old rule id (the notes above), not failing: kleros-ui-baseline.json predates the lint preset's own rule ids (it has no \"version\")\. Change those comments" o1.txt \
     && echo "{\"version\":\"$VER\",\"lint\":{},\"tsc\":{},\"css\":{}}" > kleros-ui-baseline.json && ! $CLI check >o2.txt && grep -q "$NOTE" o2.txt && grep -q '^lint: 1 new (baseline 0):' o2.txt \
-    && rm kleros-ui-baseline.json && touch eslint-fail && ! $CLI check >o3.txt && grep -q "$NOTE" o3.txt && grep -q '^ui:check failed (tsc ok, lint failed' o3.txt) \
-  && echo "gate: d.11 (CL-B1-1): an eslint-disable comment that names no-restricted-syntax over a preset error is a note naming the comment, the error's line and kleros-ui/no-restricted-syntax, in check with an old baseline (reported, not failed), a d.11 one (failed) and none (failed)"
+    && rm kleros-ui-baseline.json && ! $CLI check >o3.txt && grep -q "$NOTE" o3.txt && grep -q '^ui:check failed (tsc ok, lint failed' o3.txt) \
+  && echo "gate: d.11 (CL-B1-1): an eslint-disable comment that names no-restricted-syntax over a preset error is a note naming the comment, the error's line and kleros-ui/no-restricted-syntax, in check with a baseline and with none (failed in both)"
 rm -rf "$A"
 
 # B2 (X1-C1): new --intent "a, b" writes the trimmed words, once each, to the registry entry; an entry with no intent
@@ -466,12 +458,12 @@ app "$A/app" \
 rm -rf "$A"
 
 # d.11 r2 (L2-1..L2-5): the stale-disable notes, on what ESLint 9.39.5 prints for these files (measured with the d.11
-# preset in a scratch copy of an app made by the d.10 create; the stub replays it), under a baseline from before d.11:
+# preset in a scratch copy of an app made by the d.10 create; the stub replays it), under a baseline that holds none:
 # - a block disable's note also names its eslint-enable, whose old id would no longer end the renamed disable (L2-1);
 # - a comment naming two unused rules ("... from 'no-restricted-syntax' or 'no-restricted-imports'") gets its note (L2-2);
-# - a next-line comment on line 1 after a byte-order mark covers the next line only, so new errors below fail (L2-3);
+# - a next-line comment on line 1 after a byte-order mark covers the next line only (L2-3);
 # - an eslint-enable of another rule does not end a block disable (L2-4);
-# - an unused old comment that silenced nothing does not excuse the file's new unused-directive error (L2-5).
+# - an unused old comment that silenced nothing gets no note (L2-5).
 A=$(mktemp -d -p "$WORK")
 app "$A/app" \
   && (cd "$A/app" && printf '%s\n' '/* eslint-disable no-restricted-syntax */' 'export const C = () => <button>old</button>;' '/* eslint-enable no-restricted-syntax */' 'export const E = () => <button>after</button>;' > src/Blk.tsx \
@@ -490,52 +482,44 @@ console.log(JSON.stringify([
   f("Inner.tsx", [u(["no-restricted-syntax"], 1), raw(2, 24), u(["no-console"], 3), raw(6, 24)]),
   f("F.tsx", [u(["no-restricted-syntax"], 1, 2), u(["no-console"], 4, 2)]),
 ]));' "$PWD" > eslint-out.json \
-    && echo '{"lint":{"src/Blk.tsx|no-restricted-syntax":1,"src/F.tsx|fatal":1},"tsc":{},"css":{}}' > kleros-ui-baseline.json && ! $CLI check >o1.txt \
+    && echo "{\"version\":\"$(node -p 'require(process.argv[1]).version' "$LIB/package.json")\",\"lint\":{},\"tsc\":{},\"css\":{}}" > kleros-ui-baseline.json && ! $CLI check >o1.txt \
     && grep -q '^note: src/Blk.tsx:1 eslint-disable names no-restricted-syntax, .* reports src/Blk.tsx:2 as kleros-ui/no-restricted-syntax. Write kleros-ui/no-restricted-syntax in that comment and in the eslint-enable at src/Blk.tsx:3 instead' o1.txt \
     && grep -q '^note: src/Combo.tsx:1 eslint-disable-next-line names no-restricted-syntax, .* reports src/Combo.tsx:2 as' o1.txt \
     && grep -q '^note: src/Combo.tsx:3 eslint-disable-next-line names no-restricted-syntax, .* reports src/Combo.tsx:4 as' o1.txt \
     && grep -q '^note: src/Bom.tsx:1 eslint-disable-next-line names no-restricted-syntax, .* reports src/Bom.tsx:2 as' o1.txt \
     && grep -q '^note: src/Inner.tsx:1 eslint-disable names no-restricted-syntax, .* reports src/Inner.tsx:2, src/Inner.tsx:6 as' o1.txt \
-    && [[ "$(grep -c '^note: .*eslint-disable' o1.txt)" == "5" ]] && grep -q '^lint: 6 errors under an eslint-disable comment that names the old rule id' o1.txt \
-    && grep -q '^lint: 2 new (baseline 0):' o1.txt && grep -q '^lint: 1 new (baseline 1):' o1.txt && [[ "$(grep -c '^lint: [0-9]* new' o1.txt)" == "2" ]]) \
-  && echo "gate: d.11 r2 (L2-1, L2-2, L2-3, L2-4, L2-5): under a baseline from before d.11, a block disable's note names its eslint-enable too; a comment naming two unused rules gets its note; a byte-order mark no longer turns a line-1 next-line comment into a file-wide one; another rule's eslint-enable does not end a block disable; an unused old comment that silenced nothing excuses no error"
+    && [[ "$(grep -c '^note: .*eslint-disable' o1.txt)" == "5" ]] && ! grep -q 'not failing' o1.txt) \
+  && echo "gate: d.11 r2 (L2-1, L2-2, L2-3, L2-4, L2-5): a block disable's note names its eslint-enable too; a comment naming two unused rules gets its note; a byte-order mark no longer turns a line-1 next-line comment into a file-wide one; another rule's eslint-enable does not end a block disable; an unused old comment that silenced nothing gets no note"
 rm -rf "$A"
 
 # d.11 r3 fix (L3-2, L3-3): what ESLint 9.39.5 printed for these files with the d.11 preset (a scratch copy of a
-# create-made app, real install), under the baseline the d.10 CLI and preset wrote for them before the two new buttons:
+# create-made app, real install), under a baseline that holds none:
 # - ESLint ignores a `// eslint-enable` (line comments take only -line and -next-line), so the block disable runs to the
-#   end, as under d.10, and both buttons are excused (check failed LineEnable.tsx on code d.10 had passed);
+#   end, and the note lists both buttons;
 # - an enable whose " -- " description runs onto the next line, or that names the id in quotes, ends the block, as in
 #   ESLint: the note names that enable and lists only the line before it (it named neither, so renaming the disable
-#   alone silenced the rest of the file);
-# - Dup.tsx:6 sits under two old disables and is excused once, so the new button after the block fails like Lf.tsx's.
+#   alone silenced the rest of the file).
 A=$(mktemp -d -p "$WORK")
 app "$A/app" \
   && (cd "$A/app" && printf '%s\n' '/* eslint-disable no-restricted-syntax */' 'export const A = () => <button>old</button>;' '// eslint-enable no-restricted-syntax' 'export const B = () => <button>after</button>;' > src/LineEnable.tsx \
     && printf '%s\n' 'export const C = () => (' '  <div>' '    {/* eslint-disable no-restricted-syntax */}' '    <button>old</button>' '    {/* eslint-enable no-restricted-syntax --' '        end of the legacy block */}' '    <button>after</button>' '  </div>' ');' > src/Desc.tsx \
     && printf '%s\n' 'export const C = () => (' '  <div>' '    {/* eslint-disable no-restricted-syntax */}' '    <button>old</button>' '    {/* eslint-enable "no-restricted-syntax" */}' '    <button>after</button>' '  </div>' ');' > src/Quoted.tsx \
-    && printf '%s\n' 'export const C = () => (' '  <div>' '    {/* eslint-disable no-restricted-syntax */}' '    <button>a</button>' '    {/* eslint-disable no-restricted-syntax */}' '    <button>b</button>' '    {/* eslint-enable no-restricted-syntax */}' '    <button>after</button>' '    <button>new-after-upgrade</button>' '  </div>' ');' > src/Dup.tsx \
-    && printf '%s\n' 'export const C = () => (' '  <div>' '    {/* eslint-disable no-restricted-syntax */}' '    <button>a</button>' '    {/* eslint-enable no-restricted-syntax */}' '    <button>after</button>' '    <button>new-after-upgrade</button>' '  </div>' ');' > src/Lf.tsx \
     && node -e '
 const u = (line, column) => ({ ruleId: null, severity: 1, line, column, message: "Unused eslint-disable directive (no problems were reported from '"'"'no-restricted-syntax'"'"')." });
 const raw = (line, column) => ({ ruleId: "kleros-ui/no-restricted-syntax", severity: 2, line, column, message: "Raw <button>: use Button from @kleros/ui-components-library (see agent/CATALOG.md)." });
 const f = (name, messages) => ({ filePath: `${process.argv[1]}/src/${name}`, messages });
 console.log(JSON.stringify([
-  f("Dup.tsx", [u(3, 6), raw(4, 5), u(5, 6), raw(6, 5), raw(8, 5), raw(9, 5)]),
-  f("Lf.tsx", [u(3, 6), raw(4, 5), raw(6, 5), raw(7, 5)]),
   f("Desc.tsx", [u(3, 6), raw(4, 5), raw(7, 5)]),
   f("Quoted.tsx", [u(3, 6), raw(4, 5), raw(6, 5)]),
   f("LineEnable.tsx", [u(1, 1), raw(2, 24), raw(4, 24)]),
 ]));' "$PWD" > eslint-out.json \
-    && echo '{"lint":{"src/Dup.tsx|no-restricted-syntax":1,"src/Lf.tsx|no-restricted-syntax":1,"src/Desc.tsx|no-restricted-syntax":1,"src/Quoted.tsx|no-restricted-syntax":1},"tsc":{},"css":{}}' > kleros-ui-baseline.json \
+    && echo "{\"version\":\"$(node -p 'require(process.argv[1]).version' "$LIB/package.json")\",\"lint\":{},\"tsc\":{},\"css\":{}}" > kleros-ui-baseline.json \
     && ! $CLI check >o1.txt \
     && grep -q '^note: src/LineEnable.tsx:1 eslint-disable names no-restricted-syntax, .* reports src/LineEnable.tsx:2, src/LineEnable.tsx:4 as kleros-ui/no-restricted-syntax. Write kleros-ui/no-restricted-syntax in that comment instead' o1.txt \
     && grep -q '^note: src/Desc.tsx:3 eslint-disable names no-restricted-syntax, .* reports src/Desc.tsx:4 as kleros-ui/no-restricted-syntax. Write kleros-ui/no-restricted-syntax in that comment and in the eslint-enable at src/Desc.tsx:5 instead' o1.txt \
     && grep -q '^note: src/Quoted.tsx:3 eslint-disable names no-restricted-syntax, .* reports src/Quoted.tsx:4 as kleros-ui/no-restricted-syntax. Write kleros-ui/no-restricted-syntax in that comment and in the eslint-enable at src/Quoted.tsx:5 instead' o1.txt \
-    && grep -q '^lint: 7 errors under an eslint-disable comment that names the old rule id' o1.txt \
-    && [[ "$(grep -c '^lint: 1 new (baseline 1):$' o1.txt)" == "2" ]] && [[ "$(grep -c '^lint: [0-9]* new' o1.txt)" == "2" ]] \
-    && grep -q '^  src/Dup.tsx:9:5 ' o1.txt && grep -q '^  src/Lf.tsx:7:5 ' o1.txt && ! grep -q '^  src/LineEnable.tsx' o1.txt) \
-  && echo "gate: d.11 r3 fix (L3-2, L3-3): under a baseline from before d.11, a // eslint-enable, which ESLint ignores, does not end a block disable, so the code d.10 passed still passes; an enable whose -- description runs onto the next line, or that quotes the id, ends it, and the note names that enable; an error under two old disables is excused once, so a new raw control after them fails"
+    && ! grep -q 'not failing' o1.txt) \
+  && echo "gate: d.11 r3 fix (L3-2, L3-3): a // eslint-enable, which ESLint ignores, does not end a block disable, so the note lists the lines after it too; an enable whose -- description runs onto the next line, or that quotes the id, ends it, and the note names that enable"
 rm -rf "$A"
 
 # d.11 r2 (L2-6, L2-7, L2-8): css <path> with a kleros-ui.json that is not JSON scans on when src/theme.css exists

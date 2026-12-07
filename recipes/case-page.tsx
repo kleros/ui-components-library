@@ -1,11 +1,11 @@
-// Recipe: a case page: stat row, period steps, tabs with a timeline and a paginated votes table, dark mode.
+// Recipe: a case page: stat row, period steps, tabs with a timeline and a paginated votes table.
 // Copy into your app and replace the constants with your data hooks. Each data view renders through QueryState: pass
 // the hook's isLoading, isPending, isError, data and refetch (as onRetry); mock data, as here, passes
 // isLoading={false}.
 import { useState } from "react";
 import { Steps, StandardPagination, Tabs, Timeline, type TabsItem, type TimelineItem } from "@kleros/ui-components-library";
 import {
-  AddressDisplay, DataTable, Grid, Page, QueryState, Stack, StatCard, ThemeToggle, TokenAmount,
+  AddressDisplay, DataTable, Grid, Page, QueryState, Stack, StatCard, TokenAmount,
 } from "@kleros/ui-components-library/kit";
 
 // One row per vote: a juror drawn more than once has a row per draw, so rows are keyed by the vote's id, not the juror.
@@ -62,7 +62,7 @@ export default function CasePage() {
   ];
 
   return (
-    <Page title="Case #1234" actions={<ThemeToggle />}>
+    <Page title="Case #1234">
       <QueryState isLoading={false} data={CASE} empty={{ title: "Case not found" }}>
         {(c) => (
           <>

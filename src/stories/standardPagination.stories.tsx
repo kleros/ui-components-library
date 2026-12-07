@@ -5,14 +5,11 @@ import { IPreviewArgs } from "./utils";
 
 import Pagination from "../lib/pagination/standard";
 import React, { useState } from "react";
-import { a11yExceptions } from "./a11y";
-import { ICON_ONLY_PAGE_ARROWS } from "./a11y-defects";
 
 const meta = {
   component: Pagination,
   title: "Pagination/Standard Pagination",
   tags: ["autodocs"],
-  parameters: a11yExceptions(ICON_ONLY_PAGE_ARROWS),
   argTypes: {
     numPages: {
       control: "number",
@@ -73,9 +70,9 @@ export const StandardPagination: Story = {
   },
   play: async ({ canvasElement, args, step }) => {
     const canvas = within(canvasElement);
-    const buttons = () => canvas.getAllByRole("button");
-    const previous = () => buttons()[0];
-    const next = () => buttons()[buttons().length - 1];
+    const previous = () =>
+      canvas.getByRole("button", { name: "Previous page" });
+    const next = () => canvas.getByRole("button", { name: "Next page" });
 
     await step("first page: window 1-5, previous disabled", async () => {
       await expect(pageNumbers(canvasElement)).toEqual([

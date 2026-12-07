@@ -3,27 +3,27 @@
     [
       "Button",
       "button, action, submit, click, cta, primary, secondary, loading button",
-      "text (required: the label, or the accessible name when children are passed), children (shown instead of text: an icon, a rich label), onPress, variant, isLoading, isDisabled, small, Icon"
+      "text (required: the label, or the accessible name when children are passed), children (shown instead of text, in one centred label; for an icon beside words wrap both in <span className=\"flex items-center gap-2\">), onPress, variant, isLoading, isDisabled, small, Icon (a filled SVG component, left of the label and filled with its colour; an outline icon goes in children)"
     ],
     [
       "Card",
       "card, panel, box, container, surface, tile",
-      "fluid (sizes to content and container; default fixed 328x200), round, hover; padding with className=\"p-6\""
+      "fluid (sizes to content and container; default fixed 328x200), round, hover; a panel is Card fluid with className=\"p-4\" or \"p-6\", never Card round"
     ],
     [
       "Box",
       "box, container, rounded panel",
-      "fixed 328x200 by default: className=\"h-auto w-full\""
+      "fixed 328x200 by default: className=\"h-auto w-full\"; for a panel use Card fluid, not Box"
     ],
     [
       "Modal",
       "modal, dialog, popup, overlay, confirm",
-      "isOpen, onOpenChange(open), fluid (sizes to its content; default fixed 328x200); no title prop"
+      "isOpen, onOpenChange(open), fluid (sizes to its content, up to 90dvh and 100vw - 2rem, and scrolls past that: add no max-height or overflow of your own; default fixed 328x200); no title prop; a width class sets the dialog's width, with a 1rem phone gutter: className=\"w-full max-w-xl\""
     ],
     [
       "Tag",
       "tag, chip, label, filter chip, pill",
-      "text (required: the label, or the accessible name when children are passed), children (shown instead of text, e.g. a dot and a label), active, toggle (announces active as pressed), onPress (react-aria Button); for coloured statuses use kit StatusBadge"
+      "text (required: the label, or the accessible name when children are passed; a word or two), children (shown instead of text, e.g. a dot and a label), active, toggle (announces active as pressed), onPress (react-aria Button); for coloured statuses use kit StatusBadge"
     ],
     [
       "Tabs",
@@ -48,12 +48,12 @@
     [
       "Radio",
       "radio, radio group, options, choose one",
-      "options: {label, value}[], groupLabel, onChange(value)"
+      "options: {label, value}[], groupLabel, value (unset is null, never \"\"), onChange(value), small (16 px labels; the default is 22 px), orientation (\"horizontal\" wraps on a narrow screen)"
     ],
     [
       "CustomRadio",
       "custom radio, radio cards, card options, rich radio options, choose one card",
-      "items: {value, content (a node, or (renderProps) => node)}[], or children (CustomRadioItem elements, with a field or tooltip beside them), groupLabel, value, onChange(value). For options that are a label only, use Radio"
+      "items: {value, content (a node, or (renderProps) => node)}[], or children (CustomRadioItem elements, with a field or tooltip beside them), groupLabel, value (unset is null, never \"\"), onChange(value). For options that are a label only, use Radio"
     ],
     [
       "CustomRadioItem",
@@ -63,12 +63,12 @@
     [
       "RadioIndicator",
       "radio circle, radio dot, radio indicator",
-      "the library's radio circle for CustomRadio content: spread the option's render props (isSelected, isHovered, isFocusVisible, ...), small, focusRing={false} when the option shows its own focus ring"
+      "the library's radio circle for CustomRadio content: spread the option's render props (isSelected, isHovered, isFocusVisible, ...), small, focusRing={false} when the option shows its own focus ring (from isFocusVisible, or data-focus-visible: classes on the option's className; focus-visible: never matches the option)"
     ],
     [
       "Steps",
       "steps, stepper, wizard steps, progress steps",
-      "items: {title, subitems?}[], currentItemIndex. Step indicator only; for a multi-step form use kit WizardShell"
+      "items: {title, subitems?}[], currentItemIndex, horizontal (with className=\"w-full\"). Step indicator only; for a multi-step form use kit WizardShell"
     ],
     [
       "Timeline",
@@ -88,7 +88,7 @@
     [
       "CustomAccordion",
       "custom accordion, accordion with custom title, rich accordion header, custom expand button",
-      "items: {title (any node), body, expandButton?}[], defaultExpanded, expandButton({expanded, toggle}) for every item. For a text title with an icon use Accordion. The expand button sits inside the header's button, so return an icon, not a Button"
+      "items: {title (any node), body, expandButton?}[], defaultExpanded, expandButton({expanded, toggle}) for every item. For a text title with an icon use Accordion. expandButton returns an icon, not a Button"
     ],
     [
       "Breadcrumb",
@@ -98,7 +98,7 @@
     [
       "Copiable",
       "copy, copy to clipboard, copiable text",
-      "copiableContent, info, iconPlacement, children"
+      "copiableContent, info, iconPlacement, children (shown beside the copy icon; only the icon copies)"
     ],
     [
       "Form",
@@ -118,7 +118,7 @@
     [
       "TextArea",
       "textarea, multiline, long text, description input",
-      "label, onChange(value: string)"
+      "label, onChange(value: string); className=\"w-full\" with inputProps={{ className: \"w-full\" }} fills the column"
     ],
     [
       "NumberField",
@@ -128,7 +128,7 @@
     [
       "BigNumberField",
       "big number, token amount input, 18 decimals input, eth input",
-      "value (from \"\"; pass back the v.toFixed() string kept from onChange, so a remounted field shows it again), onChange(v: BigNumber in display units): convert with kit parseUnits(amount || \"0\") on submit, not in onChange (the field swallows its throw); minValue=\"0\", validate (at most the token's decimals), showFieldError; for money isWheelDisabled and a small step"
+      "value (from \"\"; pass back the v.toFixed() string kept from onChange), onChange(v: BigNumber in display units): convert with kit parseUnits(amount || \"0\") on submit, not in onChange; minValue=\"0\", validate (at most the token's decimals), showFieldError; for money isWheelDisabled and a small step"
     ],
     [
       "Datepicker",
@@ -138,7 +138,7 @@
     [
       "DropdownSelect",
       "dropdown, select, filter, choose, menu select",
-      "items: {id, text, itemValue}[], callback(item); the trigger is 240 px and no prop widens it; its list calls Date.now() (SimpleBar), so a fixed-clock app uses Radio for a short list"
+      "items: {id, text, itemValue}[], callback(item); the trigger is 240 px and no prop widens it; in a fixed-clock app (mocks, stories, screenshots) use Radio for a short list"
     ],
     [
       "DropdownCascader",
@@ -158,12 +158,12 @@
     [
       "FileViewer",
       "file viewer, document viewer, pdf preview, attachment",
-      "url, fileName"
+      "url, fileName, allow (off by default: \"html\", \"office\", \"csv\", for trusted files only; on: PDF, images, SVG, video, Markdown, plain text), className; the response's Content-Type picks the renderer, not the extension (text/plain renders as Markdown, or as plain text when fileName or the URL path ends in .txt), and a file on another origin needs CORS for HEAD and GET; PDFs load the pdf.js worker from unpkg.com, which a Content-Security-Policy must allow; its code (about 0.9 MB, 240 kB gzipped) loads on first render, with \"Loading file\" in its frame until then and in a server render: don't wrap it in React.lazy"
     ],
     [
       "AlertMessage",
       "alert, notice, message, warning box, success message, error message, result",
-      "variant (success|warning|error|info), title, msg (required); no children"
+      "variant (success|warning|error|info), title, msg (all three required); no children; it is a live region (role alert for error, status for the others): add no live region around it"
     ],
     [
       "PushMessage",
@@ -250,17 +250,17 @@
     [
       "TokenAmount",
       "token amount, eth amount, wei, pnk, balance, 18 decimals, format amount",
-      "value (the token's smallest unit, wei for ETH: bigint or integer string; a decimal amount goes through parseUnits first), symbol, decimals, maxFractionDigits (default 4; a non-zero amount below its last digit shows as <0.0001, <0.01 for 2, not 0)"
+      "value (the token's smallest unit, wei for ETH: bigint or integer string; a decimal amount goes through parseUnits first), symbol, decimals (the token's own, passed to parseUnits too, once they have loaded), maxFractionDigits (default 4; a non-zero amount below its last digit shows as <0.0001, <0.01 for 2, not 0); never read formatAmount back as a number"
     ],
     [
       "DataTable",
       "table, data table, rows, columns, list table, loading rows, empty table",
-      "columns: DataTableColumn<T>[] (key, header, render, align, width: px or a CSS width, so columns keep their place while loading), rows, rowKey, isLoading, empty, onRowPress (a click, or Enter or Space on the focused row; a click on a link or button in the row is left to it)"
+      "columns: DataTableColumn<T>[] (key, header, render, align, width: px or a CSS width), rows, rowKey, isLoading, empty, onRowPress (a click, or Enter or Space on the focused row; a click on a link or button in the row is left to it); page it with core StandardPagination"
     ],
     [
       "ExternalLink",
       "external link, explorer link, tx link, etherscan, open in new tab",
-      "href, children"
+      "href, children, arrow (false hides the trailing arrow icon); target and rel can be overridden"
     ],
     [
       "HelpTooltip",
@@ -270,7 +270,7 @@
     [
       "ThemeToggle",
       "theme toggle, dark mode, light mode, theme switch",
-      "no props; follows the .dark class (useDarkMode), so it stays in step with other code; the word Dark toggles it too; call kit applyInitialTheme() in main.tsx before the first render (?theme=light or ?theme=dark, else the system setting)"
+      "no props; follows the .dark class, as kit useDarkMode() does (it returns [isDark, setDark]); call kit applyInitialTheme() in main.tsx before the first render"
     ],
     [
       "ChainGuard",

@@ -1,6 +1,16 @@
 import React, { useMemo } from "react";
 import DocViewer, {
-  DocViewerRenderers,
+  BMPRenderer,
+  CSVRenderer,
+  GIFRenderer,
+  HTMLRenderer,
+  JPGRenderer,
+  MSDocRenderer,
+  PDFRenderer,
+  PNGRenderer,
+  TIFFRenderer,
+  VideoRenderer,
+  WebPRenderer,
   type IConfig,
   type ITheme,
   type IDocument,
@@ -14,7 +24,11 @@ import "@cyntler/react-doc-viewer/dist/index.css";
 interface FileViewerProps {
   /** URL of the file to display. Supports https:, http:, blob:, and data: URIs. */
   url: string;
-  /** Optional file name override (used for download). Useful when the URL path lacks a meaningful filename. */
+  /**
+   * Optional file name override (used for download). Useful when the URL path lacks a meaningful filename.
+   * A `text/plain` file renders as Markdown unless this name or the URL path ends in `.txt` (any case),
+   * which shows it as plain text.
+   */
   fileName?: string;
   /** Override the DocViewer config. Merged shallowly over the defaults. */
   config?: IConfig;
@@ -33,7 +47,44 @@ interface FileViewerProps {
    * fallback "open in new tab" link.
    */
   allowedDataMimes?: readonly string[];
+  /**
+   * File types that are off by default; turn one on only for files you trust.
+   * Off, a file of that type shows the "can't be previewed" fallback with an
+   * "Open in a new tab" link.
+   * - `html`: the page in an iframe sandboxed with `allow-same-origin`
+   *   (scripts do not run; its images and styles load).
+   * - `office`: Word, Excel, PowerPoint, OpenDocument and
+   *   `application/octet-stream` files, shown by sending the file's URL to
+   *   Microsoft's viewer (view.officeapps.live.com); the file must be public.
+   * - `csv`: a table.
+   *
+   * PDF, images, video (mp4, QuickTime and AVI), Markdown and plain text are
+   * always on.
+   */
+  allow?: readonly ("html" | "office" | "csv")[];
 }
+
+// On by default: PDF, images (SVG through `<img>`), video (mp4, QuickTime and
+// AVI in a `<video controls>` that does not autoplay), Markdown (text/markdown,
+// and text/plain unless named .txt) and plain text (text/plain named .txt).
+const DEFAULT_RENDERERS = [
+  PDFRenderer,
+  PNGRenderer,
+  JPGRenderer,
+  GIFRenderer,
+  WebPRenderer,
+  BMPRenderer,
+  TIFFRenderer,
+  SvgDocRenderer,
+  VideoRenderer,
+  MarkdownDocRenderer,
+];
+
+const OPT_IN_RENDERERS = {
+  html: HTMLRenderer,
+  office: MSDocRenderer,
+  csv: CSVRenderer,
+};
 
 const SAFE_URL_SCHEMES = new Set(["http:", "https:", "blob:", "data:"]);
 
@@ -102,7 +153,7 @@ const defaultConfig: IConfig = {
     disableFileName: true,
   },
   pdfZoom: {
-    defaultZoom: 0.8,
+    defaultZoom: 1,
     zoomJump: 0.1,
   },
   pdfVerticalScrollByDefault: true,
@@ -156,8 +207,10 @@ const NoRendererFallback = ({
 );
 
 /**
- * Displays a file from a URL inside the application. Supports PDFs, images,
- * markdown, plaintext, and common document formats.
+ * Displays a file from a URL inside the application: PDFs, images, video,
+ * Markdown and plain text, plus HTML, Office and CSV files named in `allow`.
+ * A `text/plain` file renders as Markdown unless its `fileName` or URL path
+ * ends in `.txt`.
  *
  * Security: rejects `javascript:`, `vbscript:`, `file:`, and other unlisted
  * schemes up front so a hostile `url` can't deliver code execution through
@@ -169,6 +222,7 @@ function FileViewer({
   config,
   className,
   allowedDataMimes,
+  allow,
 }: Readonly<FileViewerProps>) {
   const allowedDataMimesSet = useMemo(
     () => new Set((allowedDataMimes ?? []).map((m) => m.toLowerCase())),
@@ -178,9 +232,16 @@ function FileViewer({
 
   const docs = useMemo(() => [{ uri: url, fileName }], [url, fileName]);
 
+  // The doc viewer reads its renderers on mount only, so a change to `allow`
+  // remounts it through `key`.
+  const allowKey = (allow ?? []).join();
   const pluginRenderers = useMemo(
-    () => [...DocViewerRenderers, MarkdownDocRenderer, SvgDocRenderer],
-    [],
+    () => [
+      ...DEFAULT_RENDERERS,
+      ...(allow ?? []).flatMap((type) => OPT_IN_RENDERERS[type] ?? []),
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- allowKey is allow
+    [allowKey],
   );
 
   const mergedConfig = useMemo<IConfig>(
@@ -206,6 +267,7 @@ function FileViewer({
     >
       {safe ? (
         <DocViewer
+          key={allowKey}
           documents={docs}
           pluginRenderers={pluginRenderers}
           config={mergedConfig}

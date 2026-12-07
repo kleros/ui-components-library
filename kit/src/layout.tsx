@@ -166,14 +166,18 @@ export interface PageProps extends Omit<React.HTMLAttributes<HTMLElement>, "titl
   gap?: Space;
 }
 
+// Page's centred column (max width and gutters). Container, and through it AppHeader, AppFooter and Band, use the same
+// classes, so they line up with Page.
+const CONTAINER = "mx-auto w-full max-w-6xl px-4 lg:px-8";
+
 /**
- * Page container: centred, max width, responsive gutters, vertical padding. Renders a `main` element.
+ * Page container with an optional `title` and `actions`: centred, max width, responsive gutters, vertical padding. Renders a `main` element.
  * @intent page, container, wrapper, max width, centred layout, gutters, page title, screen
  * @example <Page title="Dashboard" actions={<Button text="Stake" />}><Section title="Overview">...</Section></Page>
  */
 export function Page({ title, actions, gap = 8, children, className, ...props }: Readonly<PageProps>) {
   return (
-    <main className={cn("mx-auto flex w-full max-w-6xl flex-col px-4 py-8 lg:px-8", GAP[gap], className)} {...props}>
+    <main className={cn(CONTAINER, "flex flex-col py-8", GAP[gap], className)} {...props}>
       {(title !== undefined || actions !== undefined) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           {title !== undefined && <h1 className="text-klerosUIComponentsPrimaryText text-2xl font-semibold">{title}</h1>}
@@ -185,13 +189,110 @@ export function Page({ title, actions, gap = 8, children, className, ...props }:
   );
 }
 
+export type ContainerProps = React.HTMLAttributes<HTMLDivElement>;
+
+/**
+ * Page's centred column (same max width and gutters, no vertical padding) on a `div`, so a header, footer or band lines up with `Page`.
+ * `AppHeader`, `AppFooter` and `Band` already put their content in one; use it for other full-width rows.
+ * @intent container, centred column, content width, max width, gutters, line up with page, wrapper
+ * @example <div className="bg-klerosUIComponentsLightBackground"><Container className="py-4">...</Container></div>
+ */
+export function Container({ className, ...props }: Readonly<ContainerProps>) {
+  return <div className={cn(CONTAINER, className)} {...props} />;
+}
+
+export type BandProps = React.HTMLAttributes<HTMLElement>;
+
+/**
+ * Full-width `section` (a hero, a stripe, a call to action) whose content sits in a `Container`; className styles the full-width row (background, padding). Vertical padding py-8 by default. Put it beside the `Page`, not inside it. `style.css` colours every `h1`, `h2` and `p` itself: on a coloured surface (a Band, a Card) put the text token class on each of them, not on a wrapper.
+ * `Page` stops at its max width, so the Band goes between `AppHeader` and `Page`.
+ * @intent band, full-width section, full bleed, hero, stripe, coloured section, banner row, landing section
+ * @example <Band className="bg-klerosUIComponentsLightBackground py-12"><h1>Tidewatch</h1></Band>
+ */
+export function Band({ children, className, ...props }: Readonly<BandProps>) {
+  return (
+    <section className={cn("w-full py-8", className)} {...props}>
+      <Container>{children}</Container>
+    </section>
+  );
+}
+
+// A slot React would render nothing for (undefined, null, true, false, "", a list or a fragment of only those) gets
+// no wrapper either, so `nav={false}` and an empty `links.map(...)` leave no empty "Main" landmark. 0 is content.
+const hasSlot = (slot: React.ReactNode): boolean => {
+  if (Array.isArray(slot)) return slot.some(hasSlot);
+  if (React.isValidElement(slot) && slot.type === React.Fragment)
+    return hasSlot((slot.props as { children?: React.ReactNode }).children);
+  return slot !== undefined && slot !== null && slot !== "" && typeof slot !== "boolean";
+};
+
+// No children: the header's content is its three slots, and children would not be rendered.
+export interface AppHeaderProps extends Omit<React.HTMLAttributes<HTMLElement>, "children"> {
+  /** The app's name or logo, usually a link home. */
+  brand?: React.ReactNode;
+  /** Links to the app's screens: kit `Link` with `active`, or a router's Link with `linkClass`. Rendered in a `nav` named "Main"; on a phone it starts the row under the brand. */
+  nav?: React.ReactNode;
+  /** Controls at the right end (`ThemeToggle`, a connect button): on the nav's row, or under it when it is full. */
+  actions?: React.ReactNode;
+}
+
+/**
+ * Site header, above the `Page` and outside it: brand, nav and actions slots (each optional) in one row, in a `Container` so it lines up with `Page`; on a phone the brand has the first row, then the nav, then the actions at the right end.
+ * Renders a `header` with a bottom border. Put it above the `Page`, outside it (in App), so a screen that returns its
+ * own Page keeps it.
+ * A slot that is undefined, null, false, "" or an empty list or fragment renders nothing, so
+ * `nav={isSignedIn && links}` leaves no empty nav landmark.
+ * It takes no children: everything goes in `brand`, `nav` or `actions`.
+ * Tab goes brand, nav, actions, the order they are shown in at every width. On a phone (below Tailwind's `sm`, 640 px)
+ * the actions share the nav's row (with no nav, the brand's) when both fit, else they go under it.
+ * @intent app header, site header, top bar, nav bar, navigation, masthead, brand, logo, menu, header with links
+ * @example <AppHeader brand="Tidewatch" nav={<Link href="/" active>Home</Link>} actions={<ThemeToggle />} />
+ */
+export function AppHeader({ brand, nav, actions, className, ...props }: Readonly<AppHeaderProps>) {
+  const hasNav = hasSlot(nav);
+  const brandClass = cn("text-klerosUIComponentsPrimaryText text-lg font-semibold", hasNav && "max-sm:basis-full");
+  // The slots are shown in their DOM order (brand, nav, actions), which is the Tab order, so none is moved with
+  // `order`. On a phone a brand followed by a nav takes a row of its own (max-sm:basis-full); the nav and the actions
+  // then wrap in that order, the actions at the right end (ml-auto): beside the nav when both fit, else under it.
+  return (
+    <header className={cn("border-klerosUIComponentsStroke border-b", className)} {...props}>
+      <Container className="flex flex-wrap items-center gap-x-6 gap-y-2 py-4">
+        {hasSlot(brand) && <div className={brandClass}>{brand}</div>}
+        {hasNav && (
+          <nav aria-label="Main" className="flex flex-wrap items-center gap-4">
+            {nav}
+          </nav>
+        )}
+        {hasSlot(actions) && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
+      </Container>
+    </header>
+  );
+}
+
+export type AppFooterProps = React.HTMLAttributes<HTMLElement>;
+
+/**
+ * Site footer, below the `Page` and outside it: one wrapping row of small secondary text and links (kit `Link`, `ExternalLink`), in a `Container` so it lines up with `Page`.
+ * Renders a `footer` with a top border and `mt-auto`, so in a full-height column (the starter's
+ * `<Stack gap={0} className="min-h-screen">`) it sits at the bottom of a short page.
+ * @intent app footer, site footer, page footer, credits, footer links, copyright, bottom bar
+ * @example <AppFooter><span>© Kleros</span><ExternalLink href="https://docs.kleros.io">Docs</ExternalLink></AppFooter>
+ */
+export function AppFooter({ children, className, ...props }: Readonly<AppFooterProps>) {
+  return (
+    <footer className={cn("border-klerosUIComponentsStroke text-klerosUIComponentsSecondaryText mt-auto border-t text-sm", className)} {...props}>
+      <Container className="flex flex-wrap items-center gap-x-6 gap-y-2 py-6">{children}</Container>
+    </footer>
+  );
+}
+
 export interface FormStackProps extends React.HTMLAttributes<HTMLDivElement> {
   /** Buttons for the end of the form, secondary first and primary last (e.g. Cancel, Save), as a fragment or in one wrapper such as kit `Inline`: right-aligned in one row; full width on a phone. */
   actions?: React.ReactNode;
 }
 
 /**
- * Vertical stack of form fields with an optional actions row. Use inside the core `Form` or a plain `form`; in a `WizardShell` step, pass the fields alone (the shell is the form and its FormStack).
+ * Vertical stack of form fields with an optional actions row (secondary button first, primary last). Use inside the core `Form` or a plain `form`; in a `WizardShell` step, pass the fields alone (the shell is the form and its FormStack).
  * Actions: pass them secondary first, primary last, as a fragment or in one wrapper (`<Inline gap={2}>`). They sit right-aligned in one row. On a phone (below Tailwind's `sm`, 640 px) they are full width: one row when they fit, otherwise one per line with the primary on top, never two rows of different widths.
  * @intent form layout, fields, form actions, submit row, vertical form, field spacing, form buttons, cancel submit
  * @example <FormStack actions={<><Button variant="secondary" text="Cancel" /><Button text="Save" type="submit" /></>}><TextField label="Name" /></FormStack>
