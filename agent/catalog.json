@@ -834,7 +834,7 @@
         "menu",
         "header with links"
       ],
-      "description": "Site header, above the `Page` and outside it: brand, nav and actions slots (each optional) in one row, in a `Container` so it lines up with `Page`; the nav wraps under the brand on a phone."
+      "description": "Site header, above the `Page` and outside it: brand, nav and actions slots (each optional) in one row, in a `Container` so it lines up with `Page`; on a phone the brand has the first row, then the nav, then the actions at the right end."
     },
     {
       "name": "AppFooter",

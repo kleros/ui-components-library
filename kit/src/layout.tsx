@@ -225,29 +225,35 @@ const hasSlot = (slot: React.ReactNode) => slot !== undefined && slot !== null &
 export interface AppHeaderProps extends Omit<React.HTMLAttributes<HTMLElement>, "children"> {
   /** The app's name or logo, usually a link home. */
   brand?: React.ReactNode;
-  /** Links to the app's screens: kit `Link` with `active`, or a router's Link with `linkClass`. Rendered in a `nav` named "Main"; on a phone it wraps under the brand. */
+  /** Links to the app's screens: kit `Link` with `active`, or a router's Link with `linkClass`. Rendered in a `nav` named "Main"; on a phone it starts the row under the brand. */
   nav?: React.ReactNode;
-  /** Controls on the right, e.g. `ThemeToggle` or a connect button. */
+  /** Controls at the right end (`ThemeToggle`, a connect button): on the nav's row, or under it when it is full. */
   actions?: React.ReactNode;
 }
 
 /**
- * Site header, above the `Page` and outside it: brand, nav and actions slots (each optional) in one row, in a `Container` so it lines up with `Page`; the nav wraps under the brand on a phone.
+ * Site header, above the `Page` and outside it: brand, nav and actions slots (each optional) in one row, in a `Container` so it lines up with `Page`; on a phone the brand has the first row, then the nav, then the actions at the right end.
  * Renders a `header` with a bottom border. Put it above the `Page`, outside it (in App), so a screen that returns its
  * own Page keeps it.
  * A slot that is undefined, null or false renders nothing, so `nav={isSignedIn && links}` leaves no empty nav landmark.
  * It takes no children: everything goes in `brand`, `nav` or `actions`.
+ * Tab goes brand, nav, actions, the order they are shown in at every width. On a phone (below Tailwind's `sm`, 640 px)
+ * the actions share the nav's row (with no nav, the brand's) when both fit, else they go under it.
  * @intent app header, site header, top bar, nav bar, navigation, masthead, brand, logo, menu, header with links
  * @example <AppHeader brand="Tidewatch" nav={<Link href="/" active>Home</Link>} actions={<ThemeToggle />} />
  */
 export function AppHeader({ brand, nav, actions, className, ...props }: Readonly<AppHeaderProps>) {
-  // On a phone the nav takes a line of its own after the brand and actions (order-last, full width).
+  const hasNav = hasSlot(nav);
+  const brandClass = cn("text-klerosUIComponentsPrimaryText text-lg font-semibold", hasNav && "max-sm:basis-full");
+  // The slots are shown in their DOM order (brand, nav, actions), which is the Tab order, so none is moved with
+  // `order`. On a phone a brand followed by a nav takes a row of its own (max-sm:basis-full); the nav and the actions
+  // then wrap in that order, the actions at the right end (ml-auto): beside the nav when both fit, else under it.
   return (
     <header className={cn("border-klerosUIComponentsStroke border-b", className)} {...props}>
       <Container className="flex flex-wrap items-center gap-x-6 gap-y-2 py-4">
-        {hasSlot(brand) && <div className="text-klerosUIComponentsPrimaryText text-lg font-semibold">{brand}</div>}
-        {hasSlot(nav) && (
-          <nav aria-label="Main" className="flex flex-wrap items-center gap-4 max-sm:order-last max-sm:w-full">
+        {hasSlot(brand) && <div className={brandClass}>{brand}</div>}
+        {hasNav && (
+          <nav aria-label="Main" className="flex flex-wrap items-center gap-4">
             {nav}
           </nav>
         )}
