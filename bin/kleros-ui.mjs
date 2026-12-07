@@ -2656,8 +2656,13 @@ function baseline() {
   // ui:check green while npm run build still fails. The signal is the build itself, so an app wired that way by hand is
   // refused for the same reason.
   if (buildIgnoresBaseline(readJson("package.json", null)?.scripts)) {
+    // A baseline an earlier release recorded here still holds findings for ui:check, which then lists less than the
+    // build fails on: it goes first.
+    const fix = existsSync(BASELINE)
+      ? `delete ${BASELINE}, which ui:check still honours, so it lists less than npm run build fails on; then fix what ui:check lists.`
+      : "fix what ui:check lists.";
     console.error(
-      "kleros-ui baseline: this app's build runs kleros-ui check --build (as create wires a new app), which ignores the baseline, so a baseline would make ui:check pass while npm run build still fails. A new app has nothing old to baseline: fix what ui:check lists. Nothing was recorded.",
+      `kleros-ui baseline: this app's build runs kleros-ui check --build (as create wires a new app), which ignores the baseline, so a baseline would make ui:check pass while npm run build still fails. A new app has nothing old to baseline: ${fix} Nothing was recorded.`,
     );
     process.exit(1);
   }
