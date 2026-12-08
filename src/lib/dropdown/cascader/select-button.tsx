@@ -27,6 +27,13 @@ const SelectButton: React.FC<ISelectButton> = ({ selectedKey, callback }) => {
       )}
     >
       <Button
+        // A label wider than the popover wraps inside it, as on a phone, where the popover is 240px.
+        // min-w-0 lets the text shrink below its longest word, such as an address, which then breaks.
+        className={clsx(
+          "max-w-full",
+          "[&_.button-text]:min-w-0 [&_.button-text]:break-words",
+          "[&_.button-text]:whitespace-pre-wrap",
+        )}
         onPress={() => {
           if (!isUndefined(selectedKey)) state?.setSelectedKey(selectedKey);
           if (selectedItem) {

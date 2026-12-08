@@ -1,7 +1,7 @@
 import React, { useRef, useState } from "react";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { expect, test } from "vitest";
-import { userEvent } from "@vitest/browser/context";
+import { page, userEvent } from "@vitest/browser/context";
 import { Form } from "react-aria-components";
 
 import DropdownSelect from "../lib/dropdown/select";
@@ -119,23 +119,102 @@ test("an icon passed as an element keeps its size beside long text", async () =>
   cleanup();
 });
 
-test("the simple button's arrow keeps its size beside long text", () => {
+test.each([
+  ["long words", "A long option label that wraps in a column"],
+  ["a long word", "0x7fbd8b2a1c9e4d3f6a5b0c8e2d1f4a7b9c3e6d5f"],
+])(
+  "the simple button keeps %s on one line inside it, beside an arrow of full size",
+  (_, text) => {
+    render(
+      <div style={{ width: 160 }}>
+        <DropdownSelect
+          simpleButton
+          aria-label="Sort"
+          items={[{ id: 1, text }]}
+          defaultSelectedKey={1}
+          callback={() => {}}
+        />
+      </div>,
+    );
+    const trigger = screen.getByRole("button", { name: /Sort/ });
+    const value = trigger.firstElementChild as HTMLElement;
+
+    expect(trigger.querySelector("svg")!.getBoundingClientRect().width).toBe(
+      16,
+    );
+    expect(value.getBoundingClientRect().height).toBe(
+      parseFloat(getComputedStyle(value).lineHeight),
+    );
+    expect(value.getBoundingClientRect().right).toBeLessThanOrEqual(
+      trigger.getBoundingClientRect().right,
+    );
+    cleanup();
+  },
+);
+
+// Wrapping, before, let a row shrink the button to its longest word. Keeping the
+// text on one line must not make it wider than that, or it would overflow the row.
+test("the simple button shrinks in a row as far as its longest word, as before", () => {
   render(
-    <div style={{ width: 160 }}>
+    <div style={{ display: "flex", width: 200 }}>
       <DropdownSelect
         simpleButton
         aria-label="Sort"
-        items={[{ id: 1, text: "A long option label that wraps in a column" }]}
+        items={[{ id: 1, text: "A rather long option name that wraps" }]}
         defaultSelectedKey={1}
         callback={() => {}}
       />
+      <div style={{ width: 60, flexShrink: 0 }} />
     </div>,
   );
   const trigger = screen.getByRole("button", { name: /Sort/ });
 
-  expect(trigger.querySelector("svg")!.getBoundingClientRect().width).toBe(16);
+  expect(trigger.getBoundingClientRect().right).toBeLessThanOrEqual(
+    trigger.parentElement!.parentElement!.getBoundingClientRect().right - 60,
+  );
   cleanup();
 });
+
+test.each([
+  ["long words", "Corte de Disputas de Consumo y Servicios de Buenos Aires"],
+  ["a long word", "0x7fbd8b2a1c9e4d3f6a5b0c8e2d1f4a7b9c3e6d5f"],
+])(
+  "the cascader's confirm button stays inside the list on a phone, wrapping a label of %s",
+  async (_, label) => {
+    const { innerWidth, innerHeight } = window;
+    await page.viewport(375, 800);
+    try {
+      render(
+        <DropdownCascader
+          aria-label="Court"
+          items={[{ label, id: 1, itemValue: 1 }]}
+          callback={() => {}}
+        />,
+      );
+      await userEvent.click(screen.getByRole("button", { name: /Court/ }));
+      await userEvent.click(await screen.findByRole("row", { name: label }));
+      const confirm = await screen.findByRole("button", { name: /^Select/ });
+      const list = confirm.closest("[data-trigger]")!.getBoundingClientRect();
+      const button = confirm.getBoundingClientRect();
+      const text = confirm.querySelector<HTMLElement>(".button-text")!;
+      // Each line of the text, which runs past the element when a word can't break
+      const range = document.createRange();
+      range.selectNodeContents(text);
+
+      expect(button.left).toBeGreaterThanOrEqual(list.left);
+      expect(button.right).toBeLessThanOrEqual(list.right);
+      const lines = Array.from(range.getClientRects());
+      for (const box of [text.getBoundingClientRect(), ...lines]) {
+        expect(box.left).toBeGreaterThanOrEqual(button.left);
+        expect(box.right).toBeLessThanOrEqual(button.right);
+      }
+      await userEvent.keyboard("{Escape}");
+    } finally {
+      cleanup();
+      await page.viewport(innerWidth, innerHeight);
+    }
+  },
+);
 
 // curate-v2's chain field passes defaultValue and writes its form value only
 // from callback. react-aria 1.7.1 ignored defaultValue, so the field showed its

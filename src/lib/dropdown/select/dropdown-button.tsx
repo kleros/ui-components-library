@@ -24,11 +24,15 @@ const ItemDisplayContainer: React.FC<
         </p>
       </div>
     );
-  // several items picked in multiple selection: their texts as a list
+  // several items picked in multiple selection: their texts as a list. The
+  // ellipsis can cut it, so its title holds it in full, shown on hover.
   if (selectedItems.length > 1)
     return (
       <div className="flex items-center py-[9.5px] pr-4 pl-3.25">
-        <p className="text-klerosUIComponentsPrimaryText truncate text-base">
+        <p
+          className="text-klerosUIComponentsPrimaryText truncate text-base"
+          title={selectedText}
+        >
           {selectedText}
         </p>
       </div>

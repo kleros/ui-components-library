@@ -32,7 +32,7 @@ const SimpleButton: React.FC<ISimpleButton> = ({
           {small ? (
             <small
               className={cn(
-                "hover-short-transition",
+                "hover-short-transition line-clamp-1 break-words",
                 "text-klerosUIComponentsPrimaryBlue text-sm font-semibold",
                 isHovered && "text-klerosUIComponentsSecondaryBlue",
                 isDisabled && "text-klerosUIComponentsSecondaryText",
@@ -47,7 +47,7 @@ const SimpleButton: React.FC<ISimpleButton> = ({
           ) : (
             <span
               className={cn(
-                "hover-short-transition",
+                "hover-short-transition line-clamp-1 break-words",
                 "text-klerosUIComponentsPrimaryBlue text-2xl font-semibold",
                 isHovered && "text-klerosUIComponentsSecondaryText",
                 isDisabled && "text-klerosUIComponentsSecondaryText",

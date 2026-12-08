@@ -22,7 +22,11 @@ export interface SelectProps<M extends SelectionMode = "single">
   /**
    * Callback function passes the Item object as argument. With
    * `selectionMode="multiple"`, it passes the selected Item objects, in the
-   * order they were picked.
+   * order they were picked. A form reset that clears a single selection has
+   * no item to pass, so it doesn't call `callback`: `onSelectionChange` and
+   * `onChange` get `null`. A reset to `defaultSelectedKey` passes that item.
+   * With multiple selection, a reset passes the items of `defaultValue`, or
+   * none.
    */
   callback: (value: M extends "multiple" ? IItem[] : IItem) => void;
   /**
