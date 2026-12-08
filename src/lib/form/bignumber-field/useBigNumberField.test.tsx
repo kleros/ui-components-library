@@ -512,16 +512,21 @@ describe("useBigNumberField text that holds no number yet, controlled through on
   };
 
   // A new BigNumber on every render, so each echo and each re-render runs the value sync.
-  const FreshBigNumber = ({ initial = "12" }: { initial?: string }) => {
+  const FreshBigNumber = ({
+    initial = "12",
+    ...props
+  }: BigNumberFieldProps & { initial?: string }) => {
     const [amount, setAmount] = React.useState(initial);
     const [, rerender] = React.useReducer((n: number) => n + 1, 0);
     return (
       <>
         <Field
+          {...props}
           value={new BigNumber(amount)}
           onChange={(v) => setAmount(v.toString())}
         />
         <output>{amount}</output>
+        <button onClick={() => setAmount("")}>Reset</button>
         <button onClick={rerender}>Re-render</button>
       </>
     );
@@ -614,12 +619,18 @@ describe("useBigNumberField text that holds no number yet, controlled through on
     expect(input.getAttribute("aria-invalid")).toBe("false");
   });
 
-  it.each([".", "-", "-."])(
-    'validates the 0 that onChange echoes after blur empties "%s"',
-    (text) => {
+  // A parent at 0 keeps 0 when it passes the report back, so its value doesn't change.
+  it.each([
+    [".", "12"],
+    ["-", "12"],
+    ["-.", "12"],
+    ["-", "0"],
+  ])(
+    'validates the 0 that onChange echoes after blur empties "%s" over %s',
+    (text, initial) => {
       const positive = (value: BigNumber | null) =>
         value === null || value.isGreaterThan(0) ? true : "Must be over 0";
-      render(<StringEcho validate={positive} />);
+      render(<StringEcho initial={initial} validate={positive} />);
       const input = screen.getByRole("spinbutton");
 
       fireEvent.change(input, { target: { value: text } });
@@ -630,10 +641,15 @@ describe("useBigNumberField text that holds no number yet, controlled through on
     },
   );
 
-  it.each([".", "-"])(
-    'shows the 0 that onChange echoes after blur empties a required field\'s "%s", without an error',
-    (text) => {
-      render(<StringEcho isRequired />);
+  it.each([
+    ["string", ".", "12", StringEcho],
+    ["string", "-", "12", StringEcho],
+    ["string", "-", "0", StringEcho],
+    ["fresh BigNumber", "-", "0", FreshBigNumber],
+  ])(
+    'shows the 0 echoed as the %s value after blur empties a required "%s" over %s, without an error',
+    (_, text, initial, Harness) => {
+      render(<Harness initial={initial} isRequired />);
       const input = screen.getByRole("spinbutton");
       const state = screen.getByRole("status");
 
@@ -642,9 +658,86 @@ describe("useBigNumberField text that holds no number yet, controlled through on
 
       expect(state.textContent).toBe("0");
       expect(input).toHaveProperty("value", "0");
+      expect(input.getAttribute("aria-valuenow")).toBe("0");
       expect(input.getAttribute("aria-invalid")).toBe("false");
     },
   );
+
+  it("validates the empty value a parent at 0 answers blur's report with", () => {
+    // A parent that stores 0 as empty, but starts at "0"
+    const ZeroAsEmpty = () => {
+      const [amount, setAmount] = React.useState("0");
+      return (
+        <Field
+          isRequired
+          value={amount}
+          onChange={(v) => setAmount(v.isZero() ? "" : v.toString())}
+        />
+      );
+    };
+    render(<ZeroAsEmpty />);
+    const input = screen.getByRole("spinbutton");
+
+    fireEvent.change(input, { target: { value: "-" } });
+    fireEvent.blur(input);
+
+    expect(input).toHaveProperty("value", "");
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("stays empty when a parent at 0 answers blur's report by leaving the field uncontrolled", () => {
+    const ZeroAsUndefined = () => {
+      const [amount, setAmount] = React.useState("0");
+      return (
+        <Field
+          value={amount || undefined}
+          onChange={(v) => setAmount(v.isZero() ? "" : v.toString())}
+        />
+      );
+    };
+    render(<ZeroAsUndefined />);
+    const input = screen.getByRole("spinbutton");
+
+    fireEvent.change(input, { target: { value: "-" } });
+    fireEvent.blur(input);
+
+    expect(input).toHaveProperty("value", "");
+  });
+
+  it("stays empty after blur when the parent keeps a number other than 0", () => {
+    const IgnoresZero = () => {
+      const [amount, setAmount] = React.useState("12");
+      return (
+        <Field
+          value={amount}
+          onChange={(v) => !v.isZero() && setAmount(v.toString())}
+        />
+      );
+    };
+    render(<IgnoresZero />);
+    const input = screen.getByRole("spinbutton");
+
+    fireEvent.change(input, { target: { value: "-" } });
+    fireEvent.blur(input);
+
+    expect(input).toHaveProperty("value", "");
+  });
+
+  // new BigNumber("") is the NaN the parent already holds after ".", so the field can't tell
+  // the reset from a re-render. A string parent can reset it, as the next test shows.
+  it('keeps a "." over a reset of a fresh BigNumber value to empty, which blur then reports as 0', () => {
+    render(<FreshBigNumber />);
+    const input = screen.getByRole("spinbutton");
+    const state = screen.getByRole("status");
+    fireEvent.change(input, { target: { value: "." } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    expect(state.textContent).toBe("");
+    expect(input).toHaveProperty("value", ".");
+
+    fireEvent.blur(input);
+    expect(state.textContent).toBe("0");
+  });
 
   it("empties the text on a parent reset after a NaN that left the parent unchanged", () => {
     render(<StringEcho />);
@@ -703,6 +796,126 @@ describe("useBigNumberField value set after a formatted text", () => {
   });
 });
 
+describe("useBigNumberField minValue and maxValue validation", () => {
+  // The field and its error message
+  const FieldWithError = (props: BigNumberFieldProps) => {
+    const { inputProps, validationResult } = useBigNumberField(props);
+    return (
+      <>
+        <input {...inputProps} />
+        <p>{validationResult.validationError}</p>
+      </>
+    );
+  };
+
+  it.each([".", "-", "-.", ""])(
+    'flags the 0 that onChange echoes after "%s" is left below minValue',
+    (text) => {
+      const Parent = () => {
+        const [amount, setAmount] = React.useState("12");
+        return (
+          <FieldWithError
+            isRequired
+            minValue="1"
+            value={amount}
+            onChange={(v) => setAmount(v.toString())}
+          />
+        );
+      };
+      render(<Parent />);
+      const input = screen.getByRole("spinbutton");
+
+      fireEvent.change(input, { target: { value: text } });
+      fireEvent.blur(input);
+
+      expect(input).toHaveProperty("value", "0");
+      expect(input.getAttribute("aria-invalid")).toBe("true");
+      expect(
+        screen.getByText("Value must be greater than or equal to 1."),
+      ).toBeTruthy();
+    },
+  );
+
+  it.each([
+    ["above maxValue", "1500", "Value must be less than or equal to 1,000."],
+    ["below minValue", "-5", "Value must be greater than or equal to 0."],
+    ["in range", "1000", ""],
+  ])("validates a value set from outside %s on blur", (_, value, error) => {
+    render(<FieldWithError value={value} minValue="0" maxValue="1000" />);
+    const input = screen.getByRole("spinbutton");
+
+    fireEvent.blur(input);
+
+    expect(input.getAttribute("aria-invalid")).toBe(String(error !== ""));
+    expect(screen.getByRole("paragraph").textContent).toBe(error);
+  });
+
+  it("shows validate's message over the range's", () => {
+    render(
+      <FieldWithError
+        value="1500"
+        maxValue="1000"
+        validate={() => "Not enough PNK"}
+      />,
+    );
+    const input = screen.getByRole("spinbutton");
+
+    fireEvent.blur(input);
+
+    expect(screen.getByRole("paragraph").textContent).toBe("Not enough PNK");
+  });
+
+  it.each([
+    ["ArrowUp", "from empty", undefined, ["5", "10"], "5"],
+    ["ArrowUp", "from below minValue", "2", ["5", "10"], "5"],
+    ["ArrowDown", "from empty", undefined, ["-10", "-5"], "-5"],
+    ["ArrowDown", "from above maxValue", "20", ["5", "10"], "10"],
+  ])(
+    "steps with %s %s into the range, with no error",
+    (key, _, defaultValue, [minValue, maxValue], expected) => {
+      render(
+        <FieldWithError
+          defaultValue={defaultValue}
+          minValue={minValue}
+          maxValue={maxValue}
+        />,
+      );
+      const input = screen.getByRole("spinbutton");
+
+      fireEvent.keyDown(input, { key });
+
+      expect(input).toHaveProperty("value", expected);
+      expect(input.getAttribute("aria-invalid")).toBe("false");
+      expect(screen.getByRole("paragraph").textContent).toBe("");
+    },
+  );
+
+  it.each([
+    ["End", "1500", "1000"],
+    ["Home", "-5", "0"],
+  ])(
+    "clears the range error when %s sets the field to the end of the range",
+    (key, defaultValue, expected) => {
+      render(
+        <FieldWithError
+          defaultValue={defaultValue}
+          minValue="0"
+          maxValue="1000"
+        />,
+      );
+      const input = screen.getByRole("spinbutton");
+      fireEvent.blur(input);
+      expect(input.getAttribute("aria-invalid")).toBe("true");
+
+      fireEvent.keyDown(input, { key });
+
+      expect(input).toHaveProperty("value", expected);
+      expect(input.getAttribute("aria-invalid")).toBe("false");
+      expect(screen.getByRole("paragraph").textContent).toBe("");
+    },
+  );
+});
+
 describe("useBigNumberField validation of a value set from outside", () => {
   const atMost10 = (value: BigNumber | null) =>
     value?.isGreaterThan(10) ? "At most 10" : true;
@@ -715,6 +928,36 @@ describe("useBigNumberField validation of a value set from outside", () => {
 
     expect(input.getAttribute("aria-invalid")).toBe("false");
   });
+
+  // Blur reports null, which leaves the parent's empty value as it was, so nothing answers it.
+  it.each(["-", "."])(
+    'shows no error for a number the parent sets after blur empties "%s" through onValueChange',
+    (text) => {
+      const ValueState = () => {
+        const [amount, setAmount] = React.useState("12");
+        return (
+          <>
+            <Field
+              value={amount}
+              validate={atMost10}
+              onValueChange={(v) => setAmount(v?.toString() ?? "")}
+            />
+            <button onClick={() => setAmount("50")}>Set 50</button>
+          </>
+        );
+      };
+      render(<ValueState />);
+      const input = screen.getByRole("spinbutton");
+      fireEvent.change(input, { target: { value: text } });
+      fireEvent.blur(input);
+      expect(input).toHaveProperty("value", "");
+
+      fireEvent.click(screen.getByRole("button", { name: "Set 50" }));
+
+      expect(input).toHaveProperty("value", "50");
+      expect(input.getAttribute("aria-invalid")).toBe("false");
+    },
+  );
 });
 
 describe("useBigNumberField errors thrown by change handlers", () => {
@@ -738,17 +981,124 @@ describe("useBigNumberField errors thrown by change handlers", () => {
     return errors;
   };
 
+  // As ethers' parseUnits(value, 2) does for a third decimal
+  const twoDecimals = (value: BigNumber) => {
+    if ((value.decimalPlaces() ?? 0) > 2) throw new Error("too many decimals");
+  };
+
+  it("rejects a typed number that onChange throws for, and lets the error reach the app", () => {
+    const onValueChange = vi.fn();
+    render(<Field onChange={twoDecimals} onValueChange={onValueChange} />);
+    const input = screen.getByRole("spinbutton");
+    fireEvent.change(input, { target: { value: "12.50" } });
+    onValueChange.mockClear();
+
+    const uncaught = uncaughtDuring(() =>
+      fireEvent.change(input, { target: { value: "12.505" } }),
+    );
+
+    expect(uncaught).toContainEqual(
+      expect.objectContaining({ message: "too many decimals" }),
+    );
+    expect(input).toHaveProperty("value", "12.50");
+    expect(input.getAttribute("aria-valuenow")).toBe("12.5");
+    expect(onValueChange).not.toHaveBeenCalled();
+    fireEvent.blur(input);
+    expect(input).toHaveProperty("value", "12.5");
+  });
+
+  it("keeps the parent's number when onChange throws for a pasted one, as the parent does", () => {
+    const Parent = () => {
+      const [amount, setAmount] = React.useState("5");
+      return (
+        <>
+          <Field
+            value={amount}
+            onChange={(v) => {
+              twoDecimals(v);
+              setAmount(v.toString());
+            }}
+          />
+          <output>{amount}</output>
+        </>
+      );
+    };
+    render(<Parent />);
+    const input = screen.getByRole("spinbutton");
+
+    uncaughtDuring(() =>
+      fireEvent.change(input, { target: { value: "12.505" } }),
+    );
+    fireEvent.blur(input);
+
+    expect(input).toHaveProperty("value", "5");
+    expect(screen.getByRole("status").textContent).toBe("5");
+  });
+
+  it("keeps a formatted text formatted when onChange throws for the number typed into it", () => {
+    render(<Field onChange={twoDecimals} />);
+    const input = screen.getByRole("spinbutton");
+    fireEvent.change(input, { target: { value: "1234.56" } });
+    fireEvent.blur(input);
+    expect(input).toHaveProperty("value", "1,234.56");
+
+    uncaughtDuring(() =>
+      fireEvent.change(input, { target: { value: "1,234.567" } }),
+    );
+    expect(input).toHaveProperty("value", "1,234.56");
+
+    // Still read as formatted, so the next edit loses its group separator rather than being refused
+    fireEvent.change(input, { target: { value: "1,234.5" } });
+    expect(input).toHaveProperty("value", "1234.5");
+  });
+
   // An onChange that runs viem's parseUnits throws for ".", and typing has always caught it.
-  it("logs an onChange error while typing, keeps the number and still calls onValueChange", () => {
+  it.each([".", "-."])(
+    'logs the error of an onChange that throws for the NaN of "%s", keeps the text and still calls onValueChange',
+    (text) => {
+      const consoleError = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
+      const onValueChange = vi.fn();
+      // As viem's parseUnits does for "NaN"
+      const parseUnitsLike = (value: BigNumber) => {
+        if (value.isNaN()) throw new Error("parseUnits-like");
+      };
+      render(<Field onChange={parseUnitsLike} onValueChange={onValueChange} />);
+      const input = screen.getByRole("spinbutton");
+
+      const uncaught = uncaughtDuring(() =>
+        fireEvent.change(input, { target: { value: text } }),
+      );
+
+      expect(uncaught).toEqual([]);
+      expect(consoleError).toHaveBeenCalledWith(
+        "Error in BigNumberField onChange:",
+        expect.objectContaining({ message: "parseUnits-like" }),
+      );
+      expect(input).toHaveProperty("value", text);
+      expect(onValueChange).toHaveBeenCalledTimes(1);
+      expect(onValueChange).toHaveBeenCalledWith(null);
+    },
+  );
+
+  it("logs the error of an onChange that throws for the 0 of an emptied input, and still calls onValueChange", () => {
     const consoleError = vi
       .spyOn(console, "error")
       .mockImplementation(() => {});
     const onValueChange = vi.fn();
-    render(<Field onChange={appBug} onValueChange={onValueChange} />);
+    render(
+      <Field
+        onChange={(value) => value.isZero() && appBug()}
+        onValueChange={onValueChange}
+      />,
+    );
     const input = screen.getByRole("spinbutton");
+    fireEvent.change(input, { target: { value: "1" } });
+    onValueChange.mockClear();
 
     const uncaught = uncaughtDuring(() =>
-      fireEvent.change(input, { target: { value: "12" } }),
+      fireEvent.change(input, { target: { value: "" } }),
     );
 
     expect(uncaught).toEqual([]);
@@ -756,11 +1106,9 @@ describe("useBigNumberField errors thrown by change handlers", () => {
       "Error in BigNumberField onChange:",
       expect.objectContaining({ message: "app bug" }),
     );
-    expect(input.getAttribute("aria-valuenow")).toBe("12");
+    expect(input).toHaveProperty("value", "");
     expect(onValueChange).toHaveBeenCalledTimes(1);
-    // blur formats the number instead of emptying a field it thought held none
-    fireEvent.blur(input);
-    expect(input).toHaveProperty("value", "12");
+    expect(onValueChange).toHaveBeenCalledWith(null);
   });
 
   it.each([

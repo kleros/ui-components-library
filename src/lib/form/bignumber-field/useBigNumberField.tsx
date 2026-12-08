@@ -48,7 +48,8 @@ export interface BigNumberFieldProps {
   step?: string | BigNumber;
   /** Handler that is called when the value changes. An emptied input is reported as 0, and `.` or
    * `-.` as NaN; a lone `-` is not reported. Blur empties a `-`, `.` or `-.`, which is then
-   * reported as 0. `onValueChange` reports each of these as `null`. */
+   * reported as 0. `onValueChange` reports each of these as `null`. An error it throws for a typed
+   * number rejects the number and reaches the app; one thrown for these is logged instead. */
   onChange?: (value: BigNumber) => void;
   /** Handler that is called when the value changes, with the same number as `onChange`, or `null`
    * when the input holds none: when it is emptied (where `onChange` gets 0) or holds only `-`, `.`
@@ -193,19 +194,29 @@ export function useBigNumberField(props: BigNumberFieldProps) {
   inputValueRef.current = inputValue;
   const committedInputValueRef = useRef(inputValue);
 
-  // The value given in the previous update, as text, to tell a new value from the same one again
-  const previousValueRef = useRef(value?.toString());
+  // The value given in the previous update, to tell a new value from the same one again
+  const previousValueRef = useRef(value);
 
-  // Set when blur empties the text and reports it, until the next value comes
-  const blurReportedRef = useRef(false);
+  // How many times blur has emptied the text and reported it. The value in the update with a new
+  // report answers it, and the value sync runs for it even when the value is the one it had.
+  const [blurReports, setBlurReports] = useState(0);
+  const committedBlurReportsRef = useRef(blurReports);
 
-  // Update internal state when controlled value changes
+  // Update internal state when controlled value changes, or answers blur's report
   useEffect(() => {
     const previousValue = previousValueRef.current;
-    previousValueRef.current = value?.toString();
-    const answersBlur = blurReportedRef.current;
-    blurReportedRef.current = false;
+    previousValueRef.current = value;
+    const answersBlur = blurReports !== committedBlurReportsRef.current;
     if (value !== undefined) {
+      // An answer that leaves the value as it was changes nothing, unless it is 0: a parent wired
+      // through onChange may hold the 0 that blur reports already, after a "-" typed over its 0.
+      // A parent that keeps another number has not taken the report yet, if it ever does.
+      if (
+        answersBlur &&
+        value === previousValue &&
+        !parseValue(value)?.isZero()
+      )
+        return;
       // An echo of the field's own onChange or onValueChange keeps the text being typed.
       if (numberValueRef.current?.isEqualTo(value.toString())) return;
       try {
@@ -217,7 +228,7 @@ export function useBigNumberField(props: BigNumberFieldProps) {
           parsed === null &&
           numberValueRef.current === null &&
           (inputValueRef.current !== committedInputValueRef.current ||
-            value.toString() === previousValue)
+            value.toString() === previousValue?.toString())
         )
           return;
         // The new text is unformatted, so typing, pasting and the idle formatter treat it as such.
@@ -235,14 +246,16 @@ export function useBigNumberField(props: BigNumberFieldProps) {
         setIsFormatted(false);
       }
     }
-  }, [value]);
+  }, [value, blurReports]);
 
   // A parent's echo comes in the same update as the edit it answers. In a later update, where the
   // text is unchanged, an empty value is the parent's own reset, even when the edit got no echo.
-  // This compares committed text rather than tracking when a handler ran: React can run the
-  // effects of an earlier update after a handler has run.
+  // Likewise, only the value in the update with blur's report answers it. This compares
+  // committed state rather than tracking when a handler ran: React can run the effects of an
+  // earlier update after a handler has run.
   useEffect(() => {
     committedInputValueRef.current = inputValue;
+    committedBlurReportsRef.current = blurReports;
   });
 
   // Apply formatting after 3 second of inactivity when numberValue changes
@@ -301,14 +314,15 @@ export function useBigNumberField(props: BigNumberFieldProps) {
   };
 
   // Report a new value: onChange gets 0 for an emptied input (null), onValueChange gets null
-  // for any value that is not a number. A change of the text, typed or emptied by blur, logs an
-  // error thrown by onChange instead of throwing it, as typing always has. Apps rely on that: an
-  // onChange that runs viem's parseUnits throws for ".". onValueChange runs either way.
-  const emitChange = (newValue: BigNumber | null, fromText = false) => {
+  // for any value that is not a number. A report that the text holds no number, typed or left by
+  // blur, logs an error thrown by onChange instead of throwing it, as typing always has. Apps rely
+  // on that: an onChange that runs viem's parseUnits throws for the NaN of ".". onValueChange runs
+  // either way.
+  const emitChange = (newValue: BigNumber | null, noNumber = false) => {
     try {
       onChange?.(newValue ?? new BigNumber(0));
     } catch (error) {
-      if (!fromText) throw error;
+      if (!noNumber) throw error;
       console.error("Error in BigNumberField onChange:", error);
     }
     onValueChange?.(newValue?.isNaN() ? null : newValue);
@@ -330,10 +344,9 @@ export function useBigNumberField(props: BigNumberFieldProps) {
       newValue = numberValue.plus(stepBig);
     }
 
-    // Ensure the new value doesn't exceed the maximum
-    if (maxBig !== undefined && newValue.isGreaterThan(maxBig)) {
-      newValue = maxBig;
-    }
+    // Keep the new value within minValue and maxValue, as react-aria's NumberField does: a step up
+    // from empty or from below minValue can still fall short of it.
+    newValue = clampValue(newValue);
 
     setNumberValue(newValue);
     setInputValue(newValue.toString());
@@ -352,10 +365,9 @@ export function useBigNumberField(props: BigNumberFieldProps) {
       newValue = numberValue.minus(stepBig);
     }
 
-    // Ensure the new value isn't less than the minimum
-    if (minBig !== undefined && newValue.isLessThan(minBig)) {
-      newValue = minBig;
-    }
+    // Keep the new value within minValue and maxValue, as react-aria's NumberField does: a step
+    // down from empty or from above maxValue can still exceed it.
+    newValue = clampValue(newValue);
 
     setNumberValue(newValue);
     setInputValue(newValue.toString());
@@ -460,6 +472,16 @@ export function useBigNumberField(props: BigNumberFieldProps) {
     // Clamp the value to min/max range
     const clampedValue = clampValue(newNumberValue);
 
+    // Report the number before taking it. An onChange that throws for it leaves a parent wired
+    // through it on its value, so the field rejects the number too: it keeps its text, formatted
+    // or not, and the error reaches the app, as a stepper's does.
+    try {
+      onChange?.(clampedValue);
+    } catch (error) {
+      if (isFormatted) setIsFormatted(true);
+      throw error;
+    }
+
     // Update the input value and state
     if (!clampedValue.isEqualTo(newNumberValue)) {
       // If the value was clamped, update the input to show the clamped value
@@ -469,7 +491,7 @@ export function useBigNumberField(props: BigNumberFieldProps) {
     }
 
     setNumberValue(clampedValue);
-    emitChange(clampedValue, true);
+    onValueChange?.(clampedValue);
   };
 
   // Handle focus event to unformat the value
@@ -505,7 +527,7 @@ export function useBigNumberField(props: BigNumberFieldProps) {
 
     setValidationResult(getValidationResult(undefined, text));
     if (empties) {
-      blurReportedRef.current = true;
+      setBlurReports((reports) => reports + 1);
       emitChange(null, true);
     }
   };
@@ -578,6 +600,7 @@ export function useBigNumberField(props: BigNumberFieldProps) {
             setInputValue(minBig.toString());
             setIsFormatted(false);
             emitChange(minBig);
+            setValidationResult(getValidationResult(minBig));
           }
           break;
         case "End":
@@ -587,6 +610,7 @@ export function useBigNumberField(props: BigNumberFieldProps) {
             setInputValue(maxBig.toString());
             setIsFormatted(false);
             emitChange(maxBig);
+            setValidationResult(getValidationResult(maxBig));
           }
           break;
       }
@@ -704,9 +728,21 @@ export function useBigNumberField(props: BigNumberFieldProps) {
       fieldErrorProps.validationError = "Please fill out this field.";
     }
 
+    // Typing, the steppers and Home and End keep a number within minValue and maxValue, but a value
+    // set from outside need not be, such as the 0 a parent wired through onChange holds for an
+    // emptied field, and neither need a number typed before the range narrowed.
+    const number = value ?? numberValue;
+    if (number && minBig?.isGreaterThan(number)) {
+      fieldErrorProps.isInvalid = true;
+      fieldErrorProps.validationError = `Value must be greater than or equal to ${formatBigNumber(minBig)}.`;
+    } else if (number && maxBig?.isLessThan(number)) {
+      fieldErrorProps.isInvalid = true;
+      fieldErrorProps.validationError = `Value must be less than or equal to ${formatBigNumber(maxBig)}.`;
+    }
+
     const validate = props.validate;
     if (validate) {
-      const result = validate(value ?? numberValue);
+      const result = validate(number);
       if (typeof result === "string") {
         fieldErrorProps.isInvalid = true;
         fieldErrorProps.validationError = result;
