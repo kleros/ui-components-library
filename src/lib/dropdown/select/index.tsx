@@ -43,8 +43,12 @@ export interface SelectProps<M extends SelectionMode = "single">
   dropdownClassName?: string;
 }
 
-/** react-aria ignores the single-selection props in multiple selection. */
-type MultipleSelectProps = Omit<
+/**
+ * The props of `DropdownSelect` with `selectionMode="multiple"`, which
+ * `ComponentProps<typeof DropdownSelect>` doesn't give. They leave out the
+ * single-selection props, which react-aria ignores in multiple selection.
+ */
+export type DropdownSelectMultipleProps = Omit<
   SelectProps<"multiple">,
   "selectedKey" | "defaultSelectedKey" | "onSelectionChange"
 > & { selectionMode: "multiple" };
@@ -62,7 +66,7 @@ function DropdownSelect(props: Readonly<SelectProps>): React.ReactElement;
  * one of them, or several with `selectionMode="multiple"`.
  */
 function DropdownSelect(
-  props: Readonly<MultipleSelectProps>,
+  props: Readonly<DropdownSelectMultipleProps>,
 ): React.ReactElement;
 /**
  * A select displays a collapsible list of options and allows a user to select
