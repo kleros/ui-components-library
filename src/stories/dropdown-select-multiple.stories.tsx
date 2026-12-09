@@ -263,7 +263,7 @@ export const RequiredInForm: Story = {
   },
 };
 
-/** Many selected texts stay on one line in the button, cut with an ellipsis. */
+/** Many selected texts stay on one line in the button, cut with an ellipsis. Hovering shows them all. */
 export const LongSelection: Story = {
   args: {
     themeUI: "dark",
@@ -275,9 +275,13 @@ export const LongSelection: Story = {
     const trigger = within(canvasElement).getByRole("button");
     await expect(trigger.getBoundingClientRect().width).toBe(240);
     await expectTruncated(trigger);
-    // the accessible name keeps every text
+    // the accessible name keeps every text, and so does the title shown on hover
     await expect(trigger).toHaveAccessibleName(
       /hello 1, hello 2, hello 3, and hello 4/,
+    );
+    await expect(trigger.querySelector("[title]")).toHaveAttribute(
+      "title",
+      "hello 1, hello 2, hello 3, and hello 4",
     );
   },
 };

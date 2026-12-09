@@ -17,6 +17,24 @@ const SimpleButton: React.FC<ISimpleButton> = ({
   className,
   ...props
 }) => {
+  // The selected text, or the placeholder, on one line. A word longer than 20 characters, such as
+  // an address, may break anywhere, so a row short of room can narrow the button below it, along
+  // with its other items, rather than the button running past the row. Shorter words don't: the
+  // button is never narrower than the longest, as before, so such a row narrows its other items
+  // first.
+  const value = (
+    <SelectValue>
+      {({ isPlaceholder, selectedText }) => {
+        const text = isPlaceholder ? placeholder : selectedText;
+        return text?.split(/\s+/).some((word) => word.length > 20) ? (
+          <span className="[overflow-wrap:anywhere]">{text}</span>
+        ) : (
+          text
+        );
+      }}
+    </SelectValue>
+  );
+
   return (
     <Button
       className={cn(
@@ -38,11 +56,7 @@ const SimpleButton: React.FC<ISimpleButton> = ({
                 isDisabled && "text-klerosUIComponentsSecondaryText",
               )}
             >
-              <SelectValue>
-                {({ isPlaceholder, selectedText }) =>
-                  isPlaceholder ? placeholder : selectedText
-                }
-              </SelectValue>
+              {value}
             </small>
           ) : (
             <span
@@ -53,11 +67,7 @@ const SimpleButton: React.FC<ISimpleButton> = ({
                 isDisabled && "text-klerosUIComponentsSecondaryText",
               )}
             >
-              <SelectValue>
-                {({ isPlaceholder, selectedText }) =>
-                  isPlaceholder ? placeholder : selectedText
-                }
-              </SelectValue>
+              {value}
             </span>
           )}
           <Arrow

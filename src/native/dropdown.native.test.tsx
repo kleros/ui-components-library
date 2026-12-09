@@ -152,15 +152,18 @@ test.each([
   },
 );
 
-// Wrapping, before, let a row shrink the button to its longest word. Keeping the
-// text on one line must not make it wider than that, or it would overflow the row.
-test("the simple button shrinks in a row as far as its longest word, as before", () => {
+// In a row, the button narrows to fit beside the other items and cuts its text,
+// even a single word too long for the space, such as an address.
+test.each([
+  ["long words", "A rather long option name that wraps"],
+  ["a long word", "0x7fbd8b2a1c9e4d3f6a5b0c8e2d1f4a7b9c3e6d5f"],
+])("the simple button fits in a row beside other items, with %s", (_, text) => {
   render(
     <div style={{ display: "flex", width: 200 }}>
       <DropdownSelect
         simpleButton
         aria-label="Sort"
-        items={[{ id: 1, text: "A rather long option name that wraps" }]}
+        items={[{ id: 1, text }]}
         defaultSelectedKey={1}
         callback={() => {}}
       />
@@ -174,6 +177,65 @@ test("the simple button shrinks in a row as far as its longest word, as before",
   );
   cleanup();
 });
+
+// A row short of room narrows its other items first, as the button is never
+// narrower than its longest word, so a short text stays whole.
+test("the simple button keeps a short text whole in a row whose other items narrow", () => {
+  render(
+    <div
+      style={{
+        display: "flex",
+        width: 375,
+        justifyContent: "space-between",
+        alignItems: "center",
+      }}
+    >
+      <p style={{ margin: 0 }}>
+        Showing 1-20 of 3,456 cases in the General Court
+      </p>
+      <DropdownSelect
+        simpleButton
+        aria-label="Sort"
+        items={[{ id: 1, text: "Newest" }]}
+        defaultSelectedKey={1}
+        callback={() => {}}
+      />
+    </div>,
+  );
+  const trigger = screen.getByRole("button", { name: /Sort/ });
+  const value = trigger.firstElementChild as HTMLElement;
+
+  // The text takes a single line, so the ellipsis cuts none of it
+  expect(value.scrollHeight).toBe(value.clientHeight);
+  cleanup();
+});
+
+// Only a word longer than 20 characters may break, so only such a word lets a
+// box as narrow as its content cut it.
+test.each([
+  ["keeps a 20-character word whole", "abcdefghijklmnopqrst", false],
+  ["cuts a 21-character word", "abcdefghijklmnopqrstu", true],
+])(
+  "in a box as narrow as its content, the simple button %s",
+  (_, text, cut) => {
+    render(
+      <div style={{ width: "min-content" }}>
+        <DropdownSelect
+          simpleButton
+          aria-label="Sort"
+          items={[{ id: 1, text }]}
+          defaultSelectedKey={1}
+          callback={() => {}}
+        />
+      </div>,
+    );
+    const trigger = screen.getByRole("button", { name: /Sort/ });
+    const value = trigger.firstElementChild as HTMLElement;
+
+    expect(value.scrollHeight > value.clientHeight).toBe(cut);
+    cleanup();
+  },
+);
 
 test.each([
   ["long words", "Corte de Disputas de Consumo y Servicios de Buenos Aires"],
@@ -216,6 +278,56 @@ test.each([
   },
 );
 
+// The list is no taller than the space below the trigger. On a short phone, the
+// tree gives up rows to the wrapped confirm button, and neither is cut off.
+test.each([
+  ["long words", "Corte de Disputas de Consumo y Servicios de Buenos Aires"],
+  ["a long word", "0x7fbd8b2a1c9e4d3f6a5b0c8e2d1f4a7b9c3e6d5f"],
+])(
+  "the cascader's confirm button stays in view below a full tree on a short phone, with a label of %s",
+  async (_, label) => {
+    const { innerWidth, innerHeight } = window;
+    await page.viewport(375, 568);
+    try {
+      render(
+        <div style={{ paddingTop: 100 }}>
+          <DropdownCascader
+            aria-label="Court"
+            items={[
+              ...Array.from({ length: 10 }, (_, i) => ({
+                label: `Court ${i + 2}`,
+                id: i + 2,
+                itemValue: i + 2,
+              })),
+              { label, id: 1, itemValue: 1 },
+            ]}
+            callback={() => {}}
+          />
+        </div>,
+      );
+      await userEvent.click(screen.getByRole("button", { name: /Court/ }));
+      await userEvent.click(await screen.findByRole("row", { name: label }));
+      const confirm = await screen.findByRole("button", { name: /^Select/ });
+      await Promise.all(
+        document.getAnimations().map(({ finished }) => finished),
+      );
+      const popover = confirm.closest("[data-trigger]")!;
+      const list = popover.getBoundingClientRect();
+      const tree = popover.querySelector('[role="treegrid"]')!;
+      const button = confirm.getBoundingClientRect();
+
+      expect(tree.getBoundingClientRect().top).toBeGreaterThanOrEqual(list.top);
+      expect(button.top).toBeGreaterThanOrEqual(list.top);
+      expect(button.bottom).toBeLessThanOrEqual(list.bottom);
+      expect(list.bottom).toBeLessThanOrEqual(window.innerHeight);
+      await userEvent.keyboard("{Escape}");
+    } finally {
+      cleanup();
+      await page.viewport(innerWidth, innerHeight);
+    }
+  },
+);
+
 // curate-v2's chain field passes defaultValue and writes its form value only
 // from callback. react-aria 1.7.1 ignored defaultValue, so the field showed its
 // placeholder until a pick; honouring it would show an item that picking again
@@ -239,6 +351,71 @@ test("a single selection ignores defaultValue, so picking any item reports it", 
   expect(picked).toEqual([1]);
   cleanup();
 });
+
+// What a form reset reports, as callback's docs say. A reset that clears a
+// single selection has no item for callback, so only the other two hear of it.
+test.each([
+  ["clears a single selection", "single", undefined, [], [null], [null]],
+  ["restores defaultSelectedKey", "single", 2, [items[1]], [2], [2]],
+  ["clears a multiple selection", "multiple", undefined, [[]], [], [[]]],
+  [
+    "restores a multiple defaultValue",
+    "multiple",
+    [2],
+    [[items[1]]],
+    [],
+    [[2]],
+  ],
+] as const)(
+  "a form reset that %s reports it",
+  async (_, mode, initial, callbacks, selectionChanges, changes) => {
+    const calls = {
+      callback: [] as unknown[],
+      onSelectionChange: [] as unknown[],
+      onChange: [] as unknown[],
+    };
+    const record = (name: keyof typeof calls) => (value: unknown) =>
+      calls[name].push(value);
+    render(
+      <form>
+        {mode === "multiple" ? (
+          <DropdownSelect
+            aria-label="Pick"
+            selectionMode="multiple"
+            items={items}
+            defaultValue={initial as readonly number[] | undefined}
+            callback={record("callback")}
+            onChange={record("onChange")}
+          />
+        ) : (
+          <DropdownSelect
+            aria-label="Pick"
+            items={items}
+            defaultSelectedKey={initial as number | undefined}
+            callback={record("callback")}
+            onSelectionChange={record("onSelectionChange")}
+            onChange={record("onChange")}
+          />
+        )}
+        <button type="reset">Reset</button>
+      </form>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: /Pick/ }));
+    await userEvent.click(await screen.findByRole("option", { name: "one" }));
+    if (screen.queryByRole("listbox")) await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+    for (const list of Object.values(calls)) list.length = 0;
+
+    await userEvent.click(screen.getByRole("button", { name: "Reset" }));
+    await sleep(50);
+    expect(calls).toEqual({
+      callback: callbacks,
+      onSelectionChange: selectionChanges,
+      onChange: changes,
+    });
+    cleanup();
+  },
+);
 
 test("a multiple selection passes callback the items in the order they were picked", async () => {
   const picked: unknown[][] = [];
