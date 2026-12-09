@@ -1,5 +1,6 @@
 import React from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { flushSync } from "react-dom";
 import BigNumber from "bignumber.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -247,6 +248,15 @@ describe("useBigNumberField onValueChange", () => {
 
     expect(reported(onValueChange)).toEqual(["7", "8", "10", "0", "10", "9"]);
     expect(reported(onChange)).toEqual(reported(onValueChange));
+  });
+
+  it("reports null to onValueChange, not NaN, when Home sets a minValue that holds no number", () => {
+    const onValueChange = vi.fn();
+    render(<Field minValue="" onValueChange={onValueChange} />);
+
+    fireEvent.keyDown(screen.getByRole("spinbutton"), { key: "Home" });
+
+    expect(onValueChange).toHaveBeenCalledWith(null);
   });
 
   it.each([
@@ -577,21 +587,22 @@ describe("useBigNumberField text that holds no number yet, controlled through on
     },
   );
 
-  // The field can't tell a parent that still holds 12 from one that sets 12 again, such as a Max
-  // button pressed with Enter, so a number given again replaces any text, as on 3.10.0.
-  it.each(["150", "", "-", "."])(
+  // A parent that ignores what is typed and builds its value on every render
+  const Ignoring = () => {
+    const [, rerender] = React.useReducer((n: number) => n + 1, 0);
+    return (
+      <>
+        <Field value={new BigNumber("12")} onChange={() => {}} />
+        <button onClick={rerender}>Re-render</button>
+      </>
+    );
+  };
+
+  // A typed number, or an emptied text, that the parent didn't take gives way to its number given
+  // again, as on 3.10.0: the parent can't refuse it any other way.
+  it.each(["150", ""])(
     'still replaces "%s" with a number given again as a new BigNumber',
     (text) => {
-      // A parent that ignores what is typed and builds its value on every render
-      const Ignoring = () => {
-        const [, rerender] = React.useReducer((n: number) => n + 1, 0);
-        return (
-          <>
-            <Field value={new BigNumber("12")} onChange={() => {}} />
-            <button onClick={rerender}>Re-render</button>
-          </>
-        );
-      };
       render(<Ignoring />);
       const input = screen.getByRole("spinbutton");
 
@@ -602,6 +613,74 @@ describe("useBigNumberField text that holds no number yet, controlled through on
       expect(input).toHaveProperty("value", "12");
     },
   );
+
+  // As a string value given again does: React runs no value sync for a value that didn't change.
+  it.each(["-", ".", "-."])(
+    'keeps "%s" over the number it was typed over, given again as a new BigNumber',
+    (text) => {
+      render(<Ignoring />);
+      const input = screen.getByRole("spinbutton");
+
+      fireEvent.change(input, { target: { value: text } });
+      rerenderParent();
+      rerenderParent();
+
+      expect(input).toHaveProperty("value", text);
+    },
+  );
+
+  it("gives -5, not 125, when a fresh BigNumber parent re-renders between the - and the 5", () => {
+    render(<FreshBigNumber />);
+    const input = screen.getByRole<HTMLInputElement>("spinbutton");
+    const state = screen.getByRole("status");
+
+    fireEvent.change(input, { target: { value: "-" } });
+    rerenderParent();
+    expect(input).toHaveProperty("value", "-");
+    // the 5 goes after the text the field shows, as a key press does
+    fireEvent.change(input, { target: { value: `${input.value}5` } });
+
+    expect(input).toHaveProperty("value", "-5");
+    expect(state.textContent).toBe("-5");
+  });
+
+  it("shows the number a fresh BigNumber parent changes to while the text holds no number", () => {
+    const Changing = () => {
+      const [amount, setAmount] = React.useState("12");
+      return (
+        <>
+          <Field value={new BigNumber(amount)} onChange={() => {}} />
+          <button onClick={() => setAmount("15")}>Set 15</button>
+        </>
+      );
+    };
+    render(<Changing />);
+    const input = screen.getByRole("spinbutton");
+
+    fireEvent.change(input, { target: { value: "-" } });
+    fireEvent.click(screen.getByRole("button", { name: "Set 15" }));
+
+    expect(input).toHaveProperty("value", "15");
+  });
+
+  it('shows the number a string parent gives again as another string while the text is "-"', () => {
+    const Rewriting = () => {
+      const [amount, setAmount] = React.useState("12");
+      return (
+        <>
+          <Field value={amount} onChange={(v) => setAmount(v.toString())} />
+          <button onClick={() => setAmount("12.0")}>Set 12.0</button>
+        </>
+      );
+    };
+    render(<Rewriting />);
+    const input = screen.getByRole("spinbutton");
+
+    fireEvent.change(input, { target: { value: "-" } });
+    fireEvent.click(screen.getByRole("button", { name: "Set 12.0" }));
+
+    expect(input).toHaveProperty("value", "12.0");
+  });
 
   it("validates only the parent's answer to blur's report, not the values it sets later", () => {
     const atMost10 = (value: BigNumber | null) =>
@@ -617,6 +696,311 @@ describe("useBigNumberField text that holds no number yet, controlled through on
     expect(input).toHaveProperty("value", "50");
     // as before, a value from outside is validated on the next blur
     expect(input.getAttribute("aria-invalid")).toBe("false");
+  });
+
+  // A parent wired through onChange that passes each report back in a later update, or never
+  const LateEcho = ({
+    later,
+    initial = "12",
+    ...props
+  }: BigNumberFieldProps & {
+    later: (set: () => void) => void;
+    initial?: string;
+  }) => {
+    const [amount, setAmount] = React.useState(initial);
+    return (
+      <>
+        <Field
+          {...props}
+          value={amount}
+          onChange={(v) => later(() => setAmount(v.toString()))}
+        />
+        <output>{amount}</output>
+        <button onClick={() => setAmount("50")}>Set 50</button>
+        <button onClick={() => setAmount("0")}>Set 0</button>
+      </>
+    );
+  };
+  const afterTimers = () =>
+    act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    });
+  const answers: [string, (set: () => void) => void][] = [
+    ["a timer", (set) => setTimeout(set, 0)],
+    ["a transition", (set) => React.startTransition(set)],
+  ];
+
+  it.each(answers)(
+    "validates the 0 a parent passes back from %s after blur empties a lone -",
+    async (_, later) => {
+      render(<LateEcho later={later} minValue="1" />);
+      const input = screen.getByRole("spinbutton");
+      fireEvent.change(input, { target: { value: "-" } });
+
+      fireEvent.blur(input);
+      await afterTimers();
+
+      expect(screen.getByRole("status").textContent).toBe("0");
+      expect(input).toHaveProperty("value", "0");
+      expect(input.getAttribute("aria-invalid")).toBe("true");
+    },
+  );
+
+  it("validates the 0 a parent that held no number passes back from a timer after blur", async () => {
+    render(
+      <LateEcho later={(set) => setTimeout(set, 0)} initial="" minValue="1" />,
+    );
+    const input = screen.getByRole("spinbutton");
+    fireEvent.change(input, { target: { value: "-" } });
+
+    fireEvent.blur(input);
+    await afterTimers();
+
+    expect(input).toHaveProperty("value", "0");
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("validates the 0 a parent that gave no value yet passes back from a timer after blur", async () => {
+    const UnsetLate = () => {
+      const [amount, setAmount] = React.useState<string>();
+      return (
+        <Field
+          minValue="1"
+          value={amount}
+          onChange={(v) => setTimeout(() => setAmount(v.toString()), 0)}
+        />
+      );
+    };
+    render(<UnsetLate />);
+    const input = screen.getByRole("spinbutton");
+    fireEvent.change(input, { target: { value: "-" } });
+
+    fireEvent.blur(input);
+    await afterTimers();
+
+    expect(input).toHaveProperty("value", "0");
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it.each([
+    ["a number", "12"],
+    ["no number", ""],
+  ])(
+    "validates the 0 a fresh BigNumber parent holding %s passes back from a timer after re-rendering at blur",
+    async (_, initial) => {
+      // Re-renders with each report, as a form that marks the field touched on blur does
+      const FreshLate = () => {
+        const [amount, setAmount] = React.useState(initial);
+        const [, rerender] = React.useReducer((n: number) => n + 1, 0);
+        return (
+          <Field
+            minValue="1"
+            value={new BigNumber(amount)}
+            onChange={(v) => {
+              rerender();
+              setTimeout(() => setAmount(v.toString()), 0);
+            }}
+          />
+        );
+      };
+      render(<FreshLate />);
+      const input = screen.getByRole("spinbutton");
+      fireEvent.change(input, { target: { value: "-" } });
+
+      fireEvent.blur(input);
+      await afterTimers();
+
+      expect(input).toHaveProperty("value", "0");
+      expect(input.getAttribute("aria-invalid")).toBe("true");
+    },
+  );
+
+  // The first 0 a parent gives after blur answers the report, at once or later, so a 0 it sets
+  // after that is its own, validated on the next blur.
+  it.each([
+    [
+      "passes it back from a timer",
+      "12",
+      (set: () => void) => setTimeout(set, 0),
+    ],
+    ["keeps the 0 it held", "0", (set: () => void) => set()],
+    [
+      "passes it back with flushSync",
+      "12",
+      (set: () => void) => flushSync(set),
+    ],
+  ])(
+    "takes only the first 0 after blur as the answer to its report, from a parent that %s",
+    async (_, initial, later) => {
+      const validated: string[] = [];
+      const validate = (value: BigNumber | null): true => {
+        validated.push(String(value));
+        return true;
+      };
+      render(<LateEcho later={later} initial={initial} validate={validate} />);
+      const input = screen.getByRole("spinbutton");
+      fireEvent.change(input, { target: { value: "-" } });
+      fireEvent.blur(input);
+      await afterTimers();
+      expect(validated).toEqual(["null", "0"]);
+
+      fireEvent.click(screen.getByRole("button", { name: "Set 50" }));
+      fireEvent.click(screen.getByRole("button", { name: "Set 0" }));
+
+      expect(input).toHaveProperty("value", "0");
+      expect(validated).toEqual(["null", "0"]);
+    },
+  );
+
+  it("doesn't validate a later number other than 0 while blur's report waits for its answer", () => {
+    render(<LateEcho later={() => {}} minValue="1" maxValue="10" />);
+    const input = screen.getByRole("spinbutton");
+    fireEvent.change(input, { target: { value: "-" } });
+    fireEvent.blur(input);
+
+    fireEvent.click(screen.getByRole("button", { name: "Set 50" }));
+
+    expect(input).toHaveProperty("value", "50");
+    expect(input.getAttribute("aria-invalid")).toBe("false");
+  });
+
+  it.each([
+    [
+      "types",
+      (input: HTMLElement) =>
+        fireEvent.change(input, { target: { value: "7" } }),
+    ],
+    [
+      "steps",
+      (input: HTMLElement) => fireEvent.keyDown(input, { key: "ArrowUp" }),
+    ],
+  ])(
+    "doesn't take a 0 set after the user %s again as the answer to blur's report",
+    (_, edit) => {
+      // Takes each number at once, but never the 0 that blur reports
+      const IgnoresZero = () => {
+        const [amount, setAmount] = React.useState("12");
+        return (
+          <>
+            <Field
+              minValue="1"
+              value={amount}
+              onChange={(v) => !v.isZero() && setAmount(v.toString())}
+            />
+            <button onClick={() => setAmount("0")}>Set 0</button>
+          </>
+        );
+      };
+      render(<IgnoresZero />);
+      const input = screen.getByRole("spinbutton");
+      fireEvent.change(input, { target: { value: "-" } });
+      fireEvent.blur(input);
+      fireEvent.focus(input);
+      edit(input);
+
+      fireEvent.click(screen.getByRole("button", { name: "Set 0" }));
+
+      expect(input).toHaveProperty("value", "0");
+      expect(input.getAttribute("aria-invalid")).toBe("false");
+    },
+  );
+
+  // A parent that answers the report at once with another value, as one that takes 0 as 1 or as
+  // no amount does, has answered it: a 0 it sets later is its own, validated on the next blur.
+  it.each([
+    ["another number", "12", "1", "-"],
+    ["the empty value", "12", "", "-"],
+    ['the empty value, over the NaN of "."', "12", "", "."],
+    ["the empty value, having given no value before", undefined, "", "-"],
+    ["no value", "12", undefined, "-"],
+  ])(
+    "doesn't take a later 0 as the answer to blur's report from a parent that answered it at once with %s",
+    (_, initial, zeroAs, typed) => {
+      const Answering = () => {
+        const [amount, setAmount] = React.useState(initial);
+        return (
+          <>
+            <Field
+              minValue="1"
+              value={amount}
+              onChange={(v) => setAmount(v.isZero() ? zeroAs : v.toString())}
+            />
+            <button onClick={() => setAmount("0")}>Set 0</button>
+          </>
+        );
+      };
+      render(<Answering />);
+      const input = screen.getByRole("spinbutton");
+      fireEvent.change(input, { target: { value: typed } });
+      fireEvent.blur(input);
+
+      fireEvent.click(screen.getByRole("button", { name: "Set 0" }));
+
+      expect(input).toHaveProperty("value", "0");
+      expect(input.getAttribute("aria-invalid")).toBe("false");
+    },
+  );
+
+  // Only onChange gets blur's 0, so a parent without it can't pass the 0 back: a 0 it sets later is
+  // its own, validated on the next blur.
+  it.each([
+    ["passes no onChange", () => ({})],
+    [
+      "takes only numbers from onValueChange",
+      (set: (amount: string) => void) => ({
+        onValueChange: (v: BigNumber | null) => v && set(v.toString()),
+      }),
+    ],
+  ])(
+    "doesn't take a later 0 as the answer to blur's report from a parent that %s",
+    (_, wiring) => {
+      const Unanswering = () => {
+        const [amount, setAmount] = React.useState("12");
+        return (
+          <>
+            <Field minValue="1" value={amount} {...wiring(setAmount)} />
+            <button onClick={() => setAmount("0")}>Set 0</button>
+          </>
+        );
+      };
+      render(<Unanswering />);
+      const input = screen.getByRole("spinbutton");
+      fireEvent.change(input, { target: { value: "-" } });
+      fireEvent.blur(input);
+
+      fireEvent.click(screen.getByRole("button", { name: "Set 0" }));
+
+      expect(input).toHaveProperty("value", "0");
+      expect(input.getAttribute("aria-invalid")).toBe("false");
+    },
+  );
+
+  it("still takes a later 0 as the answer to blur's report after a paste the field rejects", () => {
+    const IgnoresZero = () => {
+      const [amount, setAmount] = React.useState("12");
+      return (
+        <>
+          <Field
+            minValue="1"
+            value={amount}
+            onChange={(v) => !v.isZero() && setAmount(v.toString())}
+          />
+          <button onClick={() => setAmount("0")}>Set 0</button>
+        </>
+      );
+    };
+    render(<IgnoresZero />);
+    const input = screen.getByRole("spinbutton");
+    fireEvent.change(input, { target: { value: "-" } });
+    fireEvent.blur(input);
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "1e5" } });
+    expect(input).toHaveProperty("value", "");
+
+    fireEvent.click(screen.getByRole("button", { name: "Set 0" }));
+
+    expect(input).toHaveProperty("value", "0");
+    expect(input.getAttribute("aria-invalid")).toBe("true");
   });
 
   // A parent at 0 keeps 0 when it passes the report back, so its value doesn't change.
@@ -1127,6 +1511,66 @@ describe("useBigNumberField errors thrown by change handlers", () => {
     expect(uncaught).toContainEqual(
       expect.objectContaining({ message: "app bug" }),
     );
+  });
+
+  it.each([
+    [
+      "ArrowUp",
+      (input: HTMLElement) => fireEvent.keyDown(input, { key: "ArrowUp" }),
+    ],
+    [
+      "ArrowDown",
+      (input: HTMLElement) => fireEvent.keyDown(input, { key: "ArrowDown" }),
+    ],
+    ["Home", (input: HTMLElement) => fireEvent.keyDown(input, { key: "Home" })],
+    ["End", (input: HTMLElement) => fireEvent.keyDown(input, { key: "End" })],
+    [
+      "the wheel",
+      (input: HTMLElement) => {
+        input.focus();
+        fireEvent.wheel(input, { deltaY: 1 });
+      },
+    ],
+  ])(
+    "rejects the number %s sets when onChange throws for it, as typing does",
+    (_, step) => {
+      const onValueChange = vi.fn();
+      render(
+        <Field
+          defaultValue="5"
+          minValue="0"
+          maxValue="10"
+          onChange={appBug}
+          onValueChange={onValueChange}
+        />,
+      );
+      const input = screen.getByRole("spinbutton");
+
+      const uncaught = uncaughtDuring(() => step(input));
+
+      expect(uncaught).toContainEqual(
+        expect.objectContaining({ message: "app bug" }),
+      );
+      expect(input).toHaveProperty("value", "5");
+      expect(input.getAttribute("aria-valuenow")).toBe("5");
+      expect(onValueChange).not.toHaveBeenCalled();
+      fireEvent.blur(input);
+      expect(input).toHaveProperty("value", "5");
+    },
+  );
+
+  it("takes a stepped number whose onValueChange throws, and lets the error reach the app", () => {
+    render(<Field defaultValue="5" onValueChange={appBug} />);
+    const input = screen.getByRole("spinbutton");
+
+    const uncaught = uncaughtDuring(() =>
+      fireEvent.keyDown(input, { key: "ArrowUp" }),
+    );
+
+    expect(uncaught).toContainEqual(
+      expect.objectContaining({ message: "app bug" }),
+    );
+    expect(input).toHaveProperty("value", "6");
   });
 
   it("logs an onChange error from the report of a blur that empties the text, which still validates", () => {
