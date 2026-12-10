@@ -113,7 +113,7 @@ const DropdownContainer: React.FC<IDropdownContainer> = ({
           selectionBehavior="toggle"
           disallowEmptySelection
           className={clsx(
-            "scrollbar box-border max-h-87.5 min-w-59.5",
+            "scrollbar-styled box-border max-h-87.5 min-w-59.5 overflow-x-auto overflow-y-scroll",
             "grid auto-cols-auto grid-flow-row-dense auto-rows-auto gap-x-0.25 gap-y-0.5 py-4",
             "relative",
           )}
