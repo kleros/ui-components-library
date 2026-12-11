@@ -113,7 +113,7 @@ const DropdownContainer: React.FC<IDropdownContainer> = ({
           selectionBehavior="toggle"
           disallowEmptySelection
           className={clsx(
-            "scrollbar box-border max-h-87.5 min-w-59.5",
+            "scrollbar-styled box-border max-h-87.5 min-w-59.5 overflow-x-auto overflow-y-scroll",
             "grid auto-cols-auto grid-flow-row-dense auto-rows-auto gap-x-0.25 gap-y-0.5 py-4",
             "relative",
           )}
@@ -147,8 +147,10 @@ const DropdownContainer: React.FC<IDropdownContainer> = ({
                     "selected:bg-klerosUIComponentsMediumBlue hover:bg-klerosUIComponentsMediumBlue",
                     // This adds border between columns
                     level !== 1 && [
-                      "before:bg-klerosUIComponentsStroke before:absolute before:w-0.25",
+                      "before:absolute before:w-0.25",
                       "before:top-0 before:bottom-0 before:left-[calc(var(--tree-item-level))_*_239px]",
+                      // Draws the line and extends it 10000px past the visible list, which clips it.
+                      "before:[border-image:linear-gradient(var(--klerosUIComponentsStroke)_0_0)_0_fill/0/10000px_0]",
                     ],
                   )
                 }
