@@ -59,11 +59,12 @@ function DatePicker({
           <DisplayButton />
           <FieldError className="text-klerosUIComponentsError mt-1 text-sm" />
 
+          {/* w-83 is the w-82.5 calendar plus the 1px borders, so the calendar fits without scrolling sideways. */}
           <Popover
             className={clsx(
-              "bg-klerosUIComponentsWhiteBackground shadow-default rounded-base overflow-scroll",
-              "border-klerosUIComponentsStroke ease-ease scrollbar border transition",
-              time ? "w-82.5 lg:w-112.5" : "w-82.5",
+              "bg-klerosUIComponentsWhiteBackground shadow-default rounded-base overflow-x-hidden overflow-y-auto",
+              "border-klerosUIComponentsStroke ease-ease scrollbar-styled border transition",
+              time ? "w-83 lg:w-112.5" : "w-83",
               popoverClassName,
             )}
           >
