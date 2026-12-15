@@ -59,19 +59,23 @@ function DatePicker({
           <DisplayButton />
           <FieldError className="text-klerosUIComponentsError mt-1 text-sm" />
 
-          {/* w-83 is the w-82.5 calendar plus the 1px borders, so the calendar fits without scrolling sideways. */}
+          {/* The calendar and time control narrow to fit, so the popover scrolls only past their minimum width. */}
           <Popover
             className={clsx(
-              "bg-klerosUIComponentsWhiteBackground shadow-default rounded-base overflow-x-hidden overflow-y-auto",
+              "bg-klerosUIComponentsWhiteBackground shadow-default rounded-base overflow-auto",
               "border-klerosUIComponentsStroke ease-ease scrollbar-styled border transition",
-              time ? "w-83 lg:w-112.5" : "w-83",
+              time ? "w-82.5 lg:w-112.5" : "w-82.5",
               popoverClassName,
             )}
           >
-            <Dialog className="flex size-full flex-wrap">
-              <div
-                className={clsx("flex", time ? "w-82.5 lg:w-112.5" : "w-82.5")}
-              >
+            {/* The time control's padding queries this element; its intrinsic width sizes an auto-width popover. */}
+            <Dialog
+              className={clsx(
+                "@container flex size-full flex-wrap [contain-intrinsic-inline-size:20.5rem]",
+                time && "lg:[contain-intrinsic-inline-size:28rem]",
+              )}
+            >
+              <div className="flex w-full">
                 <Calendar />
                 {time && <TimeControl {...{ minValue }} />}
               </div>

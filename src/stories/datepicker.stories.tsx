@@ -69,12 +69,8 @@ const lastValue = (onChange: unknown) => {
 const expectNoEmptyScrollbars = async (dialog: HTMLElement) => {
   const popover = dialog.closest('[data-trigger="DatePicker"]') as HTMLElement;
   const style = getComputedStyle(popover);
-  const betweenBorders =
-    popover.offsetWidth -
-    parseFloat(style.borderLeftWidth) -
-    parseFloat(style.borderRightWidth);
-  await expect(popover.scrollWidth).toBeLessThanOrEqual(betweenBorders);
-  await expect(style.overflowX).toBe("hidden");
+  await expect(popover.scrollWidth).toBeLessThanOrEqual(popover.clientWidth);
+  await expect(style.overflowX).toBe("auto");
   await expect(style.overflowY).toBe("auto");
 };
 

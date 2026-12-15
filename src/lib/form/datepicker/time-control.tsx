@@ -21,6 +21,7 @@ const TimeControl: React.FC<ITimeControl> = ({ minValue }) => {
           Time
         </h2>
       </header>
+      {/* 16px beside a scrollbar; 20/22px fits wide fonts and keeps the minutes on 320px screens; 24px from 352px. */}
       <div
         role="group"
         className="flex grow flex-col"
@@ -29,7 +30,7 @@ const TimeControl: React.FC<ITimeControl> = ({ minValue }) => {
         <div
           className={clsx(
             "h-16 w-full grow",
-            "flex items-center justify-between px-6",
+            "flex items-center justify-between px-4 @min-[20.5rem]:ps-5 @min-[20.5rem]:pe-5.5 @min-[22rem]:px-6",
           )}
         >
           <ArrowButton arrowType="hour-increment" {...{ minValue }} />
@@ -38,7 +39,7 @@ const TimeControl: React.FC<ITimeControl> = ({ minValue }) => {
         <DateInput
           className={clsx(
             "bg-klerosUIComponentsMediumBlue h-16 w-full",
-            "flex items-center justify-between px-6",
+            "flex items-center justify-between px-4 @min-[20.5rem]:ps-5 @min-[20.5rem]:pe-5.5 @min-[22rem]:px-6",
           )}
         >
           {({ type, ...segmentProps }) => (
@@ -64,7 +65,7 @@ const TimeControl: React.FC<ITimeControl> = ({ minValue }) => {
         <div
           className={clsx(
             "h-16 w-full grow",
-            "flex items-center justify-between px-6",
+            "flex items-center justify-between px-4 @min-[20.5rem]:ps-5 @min-[20.5rem]:pe-5.5 @min-[22rem]:px-6",
           )}
         >
           <ArrowButton arrowType="hour-decrement" {...{ minValue }} />
