@@ -1,6 +1,6 @@
 import React from "react";
 import { render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { userEvent } from "@vitest/browser/context";
 
 import FileViewer from "../lib/file-viewer";
@@ -92,4 +92,45 @@ test("a link in the app's own noRenderer component is not caught, unlike one in 
 
   await userEvent.click(await findLink("out"));
   expect(onExternalLink.mock.calls).toEqual([[OUTSIDE]]);
+});
+
+describe.each([true, false])("with onExternalLink: %s", (hasHandler) => {
+  const onExternalLink = vi.fn();
+  const handler = hasHandler ? { onExternalLink } : {};
+  const renderLink = (href: string) =>
+    render(
+      <FileViewer
+        url={`data:text/plain,${encodeURIComponent(`[link](${href})`)}`}
+        {...handler}
+      />,
+    );
+
+  beforeEach(() => {
+    onExternalLink.mockClear();
+  });
+
+  test.each(["tel:+15550100", "sms:+15550100", "javascript:alert(1)"])(
+    "a %s Markdown link, whose address is removed, is left alone",
+    async (href) => {
+      renderLink(href);
+
+      await userEvent.click(await screen.findByText("link", {}, LOAD));
+
+      expect(onExternalLink).not.toHaveBeenCalled();
+      expect(leftToBrowser).toEqual([{ target: "", rel: "" }]);
+    },
+  );
+
+  test("a Markdown link written with an empty address is caught as the page it resolves to", async () => {
+    renderLink("");
+
+    await userEvent.click(await screen.findByText("link", {}, LOAD));
+
+    expect(onExternalLink.mock.calls).toEqual(
+      hasHandler ? [[window.location.href]] : [],
+    );
+    expect(leftToBrowser).toEqual(
+      hasHandler ? [] : [{ target: "_blank", rel: "noopener noreferrer" }],
+    );
+  });
 });

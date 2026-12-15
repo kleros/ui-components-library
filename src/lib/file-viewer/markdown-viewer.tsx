@@ -1,11 +1,20 @@
 import React from "react";
 import { type DocRenderer } from "@cyntler/react-doc-viewer";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, {
+  defaultUrlTransform,
+  type UrlTransform,
+} from "react-markdown";
 
 const decodeBase64Utf8 = (base64: string): string => {
   const binary = atob(base64);
   const bytes = Uint8Array.from(binary, (char) => char.codePointAt(0) ?? 0);
   return new TextDecoder("utf-8").decode(bytes);
+};
+
+const removeUnsafeUrl: UrlTransform = (url, _attribute, node) => {
+  const safeUrl = defaultUrlTransform(url);
+  if (safeUrl !== url) node.properties.dataUrlRemoved = "";
+  return safeUrl;
 };
 
 const MarkdownDocRenderer: DocRenderer = ({
@@ -43,7 +52,7 @@ const MarkdownDocRenderer: DocRenderer = ({
       id="md-renderer"
       className="text-klerosUIComponentsPrimaryText [&_code]:text-klerosUIComponentsSecondaryText p-4 [&_a]:text-base"
     >
-      <ReactMarkdown>{text}</ReactMarkdown>
+      <ReactMarkdown urlTransform={removeUnsafeUrl}>{text}</ReactMarkdown>
     </div>
   );
 };

@@ -111,7 +111,7 @@ const isSafeUrl = (
 const findExternalLink = (target: EventTarget) => {
   if (!(target instanceof Element)) return null;
   const link = target.closest<HTMLAnchorElement>(
-    ".annotationLayer a, #md-renderer a",
+    ".annotationLayer a, #md-renderer a:not([data-url-removed])",
   );
   if (!link || link.getAttribute("href")?.startsWith("#")) return null;
   return ["http:", "https:"].includes(link.protocol) ? link : null;
