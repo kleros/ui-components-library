@@ -72,6 +72,22 @@ test.each(["Control", "Shift", "Meta"] as const)(
   },
 );
 
+test("the click is already cancelled when onExternalLink runs, so a handler that throws cannot let it through", async () => {
+  let click: MouseEvent | undefined;
+  window.addEventListener("click", (event) => (click = event), {
+    capture: true,
+    once: true,
+  });
+  const onExternalLink = vi.fn(() => click?.defaultPrevented);
+  render(<FileViewer url={MARKDOWN} onExternalLink={onExternalLink} />);
+
+  await userEvent.click(await findLink("out"));
+
+  expect(onExternalLink.mock.results).toEqual([
+    { type: "return", value: true },
+  ]);
+});
+
 test("a link in the app's own noRenderer component is not caught, unlike one in a file", async () => {
   const onExternalLink = vi.fn();
   const AppMessage = () => <a href={OUTSIDE}>app link</a>;
@@ -120,6 +136,15 @@ describe.each([true, false])("with onExternalLink: %s", (hasHandler) => {
       expect(leftToBrowser).toEqual([{ target: "", rel: "" }]);
     },
   );
+
+  test("a mailto: link is left alone", async () => {
+    renderLink("mailto:someone@example.com");
+
+    await userEvent.click(await findLink("link"));
+
+    expect(onExternalLink).not.toHaveBeenCalled();
+    expect(leftToBrowser).toEqual([{ target: "", rel: "" }]);
+  });
 
   test("a Markdown link written with an empty address is caught as the page it resolves to", async () => {
     renderLink("");

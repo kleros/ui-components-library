@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { Page } from "playwright";
+import type { Page, Route } from "playwright";
 import type {} from "@vitest/browser/providers/playwright";
 import { defineConfig } from "vitest/config";
 import type { BrowserCommand } from "vitest/node";
@@ -30,10 +30,12 @@ const browserDeps = {
 
 const openTabsFromLink: BrowserCommand<
   [href: string, how: "click" | "Enter"]
-> = async ({ context, iframe }, href, how) => {
+> = async ({ context, iframe, page }, href, how) => {
   const link = iframe.locator(`a[href="${href}"]`);
   const tabs: Page[] = [];
   const recordTab = (tab: Page) => tabs.push(tab);
+  const keepTestPage = (route: Route) => route.fulfill({ status: 204 });
+  await page.route(href, keepTestPage);
   await context.route(href, (route) =>
     route.fulfill({ contentType: "text/html", body: "outside" }),
   );
@@ -57,6 +59,7 @@ const openTabsFromLink: BrowserCommand<
   } finally {
     context.off("page", recordTab);
     await Promise.all(tabs.map((tab) => tab.close()));
+    await page.unroute(href);
     await context.unroute(href);
   }
 };
