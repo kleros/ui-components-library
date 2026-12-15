@@ -33,6 +33,18 @@ interface FileViewerProps {
    * fallback "open in new tab" link.
    */
   allowedDataMimes?: readonly string[];
+  /**
+   * Called with the absolute address when the user activates an http or https
+   * link inside a PDF or Markdown file, by click, middle click or Enter. The
+   * link then opens nothing, so the app decides what happens, such as showing a
+   * warning first. The file's author chooses the address: treat it as
+   * untrusted.
+   *
+   * When absent, the link opens in a new tab with `noopener` and `noreferrer`.
+   *
+   * Links within the document, such as `#section`, never call it.
+   */
+  onExternalLink?: (url: string) => void;
 }
 
 const SAFE_URL_SCHEMES = new Set(["http:", "https:", "blob:", "data:"]);
@@ -94,6 +106,15 @@ const isSafeUrl = (
     if (UNSAFE_DATA_MIMES.has(mime)) return false;
   }
   return true;
+};
+
+const findExternalLink = (target: EventTarget) => {
+  if (!(target instanceof Element)) return null;
+  const link = target.closest<HTMLAnchorElement>(
+    ".annotationLayer a, #md-renderer a:not([data-url-removed])",
+  );
+  if (!link || link.getAttribute("href")?.startsWith("#")) return null;
+  return ["http:", "https:"].includes(link.protocol) ? link : null;
 };
 
 const defaultConfig: IConfig = {
@@ -169,6 +190,7 @@ function FileViewer({
   config,
   className,
   allowedDataMimes,
+  onExternalLink,
 }: Readonly<FileViewerProps>) {
   const allowedDataMimesSet = useMemo(
     () => new Set((allowedDataMimes ?? []).map((m) => m.toLowerCase())),
@@ -196,8 +218,24 @@ function FileViewer({
     [config],
   );
 
+  const handleLinkActivation = (event: React.MouseEvent) => {
+    const link = findExternalLink(event.target);
+    if (!link) return;
+    if (onExternalLink) {
+      event.preventDefault();
+      onExternalLink(link.href);
+      return;
+    }
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+  };
+
   return (
     <div
+      onClickCapture={handleLinkActivation}
+      onAuxClickCapture={(event) => {
+        if (event.button === 1) handleLinkActivation(event);
+      }}
       className={cn(
         "bg-klerosUIComponentsWhiteBackground shadow-default",
         "rounded-base scrollbar-styled max-h-[80vh] overflow-auto",

@@ -2,7 +2,10 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import type { Page, Route } from "playwright";
+import type {} from "@vitest/browser/providers/playwright";
 import { defineConfig } from "vitest/config";
+import type { BrowserCommand } from "vitest/node";
 import { storybookTest } from "@storybook/experimental-addon-test/vitest-plugin";
 
 const dirname =
@@ -23,6 +26,42 @@ const browserDeps = {
     "@testing-library/react",
     "axe-core",
   ],
+};
+
+const openTabsFromLink: BrowserCommand<
+  [href: string, how: "click" | "Enter"]
+> = async ({ context, iframe, page }, href, how) => {
+  const link = iframe.locator(`a[href="${href}"]`);
+  const tabs: Page[] = [];
+  const recordTab = (tab: Page) => tabs.push(tab);
+  const keepTestPage = (route: Route) => route.fulfill({ status: 204 });
+  await page.route(href, keepTestPage);
+  await context.route(href, (route) =>
+    route.fulfill({ contentType: "text/html", body: "outside" }),
+  );
+  context.on("page", recordTab);
+  try {
+    await Promise.all([
+      context.waitForEvent("page", { timeout: 5000 }),
+      how === "click" ? link.click() : link.press("Enter"),
+    ]);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    return await Promise.all(
+      tabs.map(async (tab) => {
+        await tab.waitForLoadState();
+        return tab.evaluate(() => ({
+          url: window.location.href,
+          hasOpener: window.opener !== null,
+          referrer: document.referrer,
+        }));
+      }),
+    );
+  } finally {
+    context.off("page", recordTab);
+    await Promise.all(tabs.map((tab) => tab.close()));
+    await page.unroute(href);
+    await context.unroute(href);
+  }
 };
 
 // Vitest projects. Each project is self-contained so other projects (e.g. a
@@ -67,6 +106,7 @@ export default defineConfig({
             headless: true,
             provider: "playwright",
             instances: [{ browser: "chromium" }],
+            commands: { openTabsFromLink },
           },
           setupFiles: ["./src/test/setup.ts", "./src/native/setup.ts"],
           // Runs after the other projects instead of beside them.
