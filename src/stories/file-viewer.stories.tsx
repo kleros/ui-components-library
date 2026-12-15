@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { expect, userEvent, waitFor, within } from "@storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "@storybook/test";
 import React, { useState } from "react";
 
 import { IPreviewArgs } from "./utils";
@@ -720,6 +720,27 @@ export const MaliciousMarkdownFile: Story = {
     for (const href of hrefs)
       await expect(href).not.toMatch(/^\s*javascript:/i);
     await new Promise((resolve) => setTimeout(resolve, 300));
+    await expectOnlyLocalRequests();
+  },
+};
+
+export const ExternalLinkHandler: Story = {
+  args: {
+    themeUI: "light",
+    backgroundUI: "light",
+    className: "w-[800px]",
+    url: "data:text/plain,Read [the source](https://example.com/).",
+    onExternalLink: fn(),
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      await canvas.findByRole("link", { name: "the source" }, LOAD),
+    );
+    await expect(args.onExternalLink).toHaveBeenCalledOnce();
+    await expect(args.onExternalLink).toHaveBeenCalledWith(
+      "https://example.com/",
+    );
     await expectOnlyLocalRequests();
   },
 };
