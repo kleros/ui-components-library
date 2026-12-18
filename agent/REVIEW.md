@@ -45,12 +45,17 @@ Fix: what each message names.
 
 Fix: move the value into the theme file. `npx -p @kleros/ui-components-library kleros-ui theme` writes one.
 
-## 4. New components are registered with intent words
-- Each new folder under `src/components/` has an entry in `kleros-ui.json` `components`, with `"intent"` words that
-  someone would search for.
-- A piece shown in two or more places is one named component, not copied markup.
+## 4. New components are needed and registered
+- Each new folder under `src/components/` is missing or repeated, as `agent/AGENTS.md` (Workflow, step 2) says: it has
+  state, an effect, a ref, keyboard or focus handling, ARIA wiring, a react-aria overlay or an SVG of its own, or the same
+  parts and elements are rendered from two or more files. One rendered once that only arranges parts, a wrapper that
+  only passes props to one part, or one part with fixed classes is not a component.
+- Each new folder has an entry in `kleros-ui.json` `components`, with `"intent"` words that someone would search for.
+- The same parts and elements rendered from two or more files are one named component, not copied markup.
 
-Fix: `npx -p @kleros/ui-components-library kleros-ui new <Name> --kind ui|data|form --intent "words"`, or fill the entry's `intent` array.
+Fix: move a component that is not needed back into the file that renders it. Otherwise
+`npx -p @kleros/ui-components-library kleros-ui new <Name> --kind ui|data|form --intent "words"`, or fill the entry's
+`intent` array.
 
 ## 5. No raw controls
 - New code uses the library's parts, not `<button>`, `<input>`, `<select>`, `<textarea>`, `<dialog>`, `<progress>`,

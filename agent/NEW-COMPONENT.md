@@ -1,4 +1,7 @@
-# Adding a component the library doesn't have
+# Adding a component
+
+Only for a piece that is missing or repeated, as `agent/AGENTS.md` (Workflow, step 2) says. A piece used once that only
+lays out parts stays in the file that renders it.
 
 1. `npx -p @kleros/ui-components-library kleros-ui new <Name> --kind ui|data|form --intent "search words, comma-separated"`
    (PascalCase). It writes `src/components/<Name>/` and the component's entry in `kleros-ui.json`. A part that only
