@@ -81,7 +81,20 @@ export interface WizardStep {
    * without `value`) comes back empty while your state still holds the amount.
    */
   content: React.ReactNode;
-  /** Runs on Next, and on Submit for the last step. Return false to stay on the step, and show the errors yourself (core fields take `variant="error"` and `message`). Catch your own errors in it (a failed lookup, say), show them and return false: a throw also stays on the step, with no message for the user. */
+  /**
+   * Runs on Next, and on Submit for the last step. Return false to stay on the step, and show the errors yourself.
+   * On a core `TextField`, `TextArea` or `NumberField`, pass `isInvalid` and `validationBehavior="aria"` with
+   * `variant="error"` and `message`. `isInvalid` makes the message the field's description and sets `aria-invalid`:
+   * without it, a message that appears after the field mounted is not read with the field. `"aria"` keeps `isInvalid`
+   * from holding the form: under the default native validation it marks the input invalid to the browser, so Next does
+   * nothing (and `validate` does not run again) until you clear it. A field in `"aria"` mode no longer holds Next with
+   * `isRequired`, so check that in `validate` too.
+   * Catch your own errors in it (a failed lookup, say), show them and return false: a throw also stays on the step,
+   * with no message for the user.
+   * @example
+   * <TextField label="Title" value={draft.title} onChange={setTitle} isInvalid={!!errors.title}
+   *   validationBehavior="aria" variant={errors.title ? "error" : undefined} message={errors.title} />
+   */
   validate?: () => boolean | Promise<boolean>;
 }
 

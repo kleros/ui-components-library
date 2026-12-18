@@ -49,6 +49,9 @@ const DealWizard = ({ strict = false, ...props }: DealWizardProps) => {
           className="w-full"
           value={draft.title}
           onChange={set("title")}
+          // As the validate docs say: isInvalid with "aria" validation.
+          isInvalid={titleError !== ""}
+          validationBehavior="aria"
           variant={titleError ? "error" : undefined}
           message={titleError || undefined}
         />
@@ -240,19 +243,13 @@ export const ValidationHoldsNext: Story = {
       await auditA11y(context, "title error");
     });
 
-    await step(
-      "library defect: the error shown this way is not tied to the field",
-      async () => {
-        // The shell's docs say to show a step's errors with the core field's
-        // variant="error" and message. A message that appears after the
-        // TextField mounted is not its description, and the field is not
-        // marked invalid. When this is fixed, these two lines fail: assert
-        // the description and aria-invalid instead.
-        const title = canvas.getByRole("textbox", { name: "Title" });
-        await expect(title).not.toHaveAccessibleDescription("Enter a title.");
-        await expect(title).not.toHaveAttribute("aria-invalid");
-      },
-    );
+    await step("the error is the field's description", async () => {
+      // isInvalid ties the message that appeared on Next to the field;
+      // validationBehavior="aria" keeps it from holding the next Next.
+      const title = canvas.getByRole("textbox", { name: "Title" });
+      await expect(title).toHaveAccessibleDescription("Enter a title.");
+      await expect(title).toHaveAttribute("aria-invalid", "true");
+    });
 
     await step("once it passes, Next moves on", async () => {
       await userEvent.type(
