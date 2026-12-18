@@ -69,6 +69,14 @@ const config: StorybookConfig = {
             find: /^@kleros\/ui-components-library$/,
             replacement: path.join(dirname, "../src/lib/index.ts"),
           },
+          // src/lib/index.ts imports the library's stylesheet. Loaded beside preview.css, that is a second Tailwind
+          // build without the kit, and its rules come later: a library class then beats a kit class that sets the same
+          // property (the Spinner's blue arc, KeyValueList's columns). Here that import gets preview.css, so Storybook
+          // has one build. Only the stylesheet import of the library's entry has this exact path.
+          {
+            find: /^\.\.\/styles\/global\.css$/,
+            replacement: path.join(dirname, "preview.css"),
+          },
         ],
       },
     }),
