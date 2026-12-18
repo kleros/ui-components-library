@@ -210,9 +210,9 @@ export interface TokenAmountProps extends FormatAmountOptions {
 
 /**
  * Displays a token amount held in base units. By default the fraction is cut at 4 digits, never rounded up, and its
- * trailing zeros are dropped; `minFractionDigits` keeps them, `rounding="halfExpand"` rounds, and `formatOptions` sets the
- * separators, as on the core `BigNumberField`. A non-zero amount that rounds to zero shows as `<0.0001`, not `0`, with
- * the same decimal separator (`<0,0001`).
+ * trailing zeros are dropped; `minFractionDigits` keeps them, `rounding="halfExpand"` rounds, and `formatOptions`
+ * sets the separators, as on the core `BigNumberField`. A non-zero amount that rounds to zero shows as `<0.0001`, not
+ * `0`, with the same decimal separator (`<0,0001`).
  * @example
  * <TokenAmount value={stakeWei} symbol="PNK" />
  * <TokenAmount value={feeWei} symbol="xDAI" minFractionDigits={2} maxFractionDigits={2} /> // 6.00 xDAI
