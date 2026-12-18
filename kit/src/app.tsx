@@ -12,13 +12,15 @@ export interface ExternalLinkProps extends React.AnchorHTMLAttributes<HTMLAnchor
 
 /**
  * Link that opens in a new tab with `rel="noopener noreferrer"` and a trailing arrow icon (`arrow={false}` hides it).
- * The arrow is an inline SVG in the link's colour (a text glyph turned into a colour emoji with some fonts), hidden
- * from screen readers, so the link's name is its text alone. `target` and `rel` can be overridden through props.
+ * Underlined at rest, so in running text it is told apart by more than its colour (in the dark theme PrimaryBlue is
+ * close to the text colour). The arrow is an inline SVG in the link's colour (a text glyph turned into a colour emoji
+ * with some fonts), hidden from screen readers, so the link's name is its text alone. `target` and `rel` can be
+ * overridden through props.
  * @example <ExternalLink href="https://docs.kleros.io">Docs</ExternalLink>
  */
 export function ExternalLink({ href, children, arrow = true, className, ...props }: Readonly<ExternalLinkProps>) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={cn("text-klerosUIComponentsPrimaryBlue hover:underline", className)} {...props}>
+    <a href={href} target="_blank" rel="noopener noreferrer" className={cn("text-klerosUIComponentsPrimaryBlue underline", className)} {...props}>
       {children}
       {arrow && (
         <svg

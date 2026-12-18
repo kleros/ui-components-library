@@ -5,21 +5,10 @@ import { expect, within } from "@storybook/test";
 import { IPreviewArgs } from "../utils";
 
 import { ExternalLink } from "../../../kit/src/app";
-import { type A11yException, a11yExceptions } from "../a11y";
+import { a11yExceptions } from "../a11y";
 import { PRIMARY_BLUE_TEXT_LIGHT } from "../a11y-defects";
 
 const DOCS = "https://docs.kleros.io";
-
-/** No a11y-defects.ts constant covers it: the kit's own defect, seen in one story. */
-const LINK_IN_TEXT_BY_COLOUR_DARK = {
-  rule: "link-in-text-block",
-  selector: "p a.text-klerosUIComponentsPrimaryBlue",
-  reason:
-    "Kit defect: ExternalLink has no underline at rest, and in the dark theme PrimaryBlue #6cc5ff is 1.6:1 against " +
-    "PrimaryText #daf0ff, so in running text the link is told apart by colour alone.",
-  source: "kit/src/app.tsx:21",
-  themes: ["dark"],
-} satisfies A11yException;
 
 /** The preview's own args, which the link would spread onto its `a` as unknown attributes. */
 const withoutPreviewArgs = <T extends object>({
@@ -70,6 +59,8 @@ export const Default: Story = {
       getComputedStyle(link).color,
     );
     await expect(link).toHaveTextContent(/^Kleros docs$/);
+    // underlined at rest, not only on hover
+    await expect(getComputedStyle(link).textDecorationLine).toBe("underline");
   },
 };
 
@@ -85,9 +76,8 @@ export const WithoutArrow: Story = {
   },
 };
 
-/** In running text: the link keeps the sentence's line. */
+/** In running text: the link keeps the sentence's line, told apart from it by an underline, not by colour alone. */
 export const InsideASentence: Story = {
-  parameters: a11yExceptions(LINK_IN_TEXT_BY_COLOUR_DARK),
   args: {
     ...Default.args,
   },
@@ -103,6 +93,10 @@ export const InsideASentence: Story = {
     await expect(sentence).toHaveTextContent(
       "Read the Kleros docs before you stake in a court.",
     );
+    // in the dark theme PrimaryBlue is 1.6:1 against PrimaryText, so the
+    // underline at rest is what sets the link apart from the sentence
+    await expect(getComputedStyle(sentence).textDecorationLine).toBe("none");
+    await expect(getComputedStyle(link).textDecorationLine).toBe("underline");
     // the arrow sits on the link's own line, no taller than the text
     const arrow = link.querySelector("svg") as SVGElement;
     const arrowBox = arrow.getBoundingClientRect();
