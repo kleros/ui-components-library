@@ -160,7 +160,8 @@ export function InfoCard({ children, variant = "info", className }: Readonly<Inf
         {/* The glyph tells the variants apart, so it is drawn in PrimaryText (3:1 or more on every fill, both modes). */}
         <path d={INFO_GLYPH[variant]} className="stroke-klerosUIComponentsPrimaryText" />
       </svg>
-      <div className="min-w-0 flex-1">
+      {/* break-words: an unbroken hash or address wraps inside the card instead of running past its border. */}
+      <div className="min-w-0 flex-1 break-words">
         <span className="sr-only">{`${INFO_WORD[variant]}: `}</span>
         {children}
       </div>

@@ -172,3 +172,39 @@ export const LongContent: Story = {
     await expect(content.scrollWidth).toBe(content.clientWidth);
   },
 };
+
+const TX_HASH = `0x${"3f9a2c7e".repeat(8)}`;
+
+/** A transaction hash has no space to wrap at: it breaks inside the card, here 300px wide. */
+export const UnbrokenContent: Story = {
+  decorators: [
+    (Story) => (
+      <div className="w-[300px]">
+        <Story />
+      </div>
+    ),
+  ],
+  args: {
+    ...Info.args,
+    variant: "warning",
+    children: `Transaction ${TX_HASH} is pending.`,
+  },
+  play: async ({ canvasElement }) => {
+    const note = await expectVariant(
+      canvasElement,
+      "warning",
+      `Transaction ${TX_HASH} is pending.`,
+    );
+    const noteBox = note.getBoundingClientRect();
+    await expect(noteBox.width).toBe(300);
+    const content = note.querySelector("svg")
+      ?.nextElementSibling as HTMLElement;
+    const contentBox = content.getBoundingClientRect();
+    // nothing runs past the border or out of the text column
+    await expect(note.scrollWidth).toBeLessThanOrEqual(note.clientWidth);
+    await expect(content.scrollWidth).toBeLessThanOrEqual(content.clientWidth);
+    await expect(noteBox.right - contentBox.right).toBe(17);
+    // the hash wraps onto several 20px lines
+    await expect(contentBox.height).toBeGreaterThanOrEqual(60);
+  },
+};
