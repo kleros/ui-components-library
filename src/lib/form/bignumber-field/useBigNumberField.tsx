@@ -10,25 +10,13 @@ import React, {
   useId,
 } from "react";
 import BigNumber from "bignumber.js";
+import {
+  DEFAULT_FORMAT,
+  formatBigNumber as formatNumber,
+  type FormatOptions,
+} from "./format";
 
-export interface FormatOptions {
-  /** String to prepend */
-  prefix?: string;
-  /** Decimal separator */
-  decimalSeparator?: string;
-  /** Grouping separator of the integer part */
-  groupSeparator?: string;
-  /** Primary grouping size of the integer part */
-  groupSize?: number;
-  /** Secondary grouping size of the integer part */
-  secondaryGroupSize?: number;
-  /** Grouping separator of the fraction part */
-  fractionGroupSeparator?: string;
-  /** Grouping size of the fraction part */
-  fractionGroupSize?: number;
-  /** String to append */
-  suffix?: string;
-}
+export type { FormatOptions };
 
 export interface BigNumberFieldProps {
   /** The current value (controlled). */
@@ -84,18 +72,6 @@ export interface BigNumberFieldProps {
   fieldErrorClassName?: string;
 }
 
-// Default format configuration
-const DEFAULT_FORMAT = {
-  prefix: "",
-  decimalSeparator: ".",
-  groupSeparator: ",",
-  groupSize: 3,
-  secondaryGroupSize: 0,
-  fractionGroupSeparator: " ",
-  fractionGroupSize: 0,
-  suffix: "",
-};
-
 /** Parses a value, returning null for text BigNumber reads as NaN, such as "". */
 const parseValue = (value: string | BigNumber): BigNumber | null => {
   const parsed = new BigNumber(value.toString());
@@ -130,12 +106,8 @@ export function useBigNumberField(props: BigNumberFieldProps) {
 
   // `decimals` fixes the fraction's length, so trailing zeros stay; without it the fraction is as short as it can be
   const formatBigNumber = useCallback(
-    (value: BigNumber, decimals?: number) => {
-      const format = { ...DEFAULT_FORMAT, ...formatOptions };
-      return decimals === undefined
-        ? value.toFormat(format)
-        : value.toFormat(decimals, format);
-    },
+    (value: BigNumber, decimals?: number) =>
+      formatNumber(value, { decimalPlaces: decimals, formatOptions }),
     [formatOptions],
   );
 
