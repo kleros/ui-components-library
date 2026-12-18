@@ -55,6 +55,8 @@ export function FormField({ label, htmlFor, help, error, children, className }: 
     });
   }
   // The classes of the core TextField/TextArea/NumberField/Searchbar label, less its mb-1: the gap-1 above gives the 4 px.
+  // The help and error take the core fields' message size and its 5 px under the control (mt-1.25 there, gap-1 and
+  // mt-px here), so the hints match in a form that mixes the two.
   return (
     <div className={cn("flex flex-col gap-1", className)}>
       <label id={labelId} htmlFor={htmlFor} className="text-klerosUIComponentsSecondaryText text-sm">
@@ -62,11 +64,11 @@ export function FormField({ label, htmlFor, help, error, children, className }: 
       </label>
       {control}
       {error ? (
-        <p id={messageId} role="alert" className="text-klerosUIComponentsError text-xs">
+        <p id={messageId} role="alert" className="text-klerosUIComponentsError mt-px text-sm">
           {error}
         </p>
       ) : (
-        help && <p id={messageId} className="text-klerosUIComponentsSecondaryText text-xs">{help}</p>
+        help && <p id={messageId} className="text-klerosUIComponentsSecondaryText mt-px text-sm">{help}</p>
       )}
     </div>
   );

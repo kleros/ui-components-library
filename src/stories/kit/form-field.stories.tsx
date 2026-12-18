@@ -91,8 +91,8 @@ export const WithHelp: Story = {
     await expect(select).toHaveAccessibleDescription(HELP);
     const help = canvas.getByText(HELP);
     await expect(help).toBeVisible();
-    // the help is under the control, 4 px below it
-    await expect(gapBetween(select, help)).toBe(4);
+    // the help is under the control, 5 px below it, as a core field's message
+    await expect(gapBetween(select, help)).toBe(5);
     await expect(select).not.toHaveAttribute("aria-invalid");
     await expect(canvas.queryByRole("alert")).toBeNull();
   },
@@ -119,46 +119,87 @@ export const WithError: Story = {
     await expect(select).toHaveAttribute("aria-invalid", "true");
     await expect(select).toHaveAccessibleDescription(ERROR);
     await expect(canvas.getByRole("alert")).toHaveTextContent(ERROR);
-    await expect(gapBetween(select, canvas.getByRole("alert"))).toBe(4);
+    await expect(gapBetween(select, canvas.getByRole("alert"))).toBe(5);
     await expect(canvas.queryByText(HELP)).toBeNull();
   },
 };
 
-/** One form, one label style: FormField's label matches the core TextField's. */
+/** One form, one look: FormField's label, help and error match the core TextField's. */
 export const BesideTextField: Story = {
+  // the error pair
+  parameters: a11yExceptions(ERROR_TEXT_LIGHT),
   args: {
     ...LabelAndControl.args,
     ...courtField("court-beside"),
+    help: HELP,
   },
   render: (args) => (
     <div className="flex w-[278px] flex-col gap-4">
-      <TextField label="Case title" />
+      <TextField label="Case title" message="Shown in the case list." />
       <FormField {...args} />
+      <TextField
+        label="Case summary"
+        variant="error"
+        message="Write a summary."
+      />
+      <FormField
+        {...args}
+        {...courtField("court-beside-error")}
+        label="Appeal court"
+        error={ERROR}
+      />
     </div>
   ),
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, step }) => {
     const canvas = within(canvasElement);
     const input = canvas.getByRole("textbox", { name: "Case title" });
     const select = canvas.getByRole("combobox", { name: "Court" });
     const coreLabel = canvas.getByText("Case title", { selector: "label" });
     const label = courtLabel(canvasElement);
 
-    const core = getComputedStyle(coreLabel);
-    const own = getComputedStyle(label);
-    for (const property of [
-      "color",
-      "fontFamily",
-      "fontSize",
-      "fontWeight",
-      "lineHeight",
-    ] as const)
-      await expect(own[property]).toBe(core[property]);
+    /** The text properties two elements must share. */
+    const expectSameText = async (own: Element, core: Element) => {
+      const ownStyle = getComputedStyle(own);
+      const coreStyle = getComputedStyle(core);
+      for (const property of [
+        "color",
+        "fontFamily",
+        "fontSize",
+        "fontWeight",
+        "lineHeight",
+      ] as const)
+        await expect(ownStyle[property]).toBe(coreStyle[property]);
+    };
 
-    // the same 4 px between label and control, and the same left edge
-    await expect(gapBetween(coreLabel, input)).toBe(4);
-    await expect(gapBetween(label, select)).toBe(4);
-    await expect(label.getBoundingClientRect().left).toBe(
-      coreLabel.getBoundingClientRect().left,
-    );
+    await step("the label", async () => {
+      await expectSameText(label, coreLabel);
+      // the same 4 px between label and control, and the same left edge
+      await expect(gapBetween(coreLabel, input)).toBe(4);
+      await expect(gapBetween(label, select)).toBe(4);
+      await expect(label.getBoundingClientRect().left).toBe(
+        coreLabel.getBoundingClientRect().left,
+      );
+    });
+
+    await step("the help, under the control", async () => {
+      const coreHelp = canvas.getByText("Shown in the case list.");
+      const help = canvas.getByText(HELP);
+      await expectSameText(help, coreHelp);
+      await expect(gapBetween(select, help)).toBe(gapBetween(input, coreHelp));
+    });
+
+    await step("the error, under the control", async () => {
+      const coreInput = canvas.getByRole("textbox", { name: "Case summary" });
+      const coreError = canvas.getByText("Write a summary.");
+      const errorSelect = canvas.getByRole("combobox", {
+        name: "Appeal court",
+      });
+      const error = canvas.getByRole("alert");
+      await expect(error).toHaveTextContent(ERROR);
+      await expectSameText(error, coreError);
+      await expect(gapBetween(errorSelect, error)).toBe(
+        gapBetween(coreInput, coreError),
+      );
+    });
   },
 };
