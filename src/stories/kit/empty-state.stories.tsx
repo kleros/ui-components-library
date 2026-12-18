@@ -51,14 +51,14 @@ const centreX = (element: Element) => {
 };
 
 /** Asserts the block's padding and centring, and returns its children. */
-const expectBlock = async (title: HTMLElement) => {
+const expectBlock = async (title: HTMLElement, width = 500) => {
   const block = title.parentElement as HTMLElement;
   const style = getComputedStyle(block);
   await expect(style.paddingTop).toBe("48px");
   await expect(style.paddingBottom).toBe("48px");
   await expect(style.paddingLeft).toBe("24px");
   await expect(style.textAlign).toBe("center");
-  await expect(block.getBoundingClientRect().width).toBe(500);
+  await expect(block.getBoundingClientRect().width).toBe(width);
   const children = Array.from(block.children);
   for (const child of children)
     await expect(Math.abs(centreX(child) - centreX(block))).toBeLessThan(1);
@@ -217,6 +217,56 @@ export const WithIcon: Story = {
     await expect(iconBox.width).toBe(48);
     await expect(iconBox.height).toBe(48);
     await expectBelow(icon, title);
+    await expectBelow(title, description);
+  },
+};
+
+const TX_HASH = `0x${"3f9a2c7e".repeat(8)}`;
+
+/** Asserts `text` stays inside the block's padding and does not overflow its own box. */
+const expectInside = async (text: HTMLElement) => {
+  const block = (text.parentElement as HTMLElement).getBoundingClientRect();
+  const box = text.getBoundingClientRect();
+  await expect(box.left).toBeGreaterThanOrEqual(block.left + 24);
+  await expect(box.right).toBeLessThanOrEqual(block.right - 24);
+  await expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth);
+};
+
+/** A hash has no space to wrap at: it breaks inside the block, here 300px wide, in the title and the description. */
+export const UnbrokenText: Story = {
+  parameters: a11yExceptions(SECONDARY_TEXT_LIGHT),
+  decorators: [
+    (Story) => (
+      <div className="w-[300px]">
+        <Story />
+      </div>
+    ),
+  ],
+  args: {
+    ...TitleOnly.args,
+    title: `No disputes for ${TX_HASH}`,
+    description: `Transaction ${TX_HASH} created none.`,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const title = canvas.getByText(`No disputes for ${TX_HASH}`);
+    const description = canvas.getByText(
+      `Transaction ${TX_HASH} created none.`,
+    );
+    const block = title.parentElement as HTMLElement;
+    await expect(await expectBlock(title, 300)).toEqual([title, description]);
+    await expect(block.scrollWidth).toBeLessThanOrEqual(block.clientWidth);
+    await expectInside(title);
+    await expectInside(description);
+    // both wrap onto several lines
+    await expect(title.getBoundingClientRect().height).toBeGreaterThanOrEqual(
+      3 * parseFloat(getComputedStyle(title).lineHeight),
+    );
+    await expect(
+      description.getBoundingClientRect().height,
+    ).toBeGreaterThanOrEqual(
+      3 * parseFloat(getComputedStyle(description).lineHeight),
+    );
     await expectBelow(title, description);
   },
 };

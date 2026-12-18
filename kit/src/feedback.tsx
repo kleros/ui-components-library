@@ -81,8 +81,12 @@ export function EmptyState({ title, description, action, icon, className }: Read
   return (
     <div className={cn("flex flex-col items-center gap-2 px-6 py-12 text-center", className)}>
       {icon}
-      <p className="text-klerosUIComponentsPrimaryText text-lg font-semibold">{title}</p>
-      {description && <p className="text-klerosUIComponentsSecondaryText text-sm">{description}</p>}
+      {/* A centred item is as wide as its longest word: max-w-full caps it at the block, so break-words can wrap
+          an unbroken hash or address inside the block instead of spilling past both sides. */}
+      <p className="text-klerosUIComponentsPrimaryText max-w-full text-lg font-semibold break-words">{title}</p>
+      {description && (
+        <p className="text-klerosUIComponentsSecondaryText max-w-full text-sm break-words">{description}</p>
+      )}
       {isButtonAction(action) ? (
         <Button variant="secondary" small text={action.text} onPress={action.onPress} />
       ) : (
