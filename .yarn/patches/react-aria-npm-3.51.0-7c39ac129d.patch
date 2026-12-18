@@ -145,3 +145,90 @@ index 01643c2cac3682e1c55ca80957b23e6db197661c..54d0e815030de9bffd62b807376b988b
          }
      };
      let shadowRootsToWatch = new Set();
+diff --git a/dist/private/selection/ListKeyboardDelegate.cjs b/dist/private/selection/ListKeyboardDelegate.cjs
+index 56c6f7e..4b10f66 100644
+--- a/dist/private/selection/ListKeyboardDelegate.cjs
++++ b/dist/private/selection/ListKeyboardDelegate.cjs
+@@ -96,21 +96,9 @@ class $22ef0686d6af4fda$export$a05409b8bb224a5a {
+     // a reversed column layout and need to adjust appropriately
+     // TODO: still need to see how this works with virtualizer once there is handling for the reverse layout
+     // this felt like a simpler approach then changing getKeyAbove/Below to be purely spatial calculations
+-    isReversed(key) {
+-        let nextKey = this.getNextKey(key);
+-        let currentEl = (0, $b07dd3d1fedd87d6$exports.getItemElement)(this.ref, key);
+-        if (nextKey != null) {
+-            let nextEl = (0, $b07dd3d1fedd87d6$exports.getItemElement)(this.ref, nextKey);
+-            if (!currentEl || !nextEl) return false;
+-            return currentEl.getBoundingClientRect().top > nextEl.getBoundingClientRect().top;
+-        }
+-        let prevKey = this.getPreviousKey(key);
+-        if (prevKey != null) {
+-            let prevEl = (0, $b07dd3d1fedd87d6$exports.getItemElement)(this.ref, prevKey);
+-            if (!currentEl || !prevEl) return false;
+-            return prevEl.getBoundingClientRect().top > currentEl.getBoundingClientRect().top;
+-        }
+-        return false;
++    isReversed() {
++        let collectionEl = this.ref?.current;
++        return !!collectionEl && getComputedStyle(collectionEl).flexDirection === 'column-reverse';
+     }
+     getKeyBelow(key, options) {
+         if (this.layout === 'grid' && this.orientation === 'vertical') return this.findKey(key, (key)=>this.getNextKey(key, options), this.isSameRow);
+diff --git a/dist/private/selection/ListKeyboardDelegate.js b/dist/private/selection/ListKeyboardDelegate.js
+index 4efd0d7..961a307 100644
+--- a/dist/private/selection/ListKeyboardDelegate.js
++++ b/dist/private/selection/ListKeyboardDelegate.js
+@@ -62,21 +62,9 @@ class $abb04fbee71f000f$export$a05409b8bb224a5a {
+     // a reversed column layout and need to adjust appropriately
+     // TODO: still need to see how this works with virtualizer once there is handling for the reverse layout
+     // this felt like a simpler approach then changing getKeyAbove/Below to be purely spatial calculations
+-    isReversed(key) {
+-        let nextKey = this.getNextKey(key);
+-        let currentEl = (0, $8f207f199487227b$export$c3d8340acf92597f)(this.ref, key);
+-        if (nextKey != null) {
+-            let nextEl = (0, $8f207f199487227b$export$c3d8340acf92597f)(this.ref, nextKey);
+-            if (!currentEl || !nextEl) return false;
+-            return currentEl.getBoundingClientRect().top > nextEl.getBoundingClientRect().top;
+-        }
+-        let prevKey = this.getPreviousKey(key);
+-        if (prevKey != null) {
+-            let prevEl = (0, $8f207f199487227b$export$c3d8340acf92597f)(this.ref, prevKey);
+-            if (!currentEl || !prevEl) return false;
+-            return prevEl.getBoundingClientRect().top > currentEl.getBoundingClientRect().top;
+-        }
+-        return false;
++    isReversed() {
++        let collectionEl = this.ref?.current;
++        return !!collectionEl && getComputedStyle(collectionEl).flexDirection === 'column-reverse';
+     }
+     getKeyBelow(key, options) {
+         if (this.layout === 'grid' && this.orientation === 'vertical') return this.findKey(key, (key)=>this.getNextKey(key, options), this.isSameRow);
+diff --git a/dist/private/selection/ListKeyboardDelegate.mjs b/dist/private/selection/ListKeyboardDelegate.mjs
+index 563ee5b..73ebd8f 100644
+--- a/dist/private/selection/ListKeyboardDelegate.mjs
++++ b/dist/private/selection/ListKeyboardDelegate.mjs
+@@ -90,21 +90,9 @@ class $ae8f8d98b2b18f2f$export$a05409b8bb224a5a {
+     // a reversed column layout and need to adjust appropriately
+     // TODO: still need to see how this works with virtualizer once there is handling for the reverse layout
+     // this felt like a simpler approach then changing getKeyAbove/Below to be purely spatial calculations
+-    isReversed(key) {
+-        let nextKey = this.getNextKey(key);
+-        let currentEl = (0, $22bbea12c2567021$export$c3d8340acf92597f)(this.ref, key);
+-        if (nextKey != null) {
+-            let nextEl = (0, $22bbea12c2567021$export$c3d8340acf92597f)(this.ref, nextKey);
+-            if (!currentEl || !nextEl) return false;
+-            return currentEl.getBoundingClientRect().top > nextEl.getBoundingClientRect().top;
+-        }
+-        let prevKey = this.getPreviousKey(key);
+-        if (prevKey != null) {
+-            let prevEl = (0, $22bbea12c2567021$export$c3d8340acf92597f)(this.ref, prevKey);
+-            if (!currentEl || !prevEl) return false;
+-            return prevEl.getBoundingClientRect().top > currentEl.getBoundingClientRect().top;
+-        }
+-        return false;
++    isReversed() {
++        let collectionEl = this.ref?.current;
++        return !!collectionEl && getComputedStyle(collectionEl).flexDirection === 'column-reverse';
+     }
+     getKeyBelow(key, options) {
+         if (this.layout === 'grid' && this.orientation === 'vertical') return this.findKey(key, (key)=>this.getNextKey(key, options), this.isSameRow);
