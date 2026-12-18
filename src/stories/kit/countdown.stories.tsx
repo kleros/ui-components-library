@@ -5,20 +5,13 @@ import { expect, fn, waitFor, within } from "@storybook/test";
 import { IPreviewArgs } from "../utils";
 
 import { Countdown } from "../../../kit/src/time";
+import { a11yExceptions } from "../a11y";
+import { SECONDARY_TEXT_LIGHT } from "../a11y-defects";
 
 const meta = {
   component: Countdown,
   title: "Kit/Time/Countdown",
   tags: ["autodocs"],
-  // Countdown sets no text colour: it takes its sentence's, as in an app. A
-  // `p` gives it the theme's primary text colour.
-  decorators: [
-    (Story) => (
-      <p>
-        <Story />
-      </p>
-    ),
-  ],
 } satisfies Meta<typeof Countdown>;
 
 export default meta;
@@ -32,6 +25,16 @@ const NOW = "2026-10-29T12:00:00Z";
 const timeElement = (canvasElement: HTMLElement) =>
   within(canvasElement).getByRole("time");
 
+/** A theme colour as the browser computes it, in the current theme. */
+const themeColour = (name: string) => {
+  const probe = document.createElement("span");
+  probe.style.color = `var(--klerosUIComponents${name})`;
+  document.body.append(probe);
+  const colour = getComputedStyle(probe).color;
+  probe.remove();
+  return colour;
+};
+
 /** The `time` element: the deadline as `dateTime` and as a UTC `title`. */
 const expectDeadline = async (
   time: HTMLElement,
@@ -43,7 +46,10 @@ const expectDeadline = async (
   await expect(time).toHaveAttribute("title", title);
 };
 
-/** `2d 4h 12m` from the JSDoc example: three units from the largest. */
+/**
+ * `2d 4h 12m` from the JSDoc example: three units from the largest. Bare, with
+ * no parent text colour: the text is still PrimaryText in both themes.
+ */
 export const Short: Story = {
   args: {
     themeUI: "light",
@@ -64,6 +70,35 @@ export const Short: Story = {
     // it into the library's CSS.
     await expect(getComputedStyle(time).fontVariantNumeric).toMatch(
       /^tabular-/,
+    );
+    // its own colour, not the browser's default black
+    await expect(getComputedStyle(time).color).toBe(themeColour("PrimaryText"));
+  },
+};
+
+/**
+ * In a muted line, such as a `KeyValueList` hint: a colour class in
+ * `className` replaces the PrimaryText default, so the time is as muted as the
+ * words around it.
+ */
+export const InMutedLine: Story = {
+  parameters: a11yExceptions(SECONDARY_TEXT_LIGHT),
+  args: {
+    ...Short.args,
+    className: "text-klerosUIComponentsSecondaryText",
+  },
+  render: (args) => (
+    <p className="text-klerosUIComponentsSecondaryText text-sm">
+      Voting ends in <Countdown {...args} />
+    </p>
+  ),
+  play: async ({ canvasElement }) => {
+    const time = timeElement(canvasElement);
+    await expect(time.textContent).toBe("2d 4h 12m");
+    // one text colour class, the one given: the default is merged away
+    await expect(time).not.toHaveClass("text-klerosUIComponentsPrimaryText");
+    await expect(getComputedStyle(time).color).toBe(
+      themeColour("SecondaryText"),
     );
   },
 };
