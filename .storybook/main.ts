@@ -1,4 +1,13 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
 import type { StorybookConfig } from "@storybook/react-vite";
+import { mergeConfig } from "vite";
+
+const dirname =
+  typeof __dirname !== "undefined"
+    ? __dirname
+    : path.dirname(fileURLToPath(import.meta.url));
 
 const config: StorybookConfig = {
   stories: ["../src/**/*.mdx", "../src/**/*.stories.@(js|jsx|mjs|ts|tsx)"],
@@ -45,5 +54,23 @@ const config: StorybookConfig = {
       },
     },
   },
+  // The kit imports the library by its package name, as an app does. In this
+  // repo the name is the source, so the kit's stories run against src/lib and
+  // need no build. Storybook, its build and the story tests all read this.
+  viteFinal: (viteConfig) =>
+    mergeConfig(viteConfig, {
+      resolve: {
+        alias: [
+          {
+            find: /^@kleros\/ui-components-library\/kit$/,
+            replacement: path.join(dirname, "../kit/src/index.ts"),
+          },
+          {
+            find: /^@kleros\/ui-components-library$/,
+            replacement: path.join(dirname, "../src/lib/index.ts"),
+          },
+        ],
+      },
+    }),
 };
 export default config;
