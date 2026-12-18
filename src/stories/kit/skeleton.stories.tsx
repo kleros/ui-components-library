@@ -90,7 +90,20 @@ export const Sized: Story = {
   },
 };
 
-/** `count` repeats the bar; `className` applies to each one. */
+/** Asserts the bars stack top to bottom in one column, 8px apart, so they read as separate rows. */
+const expectRows = async (canvasElement: HTMLElement) => {
+  const [first, ...rest] = skeletonBars(canvasElement).map((bar) =>
+    bar.getBoundingClientRect(),
+  );
+  let above = first;
+  for (const bar of rest) {
+    await expect(bar.top - above.bottom).toBe(8);
+    await expect(bar.left).toBe(first.left);
+    above = bar;
+  }
+};
+
+/** `count` repeats the bar, 8px apart; `className` applies to each one. */
 export const Count: Story = {
   args: {
     ...Default.args,
@@ -99,13 +112,18 @@ export const Count: Story = {
   },
   play: async ({ canvasElement }) => {
     await expectBars(canvasElement, 3, 32, 500);
-    const [first, second, third] = skeletonBars(canvasElement).map((bar) =>
-      bar.getBoundingClientRect(),
-    );
-    // stacked, top to bottom, in one column
-    await expect(second.top).toBeGreaterThanOrEqual(first.bottom);
-    await expect(third.top).toBeGreaterThanOrEqual(second.bottom);
-    await expect(second.left).toBe(first.left);
-    await expect(third.left).toBe(first.left);
+    await expectRows(canvasElement);
+  },
+};
+
+/** `count` with the default size: three 16px rows, not one 48px block. */
+export const CountDefaultSize: Story = {
+  args: {
+    ...Default.args,
+    count: 3,
+  },
+  play: async ({ canvasElement }) => {
+    await expectBars(canvasElement, 3, 16, 500);
+    await expectRows(canvasElement);
   },
 };

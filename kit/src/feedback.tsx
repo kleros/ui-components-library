@@ -5,7 +5,7 @@ import { cn } from "./cn.js";
 export interface SkeletonProps {
   /** Tailwind size classes, e.g. `"h-6 w-40"`. @default "h-4 w-full" */
   className?: string;
-  /** Render this many stacked bars. @default 1 */
+  /** Render this many bars, stacked 8px apart in one wrapper (one bar has no wrapper). @default 1 */
   count?: number;
 }
 
@@ -14,17 +14,15 @@ export interface SkeletonProps {
  * @example {isLoading ? <Skeleton className="h-24 w-full" count={3} /> : <List />}
  */
 export function Skeleton({ className, count = 1 }: Readonly<SkeletonProps>) {
-  return (
-    <>
-      {Array.from({ length: count }, (_, i) => (
-        <div
-          key={i}
-          aria-hidden
-          className={cn("bg-klerosUIComponentsSkeletonBackground rounded-base h-4 w-full animate-pulse", className)}
-        />
-      ))}
-    </>
-  );
+  const bars = Array.from({ length: count }, (_, i) => (
+    <div
+      key={i}
+      aria-hidden
+      className={cn("bg-klerosUIComponentsSkeletonBackground rounded-base h-4 w-full animate-pulse", className)}
+    />
+  ));
+  // Without a gap, bars touching each other read as one solid block.
+  return count > 1 ? <div className="flex flex-col gap-2">{bars}</div> : <>{bars}</>;
 }
 
 export interface SpinnerProps {

@@ -56,21 +56,23 @@ const skeletonBars = (canvasElement: HTMLElement) =>
     canvasElement.querySelectorAll<HTMLElement>('div[aria-hidden="true"]'),
   );
 
-/** Asserts the default loading view: three pulsing bars and nothing else. */
+/** Asserts the default loading view: three full-width pulsing bars, 8px apart, and nothing else. */
 const loadingPlay: Story["play"] = async ({ canvasElement }) => {
   const canvas = within(canvasElement);
   const bars = skeletonBars(canvasElement);
   await expect(bars).toHaveLength(3);
-  for (const bar of bars) {
+  for (const [i, bar] of bars.entries()) {
     const style = getComputedStyle(bar);
     await expect(style.animationName).toBe("pulse");
     await expect(style.height).toBe("32px");
     await expect(style.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
     await expect(bar).toHaveAttribute("aria-hidden", "true");
+    await expect(bar.getBoundingClientRect().width).toBe(500);
+    if (i > 0)
+      await expect(bar.getBoundingClientRect().top).toBe(
+        bars[i - 1].getBoundingClientRect().bottom + 8,
+      );
   }
-  await expect(bars[1].getBoundingClientRect().top).toBe(
-    bars[0].getBoundingClientRect().bottom + 8,
-  );
   await expect(canvas.queryByRole("list")).toBeNull();
   await expect(canvas.queryByRole("alert")).toBeNull();
 };
