@@ -28,7 +28,7 @@ is the old v2 API. It is short: read it whole.
 ## Parts
 | Layer | Import from | Contents |
 |---|---|---|
-| Core | `@kleros/ui-components-library` | 43 components, plus `<Name>Props` and item types for most of them (`TabsItem`, `DropdownSelectItem`, `TimelineItem`) |
+| Core | `@kleros/ui-components-library` | 43 components, plus `<Name>Props` and item types for most of them (`TabsItem`, `DropdownSelectItem`, `TimelineItem`), and `formatBigNumber` (a number as display text: fixed decimal places, rounding, `FormatOptions` separators) |
 | Kit | `@kleros/ui-components-library/kit` | Layout: `Page`, `Container`, `Band`, `AppHeader`, `AppFooter`, `Section`, `Stack`, `Inline`, `Grid`, `FormStack`. State: `QueryState`, `Skeleton`, `Spinner`, `EmptyState`, `ErrorState`, `InfoCard`. Status: `StatusBadge`. Data: `StatCard`, `AddressDisplay`, `TokenAmount`, `DataTable`, `KeyValueList`, `Countdown`/`useCountdown`. Charts: `Sparkline`. Forms: `FormField`, `WizardShell`. App: `Link`, `linkClass`, `ExternalLink`, `HelpTooltip`, `ThemeToggle`, `applyInitialTheme`, `ChainGuard`. Helpers: `parseUnits`, `formatAmount`, `shortenAddress`, `useDarkMode`, `readToken`, `toneClasses`, `cn` |
 | Recipes | `recipes/*.tsx` in this package | `evidence-list.tsx` (searchable paginated list, submit modal), `vote-form.tsx` (radio group, token amount, async submit), `case-page.tsx` (stat row, tabs, timeline; it returns its own `Page`, which replaces the starter's; the other two go inside the starter's). Copy one into your app and change it; never import from `recipes/` |
 

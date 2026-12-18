@@ -555,9 +555,12 @@
         "pnk",
         "balance",
         "18 decimals",
-        "format amount"
+        "format amount",
+        "fixed decimals",
+        "rounding",
+        "decimal separator"
       ],
-      "props": "value (the token's smallest unit, wei for ETH: bigint or integer string; a decimal amount goes through parseUnits first), symbol, decimals (the token's own, passed to parseUnits too, once they have loaded), maxFractionDigits (default 4; a non-zero amount below its last digit shows as <0.0001, <0.01 for 2, not 0); never read formatAmount back as a number"
+      "props": "value (the token's smallest unit, wei for ETH: bigint or integer string; a decimal amount goes through parseUnits first), symbol, decimals (the token's own, passed to parseUnits too, once they have loaded), maxFractionDigits (default 4, truncated; a non-zero amount that rounds to zero shows as <0.0001, <0.01 for 2, not 0), minFractionDigits (keeps trailing zeros: 4 shows 0.5000; 2 with maxFractionDigits 2 shows 6.00), rounding (\"truncate\", the default, never more than held, or \"halfUp\"), formatOptions (the BigNumberField's: { groupSeparator: \".\", decimalSeparator: \",\" } shows 287.936,99 and <0,0001); never read formatAmount back as a number"
     },
     {
       "name": "DataTable",
@@ -583,7 +586,7 @@
         "etherscan",
         "open in new tab"
       ],
-      "props": "href, children, arrow (false hides the trailing arrow icon); target and rel can be overridden"
+      "props": "href, children, arrow (false hides the trailing arrow icon); underlined at rest; target and rel can be overridden"
     },
     {
       "name": "HelpTooltip",
