@@ -119,10 +119,16 @@ function amountText(
   const v = BigInt(value);
   const d = BigInt(decimals);
   if (d < 0n) throw new RangeError(`formatAmount: decimals must be a whole number from 0 up: ${decimals}`);
+  // The digits kept, counted as formatAmount always counted them, with slice(0, maxFractionDigits) on the token's
+  // `decimals` digits: a fraction such as 2.5 is cut to 2, NaN keeps none, Infinity keeps them all, and a negative
+  // count drops that many from the end.
+  const cut = Math.trunc(maxFractionDigits) || 0;
+  const kept = cut < 0 ? Math.max(Number(d) + cut, 0) : Math.min(cut, Number(d));
+  const min = Math.max(Math.trunc(minFractionDigits) || 0, 0);
   return formatBigNumber(v, {
     baseUnitDecimals: Number(d),
-    decimalPlaces: Math.max(maxFractionDigits, minFractionDigits),
-    minDecimalPlaces: minFractionDigits,
+    decimalPlaces: Math.max(kept, min),
+    minDecimalPlaces: min,
     rounding,
     formatOptions,
     lessThanStep,
