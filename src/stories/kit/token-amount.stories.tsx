@@ -80,7 +80,7 @@ export const TinyAmount: Story = {
   play: showsText("<0.0001 ETH"),
 };
 
-/** Thousands separators, and the fraction cut at four digits, not rounded. */
+/** Thousands separators, and the fraction cut at four digits, never rounding up. */
 export const LargeAmount: Story = {
   args: {
     ...EighteenDecimals.args,
@@ -134,14 +134,14 @@ export const TwoFixedDigits: Story = {
   play: showsText("6.00 xDAI"),
 };
 
-/** 1.23456 ETH at 4 digits, rounded half away from zero. */
+/** 1.23456 ETH at 4 digits, rounding half away from zero. */
 export const RoundedHalfUp: Story = {
   args: {
     ...EighteenDecimals.args,
     value: "1234560000000000000",
     symbol: "ETH",
     minFractionDigits: 4,
-    rounding: "halfUp",
+    rounding: "halfExpand",
   },
   play: showsText("1.2346 ETH"),
 };
@@ -150,7 +150,7 @@ export const RoundedHalfUp: Story = {
 export const Truncated: Story = {
   args: {
     ...RoundedHalfUp.args,
-    rounding: "truncate",
+    rounding: "trunc",
   },
   play: showsText("1.2345 ETH"),
 };
@@ -162,7 +162,7 @@ export const FixedTinyAmount: Story = {
     value: "40000000000000",
     symbol: "ETH",
     minFractionDigits: 4,
-    rounding: "halfUp",
+    rounding: "halfExpand",
   },
   play: showsText("<0.0001 ETH"),
 };
@@ -233,7 +233,7 @@ export const NegativeTinyAmount: Story = {
   play: showsText("-<0.0001 ETH"),
 };
 
-/** A 6-decimal token at 2 digits, rounded half up. */
+/** A 6-decimal token at 2 digits, rounding half up. */
 export const SixDecimalsRounded: Story = {
   args: {
     ...EighteenDecimals.args,
@@ -242,7 +242,7 @@ export const SixDecimalsRounded: Story = {
     symbol: "USDC",
     minFractionDigits: 2,
     maxFractionDigits: 2,
-    rounding: "halfUp",
+    rounding: "halfExpand",
   },
   play: showsText("1,234.57 USDC"),
 };
@@ -280,14 +280,14 @@ const FORMAT_AMOUNT: [string, () => string][] = [
   ],
   [
     "1.2346",
-    () => formatAmount(1234560000000000000n, 18, 4, { rounding: "halfUp" }),
+    () => formatAmount(1234560000000000000n, 18, 4, { rounding: "halfExpand" }),
   ],
   [
     "287.936,99",
     () =>
       formatAmount(287936990000000000000000n, 18, 4, { formatOptions: GERMAN }),
   ],
-  ["0", () => formatAmount(40000000000000n, 18, 4, { rounding: "halfUp" })],
+  ["0", () => formatAmount(40000000000000n, 18, 4, { rounding: "halfExpand" })],
 ];
 
 /** `formatAmount`, the text without the component, with and without the display options. */

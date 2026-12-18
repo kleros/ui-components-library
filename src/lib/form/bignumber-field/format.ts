@@ -32,10 +32,11 @@ export const DEFAULT_FORMAT = {
 };
 
 /**
- * How `formatBigNumber` cuts the digits past `decimalPlaces`: `"halfUp"` rounds half away from zero, `"truncate"`
- * drops them (toward zero), so the text never shows more than the value.
+ * How `formatBigNumber` cuts the digits past `decimalPlaces`, named as in `Intl.NumberFormat`'s `roundingMode`:
+ * `"halfExpand"` rounds half away from zero, `"trunc"` drops them (toward zero), so the text never shows more than
+ * the value.
  */
-export type FormatRounding = "truncate" | "halfUp";
+export type FormatRounding = "trunc" | "halfExpand";
 
 export interface FormatBigNumberOptions {
   /**
@@ -44,16 +45,16 @@ export interface FormatBigNumberOptions {
    */
   baseUnitDecimals?: number;
   /**
-   * Digits after the decimal separator. The value is rounded to this many with `rounding`, and they all show,
-   * trailing zeros included (0.5 shows "0.5000" at 4). Unset: every digit the value has, none added, none rounded.
+   * Digits after the decimal separator. The value is cut to this many with `rounding`, and they all show,
+   * trailing zeros included (0.5 shows "0.5000" at 4). Unset: every digit the value has, none added, none cut.
    */
   decimalPlaces?: number;
   /**
-   * With `decimalPlaces`: the zeros at the end of the rounded fraction go, down to this many digits, and the
+   * With `decimalPlaces`: the zeros at the end of the cut fraction go, down to this many digits, and the
    * decimal separator with them at 0 (0.5 shows "0.5" at 4 places with 0, "0.50" with 2). Unset: none go.
    */
   minDecimalPlaces?: number;
-  /** With `decimalPlaces`: how the digits past it are cut. @default "halfUp" */
+  /** With `decimalPlaces`: how the digits past it are cut. @default "halfExpand" */
   rounding?: FormatRounding;
   /**
    * With `decimalPlaces`: a non-zero value that rounds to zero shows as "<" and the smallest step, written with the
@@ -76,7 +77,7 @@ const Big = BigNumber.clone();
  * formatBigNumber("1234567.891"); // "1,234,567.891"
  * formatBigNumber(1234560000000000000n, { baseUnitDecimals: 18, decimalPlaces: 4 }); // "1.2346"
  * formatBigNumber(6000000000000000000n, { baseUnitDecimals: 18, decimalPlaces: 2 }); // "6.00"
- * formatBigNumber("287936.99", { decimalPlaces: 0, rounding: "truncate",
+ * formatBigNumber("287936.99", { decimalPlaces: 0, rounding: "trunc",
  *   formatOptions: { groupSeparator: ".", decimalSeparator: "," } }); // "287.936"
  */
 export function formatBigNumber(
@@ -87,7 +88,7 @@ export function formatBigNumber(
     baseUnitDecimals = 0,
     decimalPlaces,
     minDecimalPlaces,
-    rounding = "halfUp",
+    rounding = "halfExpand",
     lessThanStep,
     formatOptions,
   } = options;
@@ -98,22 +99,22 @@ export function formatBigNumber(
   if (decimalPlaces === undefined) return number.toFormat(format);
 
   const roundingMode =
-    rounding === "truncate" ? Big.ROUND_DOWN : Big.ROUND_HALF_UP;
-  const rounded = number.decimalPlaces(decimalPlaces, roundingMode);
-  if (lessThanStep && !number.isZero() && rounded.isZero()) {
+    rounding === "trunc" ? Big.ROUND_DOWN : Big.ROUND_HALF_UP;
+  const cut = number.decimalPlaces(decimalPlaces, roundingMode);
+  if (lessThanStep && !number.isZero() && cut.isZero()) {
     const step = new Big(1)
       .shiftedBy(-decimalPlaces)
       .toFormat(decimalPlaces, roundingMode, format);
     return (number.isNegative() ? "-<" : "<") + step;
   }
-  // The rounded value's own digits, at least minDecimalPlaces: formatting the value at fewer places than
+  // The cut value's own digits, at least minDecimalPlaces: formatting the value at fewer places than
   // decimalPlaces gives the same digits, and keeps the sign of a negative value that rounds to zero.
   const places =
     minDecimalPlaces === undefined
       ? decimalPlaces
       : Math.min(
           decimalPlaces,
-          Math.max(minDecimalPlaces, rounded.decimalPlaces() ?? 0),
+          Math.max(minDecimalPlaces, cut.decimalPlaces() ?? 0),
         );
   return number.toFormat(places, roundingMode, format);
 }

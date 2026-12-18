@@ -93,9 +93,9 @@ export interface FormatAmountOptions {
    */
   minFractionDigits?: number;
   /**
-   * How the digits past `maxFractionDigits` go: `"truncate"` drops them, so the text never shows more than the amount
-   * (1.23456 is `1.2345` at 4 digits, 287,936.99 is `287,936` at 0); `"halfUp"` rounds half away from zero
-   * (`1.2346`). @default "truncate"
+   * How the digits past `maxFractionDigits` go: `"trunc"` drops them, so the text never shows more than the amount
+   * (1.23456 is `1.2345` at 4 digits, 287,936.99 is `287,936` at 0); `"halfExpand"` rounds half away from zero
+   * (`1.2346`). @default "trunc"
    */
   rounding?: FormatRounding;
   /**
@@ -111,7 +111,7 @@ function amountText(
   value: bigint | string,
   decimals: number,
   maxFractionDigits: number,
-  { minFractionDigits = 0, rounding = "truncate", formatOptions }: FormatAmountOptions,
+  { minFractionDigits = 0, rounding = "trunc", formatOptions }: FormatAmountOptions,
   lessThanStep: boolean,
 ): string {
   // BigInt keeps the checks formatAmount always made: an amount or decimals that are not whole numbers throw, and a
@@ -148,7 +148,7 @@ function amountText(
  *   `TokenAmount`. Without them the text is as before.
  * @example
  * formatAmount(500000000000000000n, 18, 4, { minFractionDigits: 4 }); // "0.5000"
- * formatAmount(1234560000000000000n, 18, 4, { rounding: "halfUp" }); // "1.2346"
+ * formatAmount(1234560000000000000n, 18, 4, { rounding: "halfExpand" }); // "1.2346"
  * formatAmount(287936990000000000000000n, 18, 0, { formatOptions: { groupSeparator: ".", decimalSeparator: "," } });
  * // "287.936"
  */
@@ -200,7 +200,7 @@ export interface TokenAmountProps extends FormatAmountOptions {
   /** @default 18 */
   decimals?: number;
   /**
-   * Digits kept after the point at most (truncated unless `rounding` is `"halfUp"`; trailing zeros dropped unless
+   * Digits kept after the point at most (truncated unless `rounding` is `"halfExpand"`; trailing zeros dropped unless
    * `minFractionDigits` keeps them). A non-zero amount that rounds to zero shows as `<0.0001` (`-<0.0001` when
    * negative), built from this value: `<0.01` for 2, `<1` for 0. @default 4
    */
@@ -210,13 +210,13 @@ export interface TokenAmountProps extends FormatAmountOptions {
 
 /**
  * Displays a token amount held in base units. By default the fraction is cut at 4 digits, never rounded up, and its
- * trailing zeros are dropped; `minFractionDigits` keeps them, `rounding="halfUp"` rounds, and `formatOptions` sets the
+ * trailing zeros are dropped; `minFractionDigits` keeps them, `rounding="halfExpand"` rounds, and `formatOptions` sets the
  * separators, as on the core `BigNumberField`. A non-zero amount that rounds to zero shows as `<0.0001`, not `0`, with
  * the same decimal separator (`<0,0001`).
  * @example
  * <TokenAmount value={stakeWei} symbol="PNK" />
  * <TokenAmount value={feeWei} symbol="xDAI" minFractionDigits={2} maxFractionDigits={2} /> // 6.00 xDAI
- * <TokenAmount value={rewardWei} symbol="ETH" minFractionDigits={4} rounding="halfUp" /> // 1.2346 ETH for 1.23456
+ * <TokenAmount value={rewardWei} symbol="ETH" minFractionDigits={4} rounding="halfExpand" /> // 1.2346 ETH for 1.23456
  * <TokenAmount value={stakeWei} symbol="PNK" maxFractionDigits={0}
  *   formatOptions={{ groupSeparator: ".", decimalSeparator: "," }} /> // 287.936 PNK
  */

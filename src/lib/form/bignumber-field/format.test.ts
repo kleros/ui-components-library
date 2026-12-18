@@ -49,11 +49,11 @@ describe("formatBigNumber", () => {
     expect(formatBigNumber("-1.23456", { decimalPlaces: 4 })).toBe("-1.2346");
     expect(formatBigNumber("0.00005", { decimalPlaces: 4 })).toBe("0.0001");
     expect(formatBigNumber("-0.00005", { decimalPlaces: 4 })).toBe("-0.0001");
-    const truncate = { decimalPlaces: 4, rounding: "truncate" } as const;
-    expect(formatBigNumber("1.23456", truncate)).toBe("1.2345");
-    expect(formatBigNumber("-1.23456", truncate)).toBe("-1.2345");
+    const trunc = { decimalPlaces: 4, rounding: "trunc" } as const;
+    expect(formatBigNumber("1.23456", trunc)).toBe("1.2345");
+    expect(formatBigNumber("-1.23456", trunc)).toBe("-1.2345");
     expect(
-      formatBigNumber("287936.99", { decimalPlaces: 0, rounding: "truncate" }),
+      formatBigNumber("287936.99", { decimalPlaces: 0, rounding: "trunc" }),
     ).toBe("287,936");
   });
 
@@ -75,7 +75,7 @@ describe("formatBigNumber", () => {
       formatBigNumber("1.99996", {
         decimalPlaces: 4,
         minDecimalPlaces: 0,
-        rounding: "truncate",
+        rounding: "trunc",
       }),
     ).toBe("1.9999");
     // more than decimalPlaces is never shown
@@ -86,13 +86,13 @@ describe("formatBigNumber", () => {
 
   it("keeps the sign of a negative value that rounds to zero", () => {
     expect(
-      formatBigNumber("-0.00005", { decimalPlaces: 4, rounding: "truncate" }),
+      formatBigNumber("-0.00005", { decimalPlaces: 4, rounding: "trunc" }),
     ).toBe("-0.0000");
     expect(
       formatBigNumber("-0.00005", {
         decimalPlaces: 4,
         minDecimalPlaces: 0,
-        rounding: "truncate",
+        rounding: "trunc",
       }),
     ).toBe("-0");
   });
@@ -101,7 +101,7 @@ describe("formatBigNumber", () => {
     expect(
       formatBigNumber("287936.99", {
         decimalPlaces: 0,
-        rounding: "truncate",
+        rounding: "trunc",
         formatOptions: GERMAN,
       }),
     ).toBe("287.936");
@@ -132,12 +132,12 @@ describe("formatBigNumber", () => {
     it("shows a non-zero value that rounds to zero as < the smallest step", () => {
       expect(formatBigNumber("0.00004", fixed4)).toBe("<0.0001");
       expect(formatBigNumber("0.00005", fixed4)).toBe("0.0001");
-      expect(
-        formatBigNumber("0.00009", { ...fixed4, rounding: "truncate" }),
-      ).toBe("<0.0001");
-      expect(
-        formatBigNumber("0.0001", { ...fixed4, rounding: "truncate" }),
-      ).toBe("0.0001");
+      expect(formatBigNumber("0.00009", { ...fixed4, rounding: "trunc" })).toBe(
+        "<0.0001",
+      );
+      expect(formatBigNumber("0.0001", { ...fixed4, rounding: "trunc" })).toBe(
+        "0.0001",
+      );
       expect(formatBigNumber("-0.00004", fixed4)).toBe("-<0.0001");
       expect(
         formatBigNumber("0.4", { decimalPlaces: 0, lessThanStep: true }),
@@ -198,7 +198,7 @@ describe("formatBigNumber", () => {
     it("changes no global setting", () => {
       formatBigNumber("1.23456", {
         decimalPlaces: 4,
-        rounding: "truncate",
+        rounding: "trunc",
         formatOptions: GERMAN,
       });
       expect(BigNumber.config({})).toEqual(saved);
