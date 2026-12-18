@@ -1,5 +1,6 @@
 import React from "react";
-import { Card, Copiable, Tooltip } from "@kleros/ui-components-library";
+import { Card, Copiable, Tooltip, formatBigNumber } from "@kleros/ui-components-library";
+import type { FormatOptions, FormatRounding } from "@kleros/ui-components-library";
 import { Skeleton } from "./feedback.js";
 import { cn } from "./cn.js";
 
@@ -84,27 +85,74 @@ export function AddressDisplay({ address, chars = 4, explorerUrl, copyInfo = "Co
   );
 }
 
+/** The display options of `formatAmount` and `TokenAmount`. */
+export interface FormatAmountOptions {
+  /**
+   * Digits always shown after the point, trailing zeros kept: 0.5 shows `0.5000` with 4, 6 shows `6.00` with 2. A
+   * smaller `maxFractionDigits` is raised to it, so the same value in both fixes the fraction's length. @default 0
+   */
+  minFractionDigits?: number;
+  /**
+   * How the digits past `maxFractionDigits` go: `"truncate"` drops them, so the text never shows more than the amount
+   * (1.23456 is `1.2345` at 4 digits, 287,936.99 is `287,936` at 0); `"halfUp"` rounds half away from zero
+   * (`1.2346`). @default "truncate"
+   */
+  rounding?: FormatRounding;
+  /**
+   * Separators, grouping, prefix and suffix: the core `BigNumberField`'s `formatOptions`, such as
+   * `{ groupSeparator: ".", decimalSeparator: "," }` for `287.936,99`. @default the "1,234.5" format
+   */
+  formatOptions?: FormatOptions;
+}
+
+// formatAmount's text, or TokenAmount's with `lessThanStep`. The core formatBigNumber, through the library's entry,
+// does the formatting, so the kit adds no copy of bignumber.js.
+function amountText(
+  value: bigint | string,
+  decimals: number,
+  maxFractionDigits: number,
+  { minFractionDigits = 0, rounding = "truncate", formatOptions }: FormatAmountOptions,
+  lessThanStep: boolean,
+): string {
+  // BigInt keeps the checks formatAmount always made: an amount or decimals that are not whole numbers throw, and a
+  // digit string such as "6" counts as that number.
+  const v = BigInt(value);
+  const d = BigInt(decimals);
+  if (d < 0n) throw new RangeError(`formatAmount: decimals must be a whole number from 0 up: ${decimals}`);
+  return formatBigNumber(v, {
+    baseUnitDecimals: Number(d),
+    decimalPlaces: Math.max(maxFractionDigits, minFractionDigits),
+    minDecimalPlaces: minFractionDigits,
+    rounding,
+    formatOptions,
+    lessThanStep,
+  });
+}
+
 /**
  * Formats an integer amount in base units (wei) for display: `formatAmount(1500000000000000000n)` is `"1.5"`.
- * The text is for display only, with thousands separators ("1,234.5") and a truncated fraction: `Number` and
- * `parseUnits` cannot read it back. For maths keep the bigint, or use viem's or ethers' exact `formatUnits`.
+ * The text is for display only, with thousands separators ("1,234.5") and, by default, a truncated fraction without
+ * trailing zeros: `Number` and `parseUnits` cannot read it back. For maths keep the bigint, or use viem's or ethers'
+ * exact `formatUnits`. It formats with the core `formatBigNumber`, as the core `BigNumberField` does.
  * @param value bigint or decimal string in base units
  * @param decimals token decimals. @default 18
- * @param maxFractionDigits digits kept after the point (truncated): a non-zero amount below the last digit kept comes
- *   out as 0, which `TokenAmount` shows as `<0.0001` instead. @default 4
+ * @param maxFractionDigits digits kept after the point at most: a non-zero amount that rounds to zero comes out as 0
+ *   (`-0` when negative), which `TokenAmount` shows as `<0.0001` instead. @default 4
+ * @param options fixed digits, rounding and separators (`minFractionDigits`, `rounding`, `formatOptions`), as on
+ *   `TokenAmount`. Without them the text is as before.
+ * @example
+ * formatAmount(500000000000000000n, 18, 4, { minFractionDigits: 4 }); // "0.5000"
+ * formatAmount(1234560000000000000n, 18, 4, { rounding: "halfUp" }); // "1.2346"
+ * formatAmount(287936990000000000000000n, 18, 0, { formatOptions: { groupSeparator: ".", decimalSeparator: "," } });
+ * // "287.936"
  */
-export function formatAmount(value: bigint | string, decimals = 18, maxFractionDigits = 4): string {
-  const v = BigInt(value);
-  const neg = v < 0n;
-  const abs = neg ? -v : v;
-  const base = 10n ** BigInt(decimals);
-  const whole = (abs / base).toLocaleString("en-US");
-  let frac = (abs % base).toString().padStart(decimals, "0").slice(0, maxFractionDigits);
-  let end = frac.length;
-  while (end > 0 && frac[end - 1] === "0") end--;
-  frac = frac.slice(0, end);
-  const sign = neg ? "-" : "";
-  return frac ? `${sign}${whole}.${frac}` : `${sign}${whole}`;
+export function formatAmount(
+  value: bigint | string,
+  decimals = 18,
+  maxFractionDigits = 4,
+  options: FormatAmountOptions = {},
+): string {
+  return amountText(value, decimals, maxFractionDigits, options, false);
 }
 
 /**
@@ -138,7 +186,7 @@ export function parseUnits(value: string, decimals = 18): bigint {
   return m[1] ? -v : v;
 }
 
-export interface TokenAmountProps {
+export interface TokenAmountProps extends FormatAmountOptions {
   /** Amount in base units (wei), as bigint or decimal string. */
   value: bigint | string;
   /** e.g. "ETH", "PNK". */
@@ -146,26 +194,39 @@ export interface TokenAmountProps {
   /** @default 18 */
   decimals?: number;
   /**
-   * Digits kept after the point (truncated, as in `formatAmount`). A non-zero amount below the last digit shows as
-   * `<0.0001` (`-<0.0001` when negative), built from this value: `<0.01` for 2, `<1` for 0. @default 4
+   * Digits kept after the point at most (truncated unless `rounding` is `"halfUp"`; trailing zeros dropped unless
+   * `minFractionDigits` keeps them). A non-zero amount that rounds to zero shows as `<0.0001` (`-<0.0001` when
+   * negative), built from this value: `<0.01` for 2, `<1` for 0. @default 4
    */
   maxFractionDigits?: number;
   className?: string;
 }
 
 /**
- * Displays a token amount held in base units. A non-zero amount too small for `maxFractionDigits` shows as `<0.0001`,
- * not `0`.
- * @example <TokenAmount value={stakeWei} symbol="PNK" />
+ * Displays a token amount held in base units. By default the fraction is cut at 4 digits, never rounded up, and its
+ * trailing zeros are dropped; `minFractionDigits` keeps them, `rounding="halfUp"` rounds, and `formatOptions` sets the
+ * separators, as on the core `BigNumberField`. A non-zero amount that rounds to zero shows as `<0.0001`, not `0`, with
+ * the same decimal separator (`<0,0001`).
+ * @example
+ * <TokenAmount value={stakeWei} symbol="PNK" />
+ * <TokenAmount value={feeWei} symbol="xDAI" minFractionDigits={2} maxFractionDigits={2} /> // 6.00 xDAI
+ * <TokenAmount value={rewardWei} symbol="ETH" minFractionDigits={4} rounding="halfUp" /> // 1.2346 ETH for 1.23456
+ * <TokenAmount value={stakeWei} symbol="PNK" maxFractionDigits={0}
+ *   formatOptions={{ groupSeparator: ".", decimalSeparator: "," }} /> // 287.936 PNK
  */
-export function TokenAmount({ value, symbol, decimals = 18, maxFractionDigits = 4, className }: Readonly<TokenAmountProps>) {
-  const v = BigInt(value);
-  let text = formatAmount(v, decimals, maxFractionDigits);
-  // Truncation reads 0.00005 ETH as "0" (Sparkline's default format handles the same case): show the smallest step.
-  if (v !== 0n && /^-?0$/.test(text)) {
-    const step = maxFractionDigits > 0 ? "0." + "0".repeat(maxFractionDigits - 1) + "1" : "1";
-    text = (v < 0n ? "-<" : "<") + step;
-  }
+export function TokenAmount({
+  value,
+  symbol,
+  decimals = 18,
+  maxFractionDigits = 4,
+  minFractionDigits,
+  rounding,
+  formatOptions,
+  className,
+}: Readonly<TokenAmountProps>) {
+  // Rounding reads 0.00005 ETH as 0 at 4 digits (Sparkline's default format handles the same case): the core
+  // formatter shows the smallest step instead, decided by the amount, not by the text.
+  const text = amountText(value, decimals, maxFractionDigits, { minFractionDigits, rounding, formatOptions }, true);
   return (
     <span className={cn("tabular-nums", className)}>
       {text}
