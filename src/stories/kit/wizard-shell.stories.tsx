@@ -10,24 +10,13 @@ import {
   type WizardStep,
 } from "../../../kit/src/form";
 import { Button, TextField } from "../../lib";
-import { type A11yException, a11yExceptions, auditA11y } from "../a11y";
+import { a11yExceptions, auditA11y } from "../a11y";
 import {
   ERROR_TEXT_LIGHT,
   PRIMARY_BLUE_TEXT_LIGHT,
   SECONDARY_TEXT_LIGHT,
   WHITE_ON_BLUE_LIGHT,
 } from "../a11y-defects";
-
-// No constant in a11y-defects.ts fits: the core Button story's exception is
-// for a loading button that is also disabled. The shell keeps Submit enabled
-// and focused while onSubmit is pending.
-const LOADING_SUBMIT_UNNAMED = {
-  rule: "button-name",
-  selector: 'button[type="submit"]',
-  reason:
-    "Library defect: the loading core Button hides its label, so the pending Submit has no accessible name.",
-  source: "src/lib/button/ButtonText.tsx:21",
-} satisfies A11yException;
 
 type Draft = { title: string; amount: string; email: string };
 
@@ -290,9 +279,8 @@ export const ValidationHoldsNext: Story = {
 // Resolves the pending submit; set by each call of the story's onSubmit.
 let finishSubmit: (() => void) | undefined;
 
-/** The button shows the core Button's loading symbol while onSubmit's promise is pending. */
+/** The button shows the core Button's loading symbol, and keeps its name, while onSubmit's promise is pending. */
 export const PendingSubmit: Story = {
-  parameters: a11yExceptions(LOADING_SUBMIT_UNNAMED),
   args: {
     ...ThreeSteps.args,
     defaultStep: 2,
@@ -319,6 +307,8 @@ export const PendingSubmit: Story = {
       await waitFor(() => expect(back).toBeDisabled());
       await expect(submit.querySelector("svg")).not.toBeNull();
       await expect(getComputedStyle(label).visibility).toBe("hidden");
+      // the hidden label still names the focused button
+      await expect(submit).toHaveAccessibleName("Create deal");
       await auditA11y(context, "pending");
     });
 

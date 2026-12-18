@@ -214,6 +214,7 @@ export function WizardShell({
   };
 
   const isLast = current === lastIndex;
+  const submitLabel = isLast ? submitText : nextText;
   return (
     <form
       ref={formRef}
@@ -242,7 +243,13 @@ export function WizardShell({
             ) : (
               onCancel && <Button type="button" variant="secondary" text={cancelText} isDisabled={pending} onPress={onCancel} />
             )}
-            <Button type="submit" text={isLast ? submitText : nextText} isLoading={pending} />
+            {/* A loading Button hides its text, and this one keeps focus while pending: name it. */}
+            <Button
+              type="submit"
+              text={submitLabel}
+              isLoading={pending}
+              aria-label={pending ? submitLabel : undefined}
+            />
           </>
         }
       >
