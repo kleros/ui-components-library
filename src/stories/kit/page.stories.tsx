@@ -119,6 +119,51 @@ export const WithTitleActionsAndSections: Story = {
   },
 };
 
+/** Actions without a title still sit top-right, as in Section. */
+export const ActionsWithoutTitle: Story = {
+  // The action is a primary core Button.
+  parameters: a11yExceptions(WHITE_ON_BLUE_LIGHT),
+  args: {
+    themeUI: "light",
+    backgroundUI: "white",
+    actions: <Button small text="Export" />,
+    children: (
+      <Section title="Active">
+        <p>Case #1024 waits for its jurors.</p>
+      </Section>
+    ),
+  },
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement);
+    const main = canvas.getByRole("main");
+    await expect(canvas.queryByRole("heading", { level: 1 })).toBeNull();
+    const action = within(main).getByRole("button", { name: "Export" });
+
+    await step("the actions at the end of the header row", async () => {
+      const content = contentBox(main);
+      const actionBox = action.getBoundingClientRect();
+      await expect(actionBox.right).toBeCloseTo(content.right, 1);
+      await expect(actionBox.top).toBeCloseTo(content.top, 1);
+    });
+
+    await step("then the children, under the header row", async () => {
+      await expect(main.children).toHaveLength(2);
+      const headerRow = main.children[0] as HTMLElement;
+      await expect(headerRow).toContainElement(action);
+      const section = main.children[1] as HTMLElement;
+      await expect(
+        within(section).getByRole("heading", { level: 2 }),
+      ).toHaveTextContent("Active");
+      await expect(
+        section.getBoundingClientRect().top -
+          headerRow.getBoundingClientRect().bottom,
+      ).toBeCloseTo(32, 1);
+    });
+
+    await expectCentredColumn(main);
+  },
+};
+
 export const NoTitle: Story = {
   args: {
     themeUI: "light",

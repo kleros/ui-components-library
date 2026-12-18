@@ -172,6 +172,7 @@ const CONTAINER = "mx-auto w-full max-w-6xl px-4 lg:px-8";
 
 /**
  * Page container with an optional `title` and `actions`: centred, max width, responsive gutters, vertical padding. Renders a `main` element.
+ * Actions without a title still sit on the right.
  * @intent page, container, wrapper, max width, centred layout, gutters, page title, screen
  * @example <Page title="Dashboard" actions={<Button text="Stake" />}><Section title="Overview">...</Section></Page>
  */
@@ -181,7 +182,9 @@ export function Page({ title, actions, gap = 8, children, className, ...props }:
       {(title !== undefined || actions !== undefined) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           {title !== undefined && <h1 className="text-klerosUIComponentsPrimaryText text-2xl font-semibold">{title}</h1>}
-          {actions !== undefined && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+          {actions !== undefined && (
+            <div className={cn("flex flex-wrap items-center gap-2", title === undefined && "ml-auto")}>{actions}</div>
+          )}
         </div>
       )}
       {children}
