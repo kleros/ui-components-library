@@ -19,11 +19,13 @@ is the old v2 API. It is short: read it whole.
    however long. Split a long screen into functions in the same file, not into components.
 2. Make a component only for a piece that is missing or repeated. Parts are the library's components, the kit's and
    the app's own. Plain HTML (`div`, `span`, `h2`) is elements, and react-aria's components are building blocks.
+   A part that does the same job, under another name or without a prop you need, can do it: use it, and say in your
+   summary what it lacked. Check this before both tests below. A part that does another job (a block where you need a
+   line, a select where you need a menu of actions) cannot.
    - Missing: no part, alone or combined, can do it, because it needs behaviour of its own or an SVG it draws itself.
      Behaviour is only this list: state, an effect, a ref, keyboard or focus handling, ARIA that ties elements together
      (a generated id, a live region), or an overlay or menu built on react-aria because no part has one. With either, it
-     is a component even when used once or in one file. A part with another name, or one that lacks a prop or has a bug,
-     is not missing: use it, and say in your summary what it lacked.
+     is a component even when used once or in one file.
    - Repeated: the same two or more parts and elements, in the same order, rendered from two or more files. Data,
      props and children may differ. Repeated inside one file, it is a function in that file. Count files after
      moving the pieces that are not components into the files that render them.

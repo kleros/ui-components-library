@@ -93,8 +93,9 @@ const md = [
   ...HEAD,
   ...components.filter(isKit).map(row),
   "",
-  "## Known gaps (not in the library; apps build these by hand)",
-  "| Need | Compose from | Or scaffold |",
+  // Compose first: the command is for a gap the app renders from two or more files (the guide's Workflow step 2).
+  "## Known gaps (not in the library; build them from the listed parts where they are used)",
+  "| Need | Compose from | Only when it is repeated (guide, Workflow step 2) |",
   "|---|---|---|",
   // The command passes the gap's intent words, as the guide's step 2 does; without them new wrote an empty intent
   // list and ui:check noted it.

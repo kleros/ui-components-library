@@ -3,7 +3,7 @@
     [
       "Button",
       "button, action, submit, click, cta, primary, secondary, loading button",
-      "text (required: the label, or the accessible name when children are passed), children (shown instead of text, in one centred label; for an icon beside words wrap both in <span className=\"flex items-center gap-2\">), onPress, variant, isLoading, isDisabled, small, Icon (a filled SVG component, left of the label and filled with its colour; an outline icon goes in children)"
+      "text (required: the label, or the accessible name when children are passed), children (shown instead of text, in one centred label; for an icon beside words wrap both in <span className=\"flex items-center gap-2\">), onPress, variant, isLoading, isDisabled, small, Icon (a filled SVG component, left of the label and filled with its colour; an outline icon goes in children). Not the trigger of an app's own react-aria DialogTrigger, MenuTrigger or Popover: the library bundles its own react-aria, so the press is heard and the overlay never opens. Use react-aria's Button there, styled with classes."
     ],
     [
       "Card",
