@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { expect, userEvent, waitFor, within } from "@storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "@storybook/test";
 import React, { useState } from "react";
 
 import { IPreviewArgs } from "./utils";
@@ -176,14 +176,14 @@ export const FileViewer: Story = {
           "#pdf-zoom-in, #pdf-zoom-out, #pdf-zoom-reset, #pdf-toggle-pagination",
         reason:
           "Dependency defect: react-doc-viewer's PDF controls are icon-only buttons with no accessible name.",
-        source: "src/lib/file-viewer/index.tsx:208",
+        source: "src/lib/file-viewer/index.tsx:248",
       },
       {
         rule: "color-contrast",
         selector: "#pdf-page-info",
         reason:
           "Dependency defect: react-doc-viewer's grey #999999 page counter is 2.8:1 on white.",
-        source: "src/lib/file-viewer/index.tsx:208",
+        source: "src/lib/file-viewer/index.tsx:248",
         themes: ["light"],
       },
     ),
@@ -232,7 +232,7 @@ export const Image: Story = {
     selector: "#image-img",
     reason:
       "Dependency defect: react-doc-viewer's image renderer sets no alt attribute.",
-    source: "src/lib/file-viewer/index.tsx:208",
+    source: "src/lib/file-viewer/index.tsx:248",
   }),
   args: {
     themeUI: "light",
@@ -720,6 +720,37 @@ export const MaliciousMarkdownFile: Story = {
     for (const href of hrefs)
       await expect(href).not.toMatch(/^\s*javascript:/i);
     await new Promise((resolve) => setTimeout(resolve, 300));
+    await expectOnlyLocalRequests();
+  },
+};
+
+export const ExternalLinkHandler: Story = {
+  args: {
+    themeUI: "light",
+    backgroundUI: "light",
+    className: "w-[800px]",
+    url: "data:text/plain,Read [the source](https://example.com/).",
+    onExternalLink: fn(),
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const link = await canvas.findByRole("link", { name: "the source" }, LOAD);
+    let cancelledByViewer: boolean | undefined;
+    const keepStoryPage = (event: MouseEvent) => {
+      cancelledByViewer = event.defaultPrevented;
+      event.preventDefault();
+    };
+    window.addEventListener("click", keepStoryPage);
+    try {
+      await userEvent.click(link);
+    } finally {
+      window.removeEventListener("click", keepStoryPage);
+    }
+    await expect(cancelledByViewer).toBe(true);
+    await expect(args.onExternalLink).toHaveBeenCalledOnce();
+    await expect(args.onExternalLink).toHaveBeenCalledWith(
+      "https://example.com/",
+    );
     await expectOnlyLocalRequests();
   },
 };

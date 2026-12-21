@@ -33,6 +33,20 @@ interface FileViewerProps {
    * fallback "open in new tab" link.
    */
   allowedDataMimes?: readonly string[];
+  /**
+   * Called with the absolute address when the user activates an http or https
+   * link inside a PDF, Markdown or plain-text file: by a click or tap, with or
+   * without a modifier key, a middle click, or Enter. The click then opens
+   * nothing, so the app decides what happens, such as showing a warning first.
+   * The browser's own link menu and dragging the link still reach the address.
+   * The file's author chooses the address: treat it as untrusted.
+   *
+   * A relative or empty address counts too: it resolves against the app's own
+   * page. Links within the document, such as `#section`, never call it.
+   *
+   * When absent, the link opens in a new tab with `noopener` and `noreferrer`.
+   */
+  onExternalLink?: (url: string) => void;
 }
 
 const SAFE_URL_SCHEMES = new Set(["http:", "https:", "blob:", "data:"]);
@@ -94,6 +108,15 @@ const isSafeUrl = (
     if (UNSAFE_DATA_MIMES.has(mime)) return false;
   }
   return true;
+};
+
+const findExternalLink = (target: EventTarget) => {
+  if (typeof (target as Element).closest !== "function") return null;
+  const link = (target as Element).closest<HTMLAnchorElement>(
+    ".annotationLayer a, #md-renderer a:not([data-url-removed])",
+  );
+  if (!link || link.getAttribute("href")?.startsWith("#")) return null;
+  return ["http:", "https:"].includes(link.protocol) ? link : null;
 };
 
 const defaultConfig: IConfig = {
@@ -169,6 +192,7 @@ function FileViewer({
   config,
   className,
   allowedDataMimes,
+  onExternalLink,
 }: Readonly<FileViewerProps>) {
   const allowedDataMimesSet = useMemo(
     () => new Set((allowedDataMimes ?? []).map((m) => m.toLowerCase())),
@@ -196,8 +220,24 @@ function FileViewer({
     [config],
   );
 
+  const handleLinkActivation = (event: React.MouseEvent) => {
+    const link = findExternalLink(event.target);
+    if (!link) return;
+    if (onExternalLink) {
+      event.preventDefault();
+      onExternalLink(link.href);
+      return;
+    }
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+  };
+
   return (
     <div
+      onClickCapture={handleLinkActivation}
+      onAuxClickCapture={(event) => {
+        if (event.button === 1) handleLinkActivation(event);
+      }}
       className={cn(
         "bg-klerosUIComponentsWhiteBackground shadow-default",
         "rounded-base scrollbar-styled max-h-[80vh] overflow-auto",
