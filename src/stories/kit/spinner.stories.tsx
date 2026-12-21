@@ -26,6 +26,31 @@ const themeColour = (name: string) => {
   return colour;
 };
 
+/**
+ * The ring's box as laid out, measured with its turn held at the start. The
+ * bounding box of a turned element grows with the angle: a 16px ring measures
+ * 22.6px an eighth of a turn in.
+ */
+const boxAtRest = (spinner: HTMLElement) => {
+  const held = spinner.getAnimations().map((turn) => ({
+    turn,
+    time: turn.currentTime,
+    running: turn.playState === "running",
+  }));
+  try {
+    for (const { turn } of held) {
+      turn.pause();
+      turn.currentTime = 0;
+    }
+    return spinner.getBoundingClientRect();
+  } finally {
+    for (const { turn, time, running } of held) {
+      turn.currentTime = time;
+      if (running) turn.play();
+    }
+  }
+};
+
 /** Asserts a spinning ring of `size` px, named `label`, and returns it. */
 const expectSpinner = async (
   canvasElement: HTMLElement,
@@ -36,7 +61,12 @@ const expectSpinner = async (
   // one status, named by its label alone
   await expect(canvas.getAllByRole("status")).toHaveLength(1);
   const spinner = canvas.getByRole("status", { name: label });
-  const box = spinner.getBoundingClientRect();
+  // An eighth of a turn in, where the turned box is at its widest, so the
+  // size checks do not depend on when the play function happens to run.
+  const [turn] = spinner.getAnimations();
+  turn.currentTime = Number(turn.effect?.getComputedTiming().duration) / 8;
+  await expect(spinner.getBoundingClientRect().width).toBeGreaterThan(size);
+  const box = boxAtRest(spinner);
   await expect(box.width).toBe(size);
   await expect(box.height).toBe(size);
   const style = getComputedStyle(spinner);
@@ -121,7 +151,7 @@ export const BesideWrappingText: Story = {
     // the text wraps onto several lines and takes the rest of the row
     await expect(textBox.height).toBeGreaterThan(40);
     await expect(row.width).toBe(200);
-    const spinnerBox = spinner.getBoundingClientRect();
+    const spinnerBox = boxAtRest(spinner);
     await expect(textBox.left - spinnerBox.right).toBe(8);
     await expect(textBox.right).toBe(row.right);
     // centred on the text block
