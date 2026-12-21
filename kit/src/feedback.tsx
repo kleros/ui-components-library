@@ -5,7 +5,7 @@ import { cn } from "./cn.js";
 export interface SkeletonProps {
   /** Tailwind size classes, e.g. `"h-6 w-40"`. @default "h-4 w-full" */
   className?: string;
-  /** Render this many bars, stacked 8px apart in one wrapper (one bar has no wrapper). @default 1 */
+  /** Render this many bars, stacked 8px apart in one full-width wrapper (one bar has no wrapper). @default 1 */
   count?: number;
 }
 
@@ -21,8 +21,9 @@ export function Skeleton({ className, count = 1 }: Readonly<SkeletonProps>) {
       className={cn("bg-klerosUIComponentsSkeletonBackground rounded-base h-4 w-full animate-pulse", className)}
     />
   ));
-  // Without a gap, bars touching each other read as one solid block.
-  return count > 1 ? <div className="flex flex-col gap-2">{bars}</div> : <>{bars}</>;
+  // Without a gap, bars touching each other read as one solid block. The wrapper is as wide as one bar would be:
+  // sized by its content it has no width in a flex row or a start-aligned column, and the bars collapse.
+  return count > 1 ? <div className="flex w-full flex-col gap-2">{bars}</div> : <>{bars}</>;
 }
 
 export interface SpinnerProps {

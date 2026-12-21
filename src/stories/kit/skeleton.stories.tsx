@@ -116,6 +116,37 @@ export const Count: Story = {
   },
 };
 
+/**
+ * In a flex parent that does not stretch its items, several bars keep the
+ * width one bar has there: all of a start-aligned column, and what a fixed
+ * sibling leaves of a row.
+ */
+export const CountInFlexParents: Story = {
+  args: {
+    ...Default.args,
+    count: 3,
+  },
+  render: (args) => (
+    <div className="flex flex-col gap-2">
+      <div data-testid="column" className="flex flex-col items-start">
+        <Skeleton {...args} />
+      </div>
+      <div data-testid="row" className="flex items-center gap-2">
+        <div className="shrink-0" style={{ width: 40, height: 40 }} />
+        <Skeleton {...args} />
+      </div>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expectBars(canvas.getByTestId("column"), 3, 16, 500);
+    await expectRows(canvas.getByTestId("column"));
+    // 500 less the 40px sibling and the row's 8px gap
+    await expectBars(canvas.getByTestId("row"), 3, 16, 452);
+    await expectRows(canvas.getByTestId("row"));
+  },
+};
+
 /** `count` with the default size: three 16px rows, not one 48px block. */
 export const CountDefaultSize: Story = {
   args: {
