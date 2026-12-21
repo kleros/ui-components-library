@@ -176,14 +176,14 @@ export const FileViewer: Story = {
           "#pdf-zoom-in, #pdf-zoom-out, #pdf-zoom-reset, #pdf-toggle-pagination",
         reason:
           "Dependency defect: react-doc-viewer's PDF controls are icon-only buttons with no accessible name.",
-        source: "src/lib/file-viewer/index.tsx:246",
+        source: "src/lib/file-viewer/index.tsx:248",
       },
       {
         rule: "color-contrast",
         selector: "#pdf-page-info",
         reason:
           "Dependency defect: react-doc-viewer's grey #999999 page counter is 2.8:1 on white.",
-        source: "src/lib/file-viewer/index.tsx:246",
+        source: "src/lib/file-viewer/index.tsx:248",
         themes: ["light"],
       },
     ),
@@ -232,7 +232,7 @@ export const Image: Story = {
     selector: "#image-img",
     reason:
       "Dependency defect: react-doc-viewer's image renderer sets no alt attribute.",
-    source: "src/lib/file-viewer/index.tsx:246",
+    source: "src/lib/file-viewer/index.tsx:248",
   }),
   args: {
     themeUI: "light",
@@ -734,9 +734,19 @@ export const ExternalLinkHandler: Story = {
   },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(
-      await canvas.findByRole("link", { name: "the source" }, LOAD),
-    );
+    const link = await canvas.findByRole("link", { name: "the source" }, LOAD);
+    let cancelledByViewer: boolean | undefined;
+    const keepStoryPage = (event: MouseEvent) => {
+      cancelledByViewer = event.defaultPrevented;
+      event.preventDefault();
+    };
+    window.addEventListener("click", keepStoryPage);
+    try {
+      await userEvent.click(link);
+    } finally {
+      window.removeEventListener("click", keepStoryPage);
+    }
+    await expect(cancelledByViewer).toBe(true);
     await expect(args.onExternalLink).toHaveBeenCalledOnce();
     await expect(args.onExternalLink).toHaveBeenCalledWith(
       "https://example.com/",
