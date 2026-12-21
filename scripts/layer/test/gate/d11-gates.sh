@@ -253,12 +253,9 @@ app "$A/app" \
     && $CLI check --build >o4.txt && grep -qx "kleros-ui check --build passed" o4.txt && grep -q '^note: kleros-ui.json: Bare has no intent words' o4.txt \
     && B=$(snapshot .) && { $CLI new Loose --intent period badge >"$A/o5.txt" 2>&1; [[ $? -eq 1 ]]; } && [[ "$(snapshot .)" == "$B" ]] \
     && grep -q 'unexpected badge; quote the intent words as one argument: --intent "period badge, status chip"' "$A/o5.txt") \
-  && app "$A/gap" && GAP=$(grep -o '`npx -p @kleros/ui-components-library kleros-ui new TxLink [^`]*`' "$LIB/agent/CATALOG.md" | tr -d '`') \
-  && [[ "$(grep -c 'npx -p @kleros/ui-components-library kleros-ui new ' "$LIB/agent/CATALOG.md")" == "$(grep -c 'npx -p @kleros/ui-components-library kleros-ui new [A-Za-z]* --kind [a-z]* --intent "' "$LIB/agent/CATALOG.md")" ]] \
-  && (cd "$A/gap" && eval "$CLI ${GAP#npx -p @kleros/ui-components-library kleros-ui }" >/dev/null \
-    && node -e 'const c = require(process.argv[1]).components.find((x) => x.name === "TxLink"); process.exit(c?.intent?.includes("tx hash") ? 0 : 1)' "$PWD/kleros-ui.json" \
-    && $CLI check >o.txt && grep -qx "ui:check passed" o.txt && ! grep -q "no intent words" o.txt) \
-  && echo "gate: d.11 (B2, X1-C1, DO-4): new --intent writes the comma-separated words, trimmed and once each, to the registry entry; an entry with no intent words is a note in check and check --build, never a failure; unquoted words are refused and nothing is written; every scaffold command in CATALOG.md passes the gap's intent words, and the TxLink one, run as written, leaves no note"
+  && node -e 'const { knownGaps } = require(process.argv[1]); const md = require("fs").readFileSync(process.argv[2], "utf8"); process.exit(knownGaps.length && knownGaps.every((g) => g.compose && g.repeat && !("suggest" in g) && md.split("\n").some((l) => l.startsWith(`| ${g.name} (`) && l.includes(`| ${g.compose} | ${g.repeat} |`))) ? 0 : 1)' "$LIB/agent/catalog.json" "$LIB/agent/CATALOG.md" \
+  && ! grep -q 'kleros-ui new ' "$LIB/agent/CATALOG.md" \
+  && echo "gate: d.11 (B2, X1-C1, DO-4): new --intent writes the comma-separated words, trimmed and once each, to the registry entry; an entry with no intent words is a note in check and check --build, never a failure; unquoted words are refused and nothing is written; CATALOG.md prints no new command: each known gap is one part, and its row gives the parts to compose and what to share when it shows in several files"
 rm -rf "$A"
 
 # B4 (D26, D27): the manifest maps /kit and /story-types in typesVersions. In a fixture whose tsconfig.json extends a

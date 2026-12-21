@@ -976,9 +976,8 @@
         "explorer",
         "etherscan link"
       ],
-      "kind": "ui",
-      "suggest": "TxLink",
-      "compose": "kit ExternalLink with shortenAddress(hash)"
+      "compose": "kit ExternalLink with shortenAddress(hash)",
+      "repeat": "Write the link in each place: one part is not a component. Share the explorer URL as a function."
     },
     {
       "name": "Period / status tag with colour",
@@ -991,9 +990,8 @@
         "label with colour",
         "evidence commit vote appeal execution"
       ],
-      "kind": "ui",
-      "suggest": "PeriodBadge",
-      "compose": "kit StatusBadge with a tone per period (evidence info, commit neutral, vote accent, appeal warning, execution success)"
+      "compose": "kit StatusBadge with a tone per period (evidence info, commit neutral, vote accent, appeal warning, execution success)",
+      "repeat": "Write the badge in each place: one part is not a component. Share the tone of each period as a function."
     },
     {
       "name": "Segmented control",
@@ -1003,9 +1001,8 @@
         "view switch",
         "button group"
       ],
-      "kind": "ui",
-      "suggest": "SegmentedControl",
-      "compose": "core Tabs for content switching, or core Radio for a value"
+      "compose": "core Tabs for content switching, or core Radio for a value",
+      "repeat": "Use that part in each place: one part is not a component."
     }
   ]
 }
