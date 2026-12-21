@@ -35,14 +35,16 @@ interface FileViewerProps {
   allowedDataMimes?: readonly string[];
   /**
    * Called with the absolute address when the user activates an http or https
-   * link inside a PDF or Markdown file, by click, middle click or Enter. The
-   * link then opens nothing, so the app decides what happens, such as showing a
-   * warning first. The file's author chooses the address: treat it as
-   * untrusted.
+   * link inside a PDF, Markdown or plain-text file: by a click or tap, with or
+   * without a modifier key, a middle click, or Enter. The click then opens
+   * nothing, so the app decides what happens, such as showing a warning first.
+   * The browser's own link menu and dragging the link still reach the address.
+   * The file's author chooses the address: treat it as untrusted.
+   *
+   * A relative or empty address counts too: it resolves against the app's own
+   * page. Links within the document, such as `#section`, never call it.
    *
    * When absent, the link opens in a new tab with `noopener` and `noreferrer`.
-   *
-   * Links within the document, such as `#section`, never call it.
    */
   onExternalLink?: (url: string) => void;
 }
