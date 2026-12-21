@@ -72,12 +72,16 @@ export const PlainLabel: Story = {
     const range = document.createRange();
     range.selectNodeContents(row.firstChild as Node);
     const labelBox = range.getBoundingClientRect();
-    const markBox = trigger.getBoundingClientRect();
+    // the "?" circle itself: its wrapper, the trigger, would stretch with the row and stay centred
+    const markBox = (
+      trigger.firstElementChild ?? trigger
+    ).getBoundingClientRect();
+    await expect(markBox.height).toBe(16);
     await expect(markBox.left).toBeGreaterThanOrEqual(labelBox.right);
-    await expect(markBox.top + markBox.height / 2).toBeCloseTo(
-      labelBox.top + labelBox.height / 2,
-      0,
-    );
+    // under 1px: with a font whose text box is an odd number of pixels tall, the two centres are half a pixel apart
+    const markCentre = markBox.top + markBox.height / 2;
+    const labelCentre = labelBox.top + labelBox.height / 2;
+    await expect(Math.abs(markCentre - labelCentre)).toBeLessThan(1);
 
     await step("hovering the ? opens the help", async () => {
       const tooltip = await hoverForTooltip(userEvent, trigger);
