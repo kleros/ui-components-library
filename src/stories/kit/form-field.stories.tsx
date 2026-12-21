@@ -141,6 +141,9 @@ export const BesideTextField: Story = {
         label="Case summary"
         variant="error"
         message="Write a summary."
+        // `variant` only colours the field: these two say it is invalid
+        isInvalid
+        validationBehavior="aria"
       />
       <FormField
         {...args}
@@ -196,6 +199,9 @@ export const BesideTextField: Story = {
       });
       const error = canvas.getByRole("alert");
       await expect(error).toHaveTextContent(ERROR);
+      // both fields say they are invalid, not only show it
+      await expect(coreInput).toHaveAttribute("aria-invalid", "true");
+      await expect(errorSelect).toHaveAttribute("aria-invalid", "true");
       await expectSameText(error, coreError);
       await expect(gapBetween(errorSelect, error)).toBe(
         gapBetween(coreInput, coreError),
