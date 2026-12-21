@@ -58,7 +58,7 @@ export interface StatusBadgeProps extends React.HTMLAttributes<HTMLSpanElement> 
 }
 
 /**
- * Small pill for a status, such as a case period or a transaction state.
+ * Small pill for a status, such as a case period or a transaction state. `tone`: success, warning, error, info, neutral or accent; leave its dot on.
  * The text is PrimaryText in every tone; the tone shows in the fill and in the dot, which is on unless `dot={false}`.
  * @intent status, badge, pill, chip, label, state, period, tag, success, warning, error
  * @example <StatusBadge tone="success">Executed</StatusBadge>

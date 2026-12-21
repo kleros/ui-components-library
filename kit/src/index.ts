@@ -9,11 +9,11 @@ export type { StatCardProps, AddressDisplayProps, TokenAmountProps, DataTablePro
 // Charts: one-series trend line on theme token classes
 export { Sparkline } from "./chart.js";
 export type { SparklineProps } from "./chart.js";
-export { ExternalLink, HelpTooltip, ThemeToggle, useDarkMode, applyInitialTheme, ChainGuard } from "./app.js";
-export type { ExternalLinkProps, HelpTooltipProps, ChainGuardProps } from "./app.js";
-// Layout primitives: spacing and page structure
-export { Stack, Inline, Grid, Section, Page, FormStack } from "./layout.js";
-export type { Space, StackProps, InlineProps, GridProps, SectionProps, PageProps, FormStackProps } from "./layout.js";
+export { ExternalLink, Link, linkClass, HelpTooltip, ThemeToggle, useDarkMode, applyInitialTheme, ChainGuard } from "./app.js";
+export type { ExternalLinkProps, LinkProps, HelpTooltipProps, ChainGuardProps } from "./app.js";
+// Layout primitives: spacing, page structure and the app shell (header, footer, full-width bands)
+export { Stack, Inline, Grid, Section, Page, Container, Band, AppHeader, AppFooter, FormStack } from "./layout.js";
+export type { Space, StackProps, InlineProps, GridProps, SectionProps, PageProps, ContainerProps, BandProps, AppHeaderProps, AppFooterProps, FormStackProps } from "./layout.js";
 // Request states: error block and loading/error/empty/data switch
 export { ErrorState, QueryState } from "./state.js";
 export type { ErrorStateProps, QueryStateProps } from "./state.js";

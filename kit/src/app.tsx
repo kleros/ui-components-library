@@ -6,20 +6,67 @@ import { Spinner } from "./feedback.js";
 export interface ExternalLinkProps extends React.AnchorHTMLAttributes<HTMLAnchorElement> {
   href: string;
   children: React.ReactNode;
+  /** The trailing arrow icon; false hides it (a link whose design has its own icon, or none). @default true */
+  arrow?: boolean;
 }
 
 /**
- * Link that opens in a new tab with `rel="noopener noreferrer"` and a trailing arrow.
- * The arrow is hidden from screen readers, so the link's name is its text alone ("Docs", not "Docs ↗").
+ * Link that opens in a new tab with `rel="noopener noreferrer"` and a trailing arrow icon (`arrow={false}` hides it).
+ * The arrow is an inline SVG in the link's colour (a text glyph turned into a colour emoji with some fonts), hidden
+ * from screen readers, so the link's name is its text alone. `target` and `rel` can be overridden through props.
  * @example <ExternalLink href="https://docs.kleros.io">Docs</ExternalLink>
  */
-export function ExternalLink({ href, children, className, ...props }: Readonly<ExternalLinkProps>) {
+export function ExternalLink({ href, children, arrow = true, className, ...props }: Readonly<ExternalLinkProps>) {
   return (
     <a href={href} target="_blank" rel="noopener noreferrer" className={cn("text-klerosUIComponentsPrimaryBlue hover:underline", className)} {...props}>
       {children}
-      <span aria-hidden> ↗</span>
+      {arrow && (
+        <svg
+          aria-hidden
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="ml-1 inline size-[0.75em] align-baseline"
+        >
+          <path d="M3 13 13 3M5 3h8v8" />
+        </svg>
+      )}
     </a>
   );
+}
+
+// Full static class strings so Tailwind can detect them. The active link keeps its colour and weight (bold would shift
+// the nav items after it) and gains an underline, so the current page is not shown by colour alone.
+const LINK =
+  "text-klerosUIComponentsPrimaryBlue rounded-base hover:underline focus-visible:outline-klerosUIComponentsPrimaryBlue focus-visible:outline-2 focus-visible:outline-offset-2";
+const LINK_ACTIVE = `${LINK} underline underline-offset-4`;
+
+/**
+ * The classes of kit `Link`, for a router's own link component, so the kit takes no router dependency.
+ * @param active the link points at the current page: adds the active look (set `aria-current="page"` too; React
+ *   Router's NavLink does that itself).
+ * @example <NavLink to="/cases" className={({ isActive }) => linkClass(isActive)}>Cases</NavLink>
+ */
+export function linkClass(active = false): string {
+  return active ? LINK_ACTIVE : LINK;
+}
+
+export interface LinkProps extends React.AnchorHTMLAttributes<HTMLAnchorElement> {
+  /** The link points at the current page: sets `aria-current="page"` and the active look (underlined). @default false */
+  active?: boolean;
+}
+
+/**
+ * In-app link (a styled `a`), for nav items and links between screens; `active` marks the current page (aria-current="page"). With a router, use its Link with `linkClass(active)` and `aria-current="page"` on the current one.
+ * PrimaryBlue, underlined on hover and when active, with a focus ring. For a link to another site use `ExternalLink`.
+ * @intent link, in-app link, nav link, navigation link, menu link, current page, active link, router link, anchor
+ * @example <Link href="#/cases" active={route === "cases"}>Cases</Link>
+ */
+export function Link({ active = false, className, ...props }: Readonly<LinkProps>) {
+  return <a aria-current={active ? "page" : undefined} className={cn(linkClass(active), className)} {...props} />;
 }
 
 export interface HelpTooltipProps {

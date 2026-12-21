@@ -3,30 +3,55 @@ import usePagination from "../../hooks/pagination/use-pagination";
 import Arrow from "../../assets/svgs/arrows/circle-left.svg";
 import SolidErrorIcon from "../../assets/svgs/status-icons/solid-error.svg";
 import { cn } from "../../utils";
-import { Button, type ButtonProps } from "react-aria-components";
 import clsx from "clsx";
+import { Pressable, type PressEvent } from "react-aria-components";
 
-const ArrowButton: React.FC<ButtonProps> = ({
+interface ArrowButtonProps
+  extends Omit<
+    React.ButtonHTMLAttributes<HTMLButtonElement>,
+    "disabled" | "onClick" | "type"
+  > {
+  isDisabled?: boolean;
+  onPress?: (e: PressEvent) => void;
+}
+
+/**
+ * A native button inside react-aria's `Pressable`, not react-aria's `Button`:
+ * `Button` sets the `disabled` attribute (and drops an `aria-disabled` prop),
+ * and a focused button that gets `disabled` loses focus to `<body>`, so a
+ * keyboard press that reached the first or last page dropped focus. Here an
+ * arrow at its end is `aria-disabled`, ignores presses, keeps focus and stays
+ * in the Tab order.
+ */
+const ArrowButton: React.FC<ArrowButtonProps> = ({
   children,
   isDisabled,
   className,
+  onPress,
   ...props
 }) => {
   return (
-    <Button
-      className={cn(
-        "size-6 rounded-full bg-none hover:enabled:cursor-pointer hover:disabled:cursor-default",
-        "[&>svg]:ease-ease [&>svg]:size-6 [&>svg]:transition-[fill]",
-        ":hover:enabled:[&>svg]:fill-klerosUIComponentsSecondaryBlue",
-        isDisabled
-          ? ["[&>svg]:fill-klerosUIComponentsStroke"]
-          : ["[&>svg]:fill-klerosUIComponentsPrimaryBlue"],
-        className,
-      )}
-      {...props}
-    >
-      {children}
-    </Button>
+    <Pressable isDisabled={isDisabled} onPress={onPress}>
+      <button
+        {...props}
+        type="button"
+        className={cn(
+          "size-6 rounded-full bg-none",
+          "[&>svg]:ease-ease [&>svg]:size-6 [&>svg]:transition-[fill]",
+          isDisabled
+            ? ["cursor-default", "[&>svg]:fill-klerosUIComponentsStroke"]
+            : [
+                "hover:cursor-pointer",
+                ":hover:enabled:[&>svg]:fill-klerosUIComponentsSecondaryBlue",
+                "[&>svg]:fill-klerosUIComponentsPrimaryBlue",
+              ],
+          className,
+        )}
+        aria-disabled={isDisabled || undefined}
+      >
+        {children}
+      </button>
+    </Pressable>
   );
 };
 
@@ -60,6 +85,7 @@ function CompactPagination({
       )}
       <ArrowButton
         className={clsx(label && "ml-4")}
+        aria-label="Previous page"
         isDisabled={minPageReached}
         onPress={decrementPage}
       >
@@ -77,6 +103,7 @@ function CompactPagination({
       ) : (
         <ArrowButton
           className={"ml-2"}
+          aria-label="Next page"
           isDisabled={maxPageReached}
           onPress={incrementPage}
         >

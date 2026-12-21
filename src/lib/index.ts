@@ -59,7 +59,8 @@ export { default as Copiable } from "../lib/copiable";
 
 export { default as DraggableList } from "../lib/draggable-list";
 
-export { default as FileViewer } from "../lib/file-viewer";
+// The lazy wrapper, not the viewer itself: importing the library must not load the viewer's code.
+export { default as FileViewer } from "../lib/file-viewer/lazy";
 
 // A plain star export: TypeScript below 5.0 rejects the type-only star form in the built .d.ts (TS1383). types.ts
 // holds only types, so nothing reaches the JS bundle.

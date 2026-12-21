@@ -48,7 +48,10 @@ export function RadioIndicator({
           focusRing && [
             "outline-klerosUIComponentsPrimaryBlue outline-2 outline-offset-2",
           ],
-        isDisabled && ["border-klerosUIComponentsStroke after:hidden"],
+        // Disabled keeps the selected dot (a locked choice stays readable), dimmed to SecondaryText.
+        isDisabled && [
+          "border-klerosUIComponentsStroke after:bg-klerosUIComponentsSecondaryText",
+        ],
         className,
       )}
     />

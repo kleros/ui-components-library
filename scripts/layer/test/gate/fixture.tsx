@@ -5,7 +5,7 @@ import {
   AddressDisplay, ChainGuard, DataTable, EmptyState, ExternalLink, HelpTooltip, InfoCard, Skeleton, Spinner,
   StatCard, ThemeToggle, TokenAmount, formatAmount, parseUnits, shortenAddress, useDarkMode, applyInitialTheme,
   Stack, Inline, Grid, Section, Page, FormStack, ErrorState, QueryState, StatusBadge, toneClasses, FormField,
-  Countdown, useCountdown, readToken, KeyValueList, Sparkline, WizardShell,
+  Countdown, useCountdown, readToken, KeyValueList, Sparkline, WizardShell, AppHeader, Link,
   type DataTableColumn, type Tone, type KlerosToken, type KeyValueItem, type KeyValueListProps, type SparklineProps,
   type WizardStep, type WizardShellProps,
 } from "@kleros/ui-components-library/kit";
@@ -35,6 +35,12 @@ const startTheme: "light" | "dark" = applyInitialTheme();
 const NOW = "2026-10-29T12:00:00Z";
 const story: StoryObj<typeof meta> = { args: { gap: 2 } };
 void story;
+// AppHeader keeps the header's HTML attributes, and a slot can be false. It takes no children: its content is the
+// brand, nav and actions slots, so children would vanish.
+const header = <AppHeader id="top" className="sticky top-0" brand="Fixture" nav={<Link href="/" active>Home</Link>} actions={false} />;
+// @ts-expect-error AppHeader has no children prop.
+const headerWithChildren = <AppHeader brand="Fixture">lost</AppHeader>;
+void [header, headerWithChildren];
 
 export default function Fixture() {
   const [dark, setDark] = useDarkMode();

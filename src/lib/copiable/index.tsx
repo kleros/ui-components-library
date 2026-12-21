@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import Tooltip, { TooltipBaseProps } from "../tooltip";
+import { BareTooltip, TooltipBaseProps } from "../tooltip";
 import Copy from "../../assets/svgs/copiable/copy.svg";
 import Copied from "../../assets/svgs/copiable/copied.svg";
 import { cn } from "../../utils";
@@ -36,6 +36,10 @@ interface CopiableBaseProps {
 
 interface CopiableProps extends CopiableBaseProps {
   children?: React.ReactNode;
+  /**
+   * Props for the copy button's tooltip. The copy button itself is the tooltip's trigger, so `wrapperProps` has no
+   * effect here.
+   */
   tooltipProps?: Omit<TooltipBaseProps, "children">;
   className?: string;
 }
@@ -96,22 +100,24 @@ function Copiable({
       {...props}
     >
       {children}
-      <Tooltip
+      {/* the copy button is the tooltip's trigger itself: one tab stop, no button inside a button */}
+      <BareTooltip
         text={isCopied ? "Copied!" : `${info ?? "Copy"}`}
         {...tooltipProps}
       >
+        {/* a 24 px target around the 16 px icon */}
         <Button
           aria-label={info ?? "Copy"}
           onPress={isCopied ? undefined : handleCopy}
-          className="flex size-4 cursor-pointer items-center"
+          className="flex size-6 shrink-0 cursor-pointer items-center justify-center"
         >
           {isCopied ? (
-            <Copied className="copied-icon" />
+            <Copied className="copied-icon fill-klerosUIComponentsPrimaryBlue size-4" />
           ) : (
-            <Copy className="copy-icon" />
+            <Copy className="copy-icon fill-klerosUIComponentsPrimaryBlue size-4" />
           )}
         </Button>
-      </Tooltip>
+      </BareTooltip>
       <span role="status" className="sr-only">
         {status === "copied" && "Copied"}
         {status === "failed" && <span key={failures}>Copy failed</span>}

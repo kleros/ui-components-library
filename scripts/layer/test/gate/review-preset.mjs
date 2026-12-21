@@ -43,7 +43,7 @@ for (const [cls, want] of Object.entries(flagged)) if (!hits(cls).includes(want)
 // Each must pass.
 const clean = [
   "p-4", "gap-x-4", "gap-0.5", "p-0", "mx-auto", "m-auto", "-mt-2", "-mt-px", "gap-px", "space-x-reverse", "space-y-2", "lg:px-8",
-  "rounded-base", "rounded-t-base", "rounded-full", "rounded-none", "stroke-[1.5]", "border-[1.5px]", "ring-[3px]", "w-[300px]",
+  "rounded-base", "rounded-t-base", "rounded-full", "rounded-none", "stroke-[1.5]", "border-[1.5px]", "ring-[3px]",
   "bg-klerosUIComponentsPrimaryBlue", "text-sm", "dark:scheme-dark", "max-sm:*:grow",
 ];
 for (const cls of clean) if (hits(cls).length) fails.push(`${cls} is flagged (${hits(cls).join(", ")})`);

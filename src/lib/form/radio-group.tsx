@@ -45,7 +45,8 @@ function RadioGroup({
       {...props}
       className={cn(
         "relative flex flex-col gap-2",
-        "orientation-horizontal:flex-row orientation-horizontal:items-center orientation-horizontal:gap-4",
+        "orientation-horizontal:flex-row orientation-horizontal:flex-wrap",
+        "orientation-horizontal:items-center orientation-horizontal:gap-4",
         "orientation-horizontal:[&>span]:mr-2 orientation-vertical:[&>span]:mb-1",
         className,
       )}

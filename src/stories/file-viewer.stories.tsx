@@ -176,14 +176,14 @@ export const FileViewer: Story = {
           "#pdf-zoom-in, #pdf-zoom-out, #pdf-zoom-reset, #pdf-toggle-pagination",
         reason:
           "Dependency defect: react-doc-viewer's PDF controls are icon-only buttons with no accessible name.",
-        source: "src/lib/file-viewer/index.tsx:208",
+        source: "src/lib/file-viewer/index.tsx:269",
       },
       {
         rule: "color-contrast",
         selector: "#pdf-page-info",
         reason:
           "Dependency defect: react-doc-viewer's grey #999999 page counter is 2.8:1 on white.",
-        source: "src/lib/file-viewer/index.tsx:208",
+        source: "src/lib/file-viewer/index.tsx:269",
         themes: ["light"],
       },
     ),
@@ -232,7 +232,7 @@ export const Image: Story = {
     selector: "#image-img",
     reason:
       "Dependency defect: react-doc-viewer's image renderer sets no alt attribute.",
-    source: "src/lib/file-viewer/index.tsx:208",
+    source: "src/lib/file-viewer/index.tsx:269",
   }),
   args: {
     themeUI: "light",
@@ -567,7 +567,7 @@ const failedResponseStory = (
     await expect(observed.requests.some((url) => url.endsWith(fileName))).toBe(
       true,
     );
-    // The body renders as markdown: 2026-10-09-ui-components-library-file-viewer-http-error-body.
+    // The body (text/plain) renders as Markdown: 2026-10-09-ui-components-library-file-viewer-http-error-body.
     await expect(canvasElement.querySelector("canvas, img")).toBeNull();
     await expectOnlyLocalRequests();
   },
@@ -592,7 +592,7 @@ const SWITCH_DOCS = [
   { label: "Image", url: "./fixtures/sample.png" },
   { label: "Unsupported", url: UNSUPPORTED_URL },
   { label: "Blocked", url: "javascript:alert('xss')" },
-  { label: "Markdown", url: "./fixtures/malicious-markdown.txt" },
+  { label: "Markdown", url: "./fixtures/malicious-markdown.md" },
 ];
 
 const SwitchableViewer = (
@@ -695,33 +695,72 @@ export const MaliciousSvgFile: Story = {
   },
 };
 
-/** Markdown with `<script>`, event-handler HTML, a `javascript:` link and an
- * iframe. None of it may execute or reach the network. */
+const MALICIOUS_MARKDOWN_URL = "./fixtures/malicious-markdown.md";
+
+/** The malicious Markdown fixture rendered as Markdown, with nothing run,
+ * loaded or linked that should not be. */
+const expectMaliciousMarkdownInert: Story["play"] = async ({
+  canvasElement,
+}) => {
+  const canvas = within(canvasElement);
+  await expect(
+    await canvas.findByRole(
+      "heading",
+      { name: "Malicious markdown fixture" },
+      LOAD,
+    ),
+  ).toBeVisible();
+  await expect(canvasElement.querySelector("#md-renderer h1")).not.toBeNull();
+  await expect(
+    canvasElement.querySelector("script, iframe, embed, object, [onerror]"),
+  ).toBeNull();
+  await expect(canvas.getByText("click me").closest("a")).toBeNull();
+  await expect(canvasElement.querySelector("img")).toBeNull();
+  const image = canvas.getByRole("link", {
+    name: "Image: tracking pixel (evil.example)",
+  });
+  await expect(image.getAttribute("href")).toBe(
+    "https://evil.example/pixel.png",
+  );
+  await expect(image.getAttribute("rel")).toBe("noopener noreferrer");
+  await expect(image.getAttribute("target")).toBe("_blank");
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  await expectOnlyLocalRequests();
+};
+
+/** Markdown with `<script>`, event-handler HTML, a `javascript:` link, an
+ * iframe and a remote image. None of it may execute or reach the network: the
+ * link stays text and the image shows as a link. */
 export const MaliciousMarkdownFile: Story = {
   args: {
     themeUI: "light",
     backgroundUI: "light",
     className: "w-[800px]",
-    url: "./fixtures/malicious-markdown.txt",
-    fileName: "malicious-markdown.txt",
+    url: MALICIOUS_MARKDOWN_URL,
+    fileName: "malicious-markdown.md",
   },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(
-      await canvas.findByText("Malicious markdown fixture", {}, LOAD),
-    ).toBeVisible();
-    await expect(
-      canvasElement.querySelector("script, iframe, embed, object, [onerror]"),
-    ).toBeNull();
-    const hrefs = Array.from(
-      canvasElement.querySelectorAll("#md-renderer a"),
-    ).map((a) => a.getAttribute("href") ?? "");
-    await expect(hrefs.length).toBeGreaterThan(0);
-    for (const href of hrefs)
-      await expect(href).not.toMatch(/^\s*javascript:/i);
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    await expectOnlyLocalRequests();
+  play: expectMaliciousMarkdownInert,
+};
+
+/** The same file at a URL with no file name, served as `text/plain` as an IPFS
+ * gateway serves it. Every `text/plain` file not named `.txt` renders as
+ * Markdown, with the same guarantees. */
+export const MaliciousMarkdownWithoutFileName: Story = {
+  beforeEach: () => {
+    observed.stubs.set("ipfs/QmMaliciousMarkdown", async () => {
+      const source = await (await fetch(MALICIOUS_MARKDOWN_URL)).text();
+      return new Response(source, {
+        headers: { "content-type": "text/plain; charset=utf-8" },
+      });
+    });
   },
+  args: {
+    themeUI: "light",
+    backgroundUI: "light",
+    className: "w-[800px]",
+    url: "./ipfs/QmMaliciousMarkdown",
+  },
+  play: expectMaliciousMarkdownInert,
 };
 
 /** The observer itself: anything off-origin must be classified as remote. */
@@ -1084,7 +1123,7 @@ export const AfterEachRejectsRemoteRequests: Story = {
   },
 };
 
-const UNICODE_URL = "./fixtures/unicode.txt";
+const UNICODE_URL = "./fixtures/unicode.md";
 
 /** Reads the fixture with the browser's own UTF-8 decoder, as the reference. */
 const loadUnicodeSource = async () => ({

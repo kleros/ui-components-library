@@ -19,14 +19,11 @@ import {
 } from "./utils";
 
 import CopiableComponent from "../lib/copiable";
-import { a11yExceptions } from "./a11y";
-import { TOOLTIP_TRIGGER_NESTED } from "./a11y-defects";
 
 const meta = {
   component: CopiableComponent,
   title: "Copiable",
   tags: ["autodocs"],
-  parameters: a11yExceptions(TOOLTIP_TRIGGER_NESTED),
   // The clipboard API needs a user permission in headless browsers, so it is
   // stubbed for every story and restored afterwards.
   beforeEach: () => {
@@ -47,7 +44,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta> & IPreviewArgs;
 
-/** The real copy button (the inner one, wrapped by the tooltip trigger). */
+/** The copy button, which is also the tooltip trigger. */
 const getCopyButton = (canvasElement: HTMLElement) =>
   canvasElement.querySelector("button") as HTMLButtonElement;
 

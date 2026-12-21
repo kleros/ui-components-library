@@ -16,13 +16,15 @@
   "exports": {
     ".": {
       "types": "./dist/ui-components-library.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
     },
     "./style.css": "./dist/assets/index.css",
     "./theme.css": "./dist/assets/theme.css",
     "./kit": {
       "types": "./dist/kit/index.d.ts",
-      "import": "./dist/kit/index.js"
+      "import": "./dist/kit/index.js",
+      "default": "./dist/kit/index.js"
     },
     "./eslint": {
       "import": "./eslint/index.mjs"
