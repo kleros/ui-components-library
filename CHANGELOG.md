@@ -6,6 +6,10 @@ Every pull request that changes what a consumer sees adds its entry under **Unre
 
 ## [Unreleased]
 
+## [3.11.0] - 2026-12-21
+
+This release is built from `main`. It does not contain the `3.11.0-beta.0` and `3.11.0-beta.1` prereleases from the `kleros-ui-system` branch, so it has no `./kit` or `./eslint` entry point. That work continues as `3.12.0-beta`. An app that uses those entry points must pin the exact beta version, because a `^3.11.0-beta.1` range resolves to this release.
+
 ### Breaking changes
 
 None in the API: no component, prop or type is removed. Some behaviour changes can still affect an app, each described below:
@@ -106,6 +110,7 @@ None.
 
 Earlier releases are recorded only as git tags; see the [tags](https://github.com/kleros/ui-components-library/tags).
 
-[Unreleased]: https://github.com/kleros/ui-components-library/compare/v3.10.0...HEAD
+[Unreleased]: https://github.com/kleros/ui-components-library/compare/v3.11.0...HEAD
+[3.11.0]: https://github.com/kleros/ui-components-library/compare/v3.10.0...v3.11.0
 [3.10.0]: https://github.com/kleros/ui-components-library/compare/v3.9.0...v3.10.0
 [3.9.0]: https://github.com/kleros/ui-components-library/releases/tag/v3.9.0
