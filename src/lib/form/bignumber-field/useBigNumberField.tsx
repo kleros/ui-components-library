@@ -11,7 +11,7 @@ import React, {
 } from "react";
 import BigNumber from "bignumber.js";
 import {
-  DEFAULT_FORMAT,
+  resolveFormat,
   formatBigNumber as formatNumber,
   type FormatOptions,
 } from "./format";
@@ -301,10 +301,7 @@ export function useBigNumberField(props: BigNumberFieldProps) {
   const unformatValue = (formattedValue: string): string => {
     if (!formattedValue) return "";
 
-    const formatConfig = {
-      ...DEFAULT_FORMAT,
-      ...props.formatOptions,
-    };
+    const formatConfig = resolveFormat(props.formatOptions);
 
     // Remove prefix and suffix
     let result = formattedValue;

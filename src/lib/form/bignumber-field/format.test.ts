@@ -14,6 +14,24 @@ describe("formatBigNumber", () => {
     expect(formatBigNumber("0")).toBe("0");
   });
 
+  it("keeps the default of an option set to undefined, so 1.5 never shows as 15", () => {
+    const formatOptions = {
+      decimalSeparator: undefined,
+      groupSeparator: undefined,
+      groupSize: undefined,
+    };
+    expect(formatBigNumber("1.5", { formatOptions })).toBe("1.5");
+    expect(formatBigNumber("1234.5", { formatOptions })).toBe("1,234.5");
+  });
+
+  it("never writes the groups and the decimals with the same separator", () => {
+    const format = (formatOptions: object) =>
+      formatBigNumber("1234567.891", { formatOptions });
+    expect(format({ decimalSeparator: "," })).toBe("1.234.567,891");
+    expect(format({ groupSeparator: "." })).toBe("1.234.567,891");
+    expect(format({ groupSeparator: " " })).toBe("1 234 567.891");
+  });
+
   it("never uses exponential notation and loses no precision", () => {
     expect(formatBigNumber("123456789012345678901234567890")).toBe(
       "123,456,789,012,345,678,901,234,567,890",

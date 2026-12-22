@@ -32,6 +32,27 @@ export const DEFAULT_FORMAT = {
 };
 
 /**
+ * The default format with the caller's options over it. A key set to `undefined` (a locale still loading) keeps its
+ * default, and one separator set to the other's default swaps the two: with the same character for both, 1234.5 would
+ * read "1,234,5".
+ */
+export const resolveFormat = (
+  formatOptions: FormatOptions = {},
+): Required<FormatOptions> => {
+  const set = Object.fromEntries(
+    Object.entries(formatOptions).filter(([, value]) => value !== undefined),
+  ) as FormatOptions;
+  const format = { ...DEFAULT_FORMAT, ...set };
+  if (format.decimalSeparator === format.groupSeparator) {
+    if (set.groupSeparator === undefined)
+      format.groupSeparator = DEFAULT_FORMAT.decimalSeparator;
+    else if (set.decimalSeparator === undefined)
+      format.decimalSeparator = DEFAULT_FORMAT.groupSeparator;
+  }
+  return format;
+};
+
+/**
  * How `formatBigNumber` cuts the digits past `decimalPlaces`, named as in `Intl.NumberFormat`'s `roundingMode`:
  * `"halfExpand"` rounds half away from zero, `"trunc"` drops them (toward zero), so the text never shows more than
  * the value.
@@ -61,7 +82,10 @@ export interface FormatBigNumberOptions {
    * same options ("<0.0001" at 4 places, "-<0.0001" when negative, "<1" at 0), not as zero.
    */
   lessThanStep?: boolean;
-  /** Separators, grouping, prefix and suffix, over the default "1,234.5": the BigNumberField `formatOptions`. */
+  /**
+   * Separators, grouping, prefix and suffix, over the default "1,234.5": the BigNumberField `formatOptions`.
+   * Set only `decimalSeparator: ","` and the groups take the ".".
+   */
   formatOptions?: FormatOptions;
 }
 
@@ -92,7 +116,7 @@ export function formatBigNumber(
     lessThanStep,
     formatOptions,
   } = options;
-  const format = { ...DEFAULT_FORMAT, ...formatOptions };
+  const format = resolveFormat(formatOptions);
   const number = new Big(
     typeof value === "bigint" ? String(value) : value,
   ).shiftedBy(-baseUnitDecimals);
