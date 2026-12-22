@@ -49,6 +49,7 @@
     "story-types.d.ts",
     "bin",
     "templates",
-    "src/stories/kit"
+    "src/stories/kit",
+    "src/native/kit"
   ]
 }

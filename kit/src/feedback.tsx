@@ -82,11 +82,11 @@ export function EmptyState({ title, description, action, icon, className }: Read
   return (
     <div className={cn("flex flex-col items-center gap-2 px-6 py-12 text-center", className)}>
       {icon}
-      {/* A centred item is as wide as its longest word: max-w-full caps it at the block, so break-words can wrap
+      {/* A centred item is as wide as its longest word: max-w-full caps it at the block, so overflow-wrap can wrap
           an unbroken hash or address inside the block instead of spilling past both sides. */}
-      <p className="text-klerosUIComponentsPrimaryText max-w-full text-lg font-semibold break-words">{title}</p>
+      <p className="text-klerosUIComponentsPrimaryText max-w-full text-lg font-semibold [overflow-wrap:anywhere]">{title}</p>
       {description && (
-        <p className="text-klerosUIComponentsSecondaryText max-w-full text-sm break-words">{description}</p>
+        <p className="text-klerosUIComponentsSecondaryText max-w-full text-sm [overflow-wrap:anywhere]">{description}</p>
       )}
       {isButtonAction(action) ? (
         <Button variant="secondary" small text={action.text} onPress={action.onPress} />
@@ -165,8 +165,9 @@ export function InfoCard({ children, variant = "info", className }: Readonly<Inf
         {/* The glyph tells the variants apart, so it is drawn in PrimaryText (3:1 or more on every fill, both modes). */}
         <path d={INFO_GLYPH[variant]} className="stroke-klerosUIComponentsPrimaryText" />
       </svg>
-      {/* break-words: an unbroken hash or address wraps inside the card instead of running past its border. */}
-      <div className="min-w-0 flex-1 break-words">
+      {/* overflow-wrap:anywhere, not break-words: an unbroken hash or address wraps inside the card instead of running
+          past its border, and does not count towards the card's own minimum width in a row. */}
+      <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         <span className="sr-only">{`${INFO_WORD[variant]}: `}</span>
         {children}
       </div>

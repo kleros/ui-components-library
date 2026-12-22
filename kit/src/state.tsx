@@ -21,7 +21,7 @@ export interface ErrorStateProps {
 export function ErrorState({ title = "Something went wrong", message = "Please try again.", onRetry, className }: Readonly<ErrorStateProps>) {
   return (
     <div className={cn("flex flex-col items-start gap-3", className)}>
-      <AlertMessage variant="error" title={title} msg={message} className="w-full" />
+      <AlertMessage variant="error" title={title} msg={message} className="w-full [overflow-wrap:anywhere]" />
       {onRetry && <Button variant="secondary" small text="Retry" onPress={onRetry} />}
     </div>
   );

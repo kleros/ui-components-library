@@ -41,7 +41,7 @@ export function StatCard({ label, value, hint, icon, isLoading, className }: Rea
 
 /** Shortens `0x1234567890abcdef…` to `0x1234…cdef`. */
 export function shortenAddress(address: string, chars = 4): string {
-  return address.length <= 2 + chars * 2 ? address : `${address.slice(0, 2 + chars)}…${address.slice(-chars)}`;
+  return address.length <= 2 + chars * 2 ? address : `${address.slice(0, 2 + chars)}…${address.slice(address.length - chars)}`;
 }
 
 export interface AddressDisplayProps {
@@ -64,14 +64,15 @@ export interface AddressDisplayProps {
 export function AddressDisplay({ address, chars = 4, explorerUrl, copyInfo = "Copy address", className }: Readonly<AddressDisplayProps>) {
   const short = shortenAddress(address, chars);
   return (
-    <Copiable copiableContent={address} info={copyInfo} className={cn("font-mono text-sm", className)}>
+    // Keyed: within two seconds of a copy, Copiable still says "copied" and ignores a press, also for a new address.
+    <Copiable key={address} copiableContent={address} info={copyInfo} className={cn("font-mono text-sm", className)}>
       <span className="inline-flex items-center gap-1">
         <Tooltip text={address}>
           <span className="text-klerosUIComponentsPrimaryText">{short}</span>
         </Tooltip>
         {explorerUrl ? (
           <a
-            href={`${explorerUrl}/address/${address}`}
+            href={`${explorerUrl.replace(/\/$/, "")}/address/${address}`}
             target="_blank"
             rel="noopener noreferrer"
             aria-label={`View ${address} on the explorer`}
@@ -279,6 +280,8 @@ const ROW_INTERACTIVE = "a, button, input, select, textarea, label, [role=button
 // The same for a core Slider: a role="group" around a hidden range input, so a click on its track or thumb lands on
 // divs. Found without :has(), which closest() throws on in Firefox before 121.
 function isOwnAction(target: Element, row: Element): boolean {
+  // A menu or dialog a cell opens in a portal: React passes its clicks up to the row, but it is not in the row.
+  if (!row.contains(target)) return true;
   const hit = target.closest(ROW_INTERACTIVE);
   if (hit && row.contains(hit)) return true;
   const group = target.closest("[role=group]");

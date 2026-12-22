@@ -64,11 +64,11 @@ export function FormField({ label, htmlFor, help, error, children, className }: 
       </label>
       {control}
       {error ? (
-        <p id={messageId} role="alert" className="text-klerosUIComponentsError mt-px text-sm">
+        <p id={messageId} role="alert" className="text-klerosUIComponentsError mt-px text-sm [overflow-wrap:anywhere]">
           {error}
         </p>
       ) : (
-        help && <p id={messageId} className="text-klerosUIComponentsSecondaryText mt-px text-sm">{help}</p>
+        help && <p id={messageId} className="text-klerosUIComponentsSecondaryText mt-px text-sm [overflow-wrap:anywhere]">{help}</p>
       )}
     </div>
   );
@@ -133,6 +133,7 @@ export interface WizardShellProps {
  * Next runs the step's `validate` and moves on only when it returns true; Submit runs the last step's `validate`, then `onSubmit`.
  * It renders a `form`, so Enter in a field acts as Next and the fields' own constraints (`isRequired`) also hold Next.
  * Put no form element (the core `Form` included) inside a step's content, and do not nest the shell in a form: browsers do not submit a form inside a form, so Enter in such a field does nothing.
+ * The fields stay editable while an async `validate` is pending; after an edit it runs again before the shell moves on.
  * Back is hidden on the first step. A double click on Next or Submit counts once, so it never skips a step.
  * Uncontrolled by default; pass `step` and `onStepChange` to control it.
  * After a successful submit the shell stays on the last step: the confirmation is yours, rendered in its place.
@@ -183,11 +184,21 @@ export function WizardShell({
   const [ownStep, setOwnStep] = useState(defaultStep);
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
+  const touched = useRef(false);
   const shown = useRef<number | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const statusRef = useRef<HTMLParagraphElement>(null);
   const lastIndex = steps.length - 1;
-  const current = Math.min(Math.max(step ?? ownStep, 0), Math.max(lastIndex, 0));
+  // A step read from a URL or saved state can be NaN or a fraction: whole numbers only, NaN is the first step.
+  const current = Math.min(Math.max(Math.trunc(step ?? ownStep) || 0, 0), Math.max(lastIndex, 0));
+  // What is on screen now, for an advance() that waited on a validate. null once unmounted.
+  const live = useRef<(Pick<WizardShellProps, "steps" | "onSubmit"> & { current: number }) | null>(null);
+  useEffect(() => {
+    live.current = { current, steps, onSubmit };
+    return () => {
+      live.current = null;
+    };
+  }, [current, steps, onSubmit]);
 
   // When the step changes, move focus to its name, so a screen reader announces the new step and Tab goes to its
   // first field. Not on the first render (React's StrictMode runs this twice with the same step), and only when focus
@@ -215,10 +226,18 @@ export function WizardShell({
     setPending(true);
     const at = current;
     try {
-      const valid = (await steps[at].validate?.()) ?? true;
-      if (!valid) return;
+      let now: Pick<WizardShellProps, "steps" | "onSubmit"> = { steps, onSubmit };
+      do {
+        touched.current = false;
+        const valid = (await now.steps[at].validate?.()) ?? true;
+        if (!valid) return;
+        // Unmounted, or moved to another step by its parent, while validate was pending: nothing to advance.
+        if (live.current?.current !== at) return;
+        // The fields stay editable meanwhile: after an edit, validate what is on screen now, and submit that.
+        now = live.current;
+      } while (touched.current);
       if (at < lastIndex) go(at + 1);
-      else await onSubmit();
+      else await now.onSubmit();
     } catch (error) {
       // A validate or onSubmit that throws keeps the step. Reported once, not left as an unhandled rejection.
       console.error(error);
@@ -226,6 +245,10 @@ export function WizardShell({
       busy.current = false;
       setPending(false);
     }
+  };
+
+  const touch = () => {
+    touched.current = true;
   };
 
   const isLast = current === lastIndex;
@@ -268,7 +291,11 @@ export function WizardShell({
           </>
         }
       >
-        {steps[current].content}
+        {/* No box of its own, so the fields stay FormStack's flex items. The events reach it from a picker's portal too.
+            Keyed: two steps with the same component in the same place must not share its state. */}
+        <div key={current} className="contents" onChangeCapture={touch} onKeyDownCapture={touch} onClickCapture={touch}>
+          {steps[current].content}
+        </div>
       </FormStack>
     </form>
   );
