@@ -12,6 +12,9 @@ is the old v2 API. It is short: read it whole.
 - After a library update: `npx -p @kleros/ui-components-library kleros-ui sync`, then
   `npx -p @kleros/ui-components-library kleros-ui init`.
 - Never write the setup by hand. React 18 only.
+- Tests in Vitest: its config needs
+  `test: { environment: "jsdom", server: { deps: { inline: ["@kleros/ui-components-library"] } } }`. Without `inline`,
+  importing the library or its kit fails with `Unknown file extension ".css"`.
 
 ## Workflow (every UI task)
 1. Look each piece up in `agent/CATALOG.md` and in the app's `kleros-ui.json`. A row has the part's props, item shapes
@@ -72,6 +75,8 @@ is the old v2 API. It is short: read it whole.
 
 ## Traps
 `tsc` and the lint do not catch these.
+- An app with a wallet: a "wrong network" message alone leaves the user stuck. Put the kit's `ChainGuard` around what
+  needs the wallet (it has the connect and the switch button), or add a switch button of your own.
 - Votes, tallies, rulings and appeals: always list ruling 0, "Refuse to arbitrate", with its count and share, even at 0
   votes. Add it yourself only when no answer has id 0.
 - Court periods as `StatusBadge` tones: evidence info, commit neutral, vote accent, appeal warning, execution success.
