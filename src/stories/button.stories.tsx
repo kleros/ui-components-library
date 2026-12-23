@@ -138,17 +138,13 @@ export const LoadingButton: Story = {
     themeUI: "dark",
     backgroundUI: "light",
   },
-  parameters: a11yExceptions({
-    rule: "button-name",
-    selector: "button[data-disabled]",
-    reason:
-      "Library defect: while loading, the label is `invisible` and the button has no accessible name.",
-    source: "src/lib/button/ButtonText.tsx:14",
-  }),
   play: async ({ canvasElement, args }) => {
-    const button = within(canvasElement).getByRole("button");
+    const button = within(canvasElement).getByRole("button", {
+      name: "Loading",
+    });
     await expect(button).toBeDisabled();
-    // loading spinner replaces the (hidden) text
+    await expect(button).toHaveAttribute("aria-busy", "true");
+    // loading spinner replaces the (hidden) text, which still names the button
     await expect(button.querySelector(".button-loading")).toBeInTheDocument();
     await expect(within(button).getByText("Loading")).toHaveClass("invisible");
     await userEvent.click(button);

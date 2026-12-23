@@ -18,7 +18,7 @@ const KlerosSymbol: React.FC<Pick<ButtonProps, "isDisabled" | "variant">> = ({
         "fill-klerosUIComponentsStroke animate-breathing",
         (isPrimary || isTertiary) && ["fill-klerosUIComponentsWhiteBackground"],
         isSecondary && ["fill-klerosUIComponentsPrimaryBlue"],
-        isDisabled && ["fill-klerosUIComponentsStroke"],
+        isDisabled && ["fill-klerosUIComponentsPrimaryText/75"],
       )}
     />
   );

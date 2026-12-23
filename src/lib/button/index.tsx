@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef } from "react";
 import { cn } from "../../utils";
+import { useIsomorphicLayoutEffect } from "usehooks-ts";
 import { hasContent } from "../../utils/has-content";
 import {
   Button as AriaButton,
@@ -18,7 +19,9 @@ export interface BaseButtonProps {
    */
   small?: boolean;
   /**
-   * Indicate if button is in loading state
+   * Show the loading mark in place of the label. Until it is false again,
+   * presses do nothing and a `type="submit"` button does not submit its form.
+   * The button keeps focus and its accessible name, and is marked busy.
    * @default false
    */
   isLoading?: boolean;
@@ -48,6 +51,13 @@ export interface ButtonProps
   icon?: React.ReactNode;
   className?: string;
 }
+
+/** The events that begin a press, and those that end one. */
+const PRESS_START = ["pointerdown", "mousedown", "touchstart", "keydown"];
+const PRESS_END = ["pointerup", "mouseup", "touchend", "keyup"];
+/** Escape, Tab and the like go through: a dialog around the button needs them. */
+const isPressKey = (event: Event) =>
+  !(event instanceof KeyboardEvent) || [" ", "Enter"].includes(event.key);
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   {
@@ -82,6 +92,64 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function Button(
     return () => element.removeAttribute("title");
   }, [title]);
 
+  // isLoading does not set react-aria's isPending, which turns a submit button into a plain one: the click that started
+  // the loading then submits nothing, and Enter in a field submits through the form's next button, or through none
+  // when it is the only field. It also announces the button's name, without saying that it is busy. Here the button
+  // keeps its type, and what would press it stops at the element, before react-aria hears it. An app that sets
+  // isPending gets the same.
+  const isBusy = isLoading || props.isPending;
+  const { type } = props;
+  useIsomorphicLayoutEffect(() => {
+    const element = buttonRef.current;
+    if (!element || !isBusy) return;
+    // Space calls onPress on key up, right before the browser's click, which submits. When that onPress starts the
+    // loading, this one click still goes through.
+    let isStartingClick = window.event?.type === "keyup";
+    const timer = setTimeout(() => {
+      isStartingClick = false;
+    });
+    // A press that began before the loading may end, or react-aria would think the button is still held down.
+    let isBlocked = false;
+    const onStart = (event: Event) => {
+      if (!isPressKey(event)) return;
+      isBlocked = true;
+      event.stopImmediatePropagation();
+    };
+    const onEnd = (event: Event) => {
+      if (isBlocked && isPressKey(event)) event.stopImmediatePropagation();
+    };
+    const onClick = (event: Event) => {
+      event.stopImmediatePropagation();
+      if (!isStartingClick) event.preventDefault();
+      isStartingClick = false;
+    };
+    const listeners: [string, (event: Event) => void][] = [
+      ...PRESS_START.map((name) => [name, onStart] as [string, typeof onStart]),
+      ...PRESS_END.map((name) => [name, onEnd] as [string, typeof onEnd]),
+      ["click", onClick],
+    ];
+    for (const [name, listener] of listeners)
+      element.addEventListener(name, listener, true);
+    return () => {
+      clearTimeout(timer);
+      for (const [name, listener] of listeners)
+        element.removeEventListener(name, listener, true);
+    };
+  }, [isBusy]);
+  // react-aria-components drops aria-busy and aria-disabled too. It writes the type and aria-disabled itself when
+  // isPending changes, so they are set after every render.
+  useIsomorphicLayoutEffect(() => {
+    const element = buttonRef.current;
+    if (!element || !isBusy) return;
+    element.setAttribute("aria-busy", "true");
+    element.setAttribute("aria-disabled", "true");
+    if (type) element.type = type;
+    return () => {
+      element.removeAttribute("aria-busy");
+      element.removeAttribute("aria-disabled");
+    };
+  });
+
   const isPrimary = variant === "primary" || variant === undefined;
   const isSecondary = variant === "secondary";
   const isTertiary = variant === "tertiary";
@@ -115,7 +183,9 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function Button(
       {...{ variant, isLoading, isDisabled, ...props }}
       ref={setRefs}
       aria-label={
-        props["aria-label"] ?? (hasContent(children) ? text : undefined)
+        // the label that isLoading hides cannot name the button
+        props["aria-label"] ??
+        (isLoading || hasContent(children) ? text : undefined)
       }
     >
       {(values) => (
