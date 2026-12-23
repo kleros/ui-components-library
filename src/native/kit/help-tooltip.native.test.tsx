@@ -1,9 +1,11 @@
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
+import { userEvent } from "@vitest/browser/context";
 
 import { HelpTooltip } from "../../../kit/src/app";
 import { KeyValueList, StatCard } from "../../../kit/src/data";
+import { tap } from "../tap";
 // Last, so that the kit's classes, which the library's own stylesheets leave out, win
 import "../../../.storybook/preview.css";
 
@@ -138,4 +140,80 @@ test("a label with an icon or of several parts stays one row, the ? at its end",
     expect(found.all.left - iconBox.right).toBeCloseTo(4, 0);
     unmount();
   }
+});
+
+describe("opening and closing the help", () => {
+  const renderTwo = () =>
+    render(
+      <div className="flex flex-col items-center gap-10 pt-40">
+        <HelpTooltip text="First help">First</HelpTooltip>
+        <HelpTooltip text="Second help">Second</HelpTooltip>
+        <p>Elsewhere</p>
+      </div>,
+    );
+  const markOf = (label: string) =>
+    screen.getByRole("button", { name: `About ${label}` });
+  const expectOpen = (help: string) =>
+    waitFor(() => {
+      const open = screen.getAllByRole("tooltip");
+      expect(open.map((tooltip) => tooltip.textContent)).toEqual([help]);
+    });
+  const expectClosed = () =>
+    waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
+
+  test("a tap opens it and a second tap closes it", async () => {
+    renderTwo();
+    await tap(markOf("First"));
+    await expectOpen("First help");
+    await tap(markOf("First"));
+    await expectClosed();
+  });
+
+  test("a tap elsewhere closes it, and a tap on another ? swaps the two", async () => {
+    renderTwo();
+    await tap(markOf("First"));
+    await expectOpen("First help");
+    await tap(markOf("Second"));
+    await expectOpen("Second help");
+    await tap(screen.getByText("Elsewhere"));
+    await expectClosed();
+  });
+
+  test("a mouse click keeps it open until the pointer leaves", async () => {
+    renderTwo();
+    await userEvent.hover(markOf("First"));
+    await expectOpen("First help");
+    await userEvent.click(markOf("First"));
+    await expectOpen("First help");
+    await userEvent.hover(screen.getByText("Elsewhere"));
+    await expectClosed();
+  });
+
+  test("Escape closes it after a tap", async () => {
+    renderTwo();
+    await tap(markOf("First"));
+    await expectOpen("First help");
+    await userEvent.keyboard("{Escape}");
+    await expectClosed();
+  });
+});
+
+test("the ? takes a press within 24 px", () => {
+  render(
+    <div className="p-10">
+      <HelpTooltip text="Help">Coherence</HelpTooltip>
+    </div>,
+  );
+  const mark = screen.getByRole("button", { name: "About Coherence" });
+  const { left, top } = mark.getBoundingClientRect();
+  const takes = (x: number, y: number) =>
+    mark.contains(document.elementFromPoint(left + x, top + y));
+  for (const [x, y] of [
+    [-3.5, 8],
+    [19.5, 8],
+    [8, -3.5],
+    [8, 19.5],
+  ])
+    expect(takes(x, y)).toBe(true);
+  expect(takes(-5, 8)).toBe(false);
 });

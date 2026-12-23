@@ -1,4 +1,4 @@
-import React, { useId, useSyncExternalStore } from "react";
+import React, { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { Button, Card, Switch, Tooltip } from "@kleros/ui-components-library";
 import { cn } from "./cn.js";
 import { Spinner } from "./feedback.js";
@@ -98,7 +98,8 @@ function isWords(label: React.ReactNode): boolean {
 }
 
 /**
- * A label followed by a "?" that shows help on hover or focus (core `Tooltip`).
+ * A label followed by a "?" that shows help on hover, focus or a tap (core `Tooltip`). A second tap, or a tap elsewhere,
+ * closes it.
  * The "?" is named after the label ("About Coherence", or "More information" when the label is not plain text) and
  * carries the help text as its description.
  * When a plain-text label wraps, the "?" stays beside its last word. To style such a label, put the classes on the
@@ -108,20 +109,47 @@ function isWords(label: React.ReactNode): boolean {
 export function HelpTooltip({ text, children, place = "top" }: Readonly<HelpTooltipProps>) {
   const plain = plainText(children);
   const words = isWords(children);
+  const [open, setOpen] = useState(false);
+  const mark = useRef<HTMLSpanElement>(null);
+  const isTouch = useRef(false);
+
+  // A finger has no hover to end, so a tap anywhere else closes the help.
+  useEffect(() => {
+    if (!open) return;
+    const closeOutside = (event: PointerEvent) => {
+      if (event.pointerType === "touch" && !mark.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOutside, true);
+    return () => document.removeEventListener("pointerdown", closeOutside, true);
+  }, [open]);
+
   // inline-flex: the core wrapper is a block div, whose line box would set the "?" on the baseline, below the label's
   // centre. After words it hangs from the top of the last line, half the spare line height down: the centre too.
   // The name says what the "?" explains; the help text stays its description.
-  const mark = (
+  const trigger = (
     <Tooltip
       text={text}
       place={place}
+      isOpen={open}
+      onOpenChange={setOpen}
       wrapperProps={{
         className: cn("inline-flex", words && "-ms-4 mt-[calc((1lh-1rem)/2)] align-top"),
         "aria-label": plain ? `About ${plain}` : "More information",
         "aria-description": text,
+        // react-aria closes a tooltip as a press starts and opens none for a touch. Here the press leaves it as it was,
+        // and the click decides: a tap opens or closes it, a mouse click keeps it open.
+        onPointerDown: (event) => {
+          isTouch.current = event.pointerType === "touch";
+          setOpen(open);
+        },
+        onClick: () => setOpen(isTouch.current ? !open : true),
       }}
     >
-      <span className="border-klerosUIComponentsSecondaryText text-klerosUIComponentsSecondaryText inline-flex size-4 items-center justify-center rounded-full border text-xs leading-none">
+      {/* The ::after makes the 16px circle a 24px target. */}
+      <span
+        ref={mark}
+        className="border-klerosUIComponentsSecondaryText text-klerosUIComponentsSecondaryText relative inline-flex size-4 items-center justify-center rounded-full border text-xs leading-none after:absolute after:-inset-1.25 after:content-['']"
+      >
         ?
       </span>
     </Tooltip>
@@ -133,12 +161,12 @@ export function HelpTooltip({ text, children, place = "top" }: Readonly<HelpTool
         // word and its padding, so the "?" is never alone on a line.
         <span>
           <span className="pe-5">{children}</span>
-          {mark}
+          {trigger}
         </span>
       ) : (
         <>
           {children}
-          {mark}
+          {trigger}
         </>
       )}
     </span>
