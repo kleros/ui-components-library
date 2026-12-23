@@ -17,7 +17,7 @@ import {
 import clsx from "clsx";
 import SelectButton from "./select-button";
 import Item, { IItem } from "./item";
-import { cn } from "../../../utils";
+import { cn, isUndefined } from "../../../utils";
 import { IDropdownCascader } from ".";
 
 interface IDropdownContainer
@@ -42,7 +42,8 @@ const DropdownContainer: React.FC<IDropdownContainer> = ({
     defaultSelectedKey ?? null,
   );
   const [expandedKeys, setExpandedKeys] = useState<Set<Key>>(new Set());
-  const confirmedKey = useContext(SelectStateContext)?.selectedKey;
+  const state = useContext(SelectStateContext);
+  const confirmedKey = state?.selectedKey;
 
   useEffect(() => {
     if (confirmedKey !== undefined) setSelectedKey(confirmedKey);
@@ -53,7 +54,7 @@ const DropdownContainer: React.FC<IDropdownContainer> = ({
   >(new Map());
 
   useEffect(() => {
-    if (defaultSelectedKey && isOpen)
+    if (!isUndefined(defaultSelectedKey) && isOpen)
       setExpandedKeys(new Set(getParentKeys(defaultSelectedKey)));
   }, [defaultSelectedKey, isOpen]);
 
@@ -90,6 +91,14 @@ const DropdownContainer: React.FC<IDropdownContainer> = ({
     return parentKeys.reverse();
   };
 
+  // The tree takes Escape to clear its selection once a row is selected. This one can't be cleared, so Escape did
+  // nothing there. It closes the list instead, and goes no further, so a Modal around the field stays open.
+  const closeOnEscape = (e: React.KeyboardEvent) => {
+    if (e.key !== "Escape") return;
+    e.stopPropagation();
+    state?.close();
+  };
+
   return (
     <Popover
       className={cn(
@@ -103,70 +112,72 @@ const DropdownContainer: React.FC<IDropdownContainer> = ({
       )}
     >
       <Dialog aria-label="dropdown-dialog">
-        <Tree
-          id="dropdown-tree"
-          ref={gridRef}
-          autoFocus="first"
-          items={items}
-          aria-label="dropdown-selection"
-          selectionMode="single"
-          selectionBehavior="toggle"
-          disallowEmptySelection
-          className={clsx(
-            "scrollbar box-border max-h-87.5 min-w-59.5",
-            "grid auto-cols-auto grid-flow-row-dense auto-rows-auto gap-x-0.25 gap-y-0.5 py-4",
-            "relative",
-          )}
-          selectedKeys={selectedKey === null ? [] : [selectedKey]}
-          expandedKeys={expandedKeys}
-          disabledKeys={disabledKeys}
-          onSelectionChange={(selection) => {
-            const key = Array.from(selection)[0];
+        <div className="contents" onKeyDownCapture={closeOnEscape}>
+          <Tree
+            id="dropdown-tree"
+            ref={gridRef}
+            autoFocus="first"
+            items={items}
+            aria-label="dropdown-selection"
+            selectionMode="single"
+            selectionBehavior="toggle"
+            disallowEmptySelection
+            className={clsx(
+              "scrollbar box-border max-h-87.5 min-w-59.5",
+              "grid auto-cols-auto grid-flow-row-dense auto-rows-auto gap-x-0.25 gap-y-0.5 py-4",
+              "relative",
+            )}
+            selectedKeys={selectedKey === null ? [] : [selectedKey]}
+            expandedKeys={expandedKeys}
+            disabledKeys={disabledKeys}
+            onSelectionChange={(selection) => {
+              const key = Array.from(selection)[0];
 
-            setExpandedKeys(new Set(getParentKeys(key)));
-            scrollToLevel(expandedKeys.size);
-            setSelectedKey(key);
-          }}
-          onExpandedChange={(keys) => {
-            scrollToLevel(keys.size);
-          }}
-        >
-          {function renderItem(
-            item: IItem,
-            level = 1,
-            parentKey: Key | null = null,
-          ) {
-            keyToLevelMap.current.set(item.id, { level, parentKey });
-            return (
-              <TreeItem
-                className={({ isFocusVisible, level }) =>
-                  cn(
-                    "w-59.5",
-                    isFocusVisible &&
-                      "bg-klerosUIComponentsMediumBlue outline-none",
-                    "selected:bg-klerosUIComponentsMediumBlue hover:bg-klerosUIComponentsMediumBlue",
-                    // This adds border between columns
-                    level !== 1 && [
-                      "before:bg-klerosUIComponentsStroke before:absolute before:w-0.25",
-                      "before:top-0 before:bottom-0 before:left-[calc(var(--tree-item-level))_*_239px]",
-                    ],
-                  )
-                }
-                style={{
-                  gridArea: `auto / var(--tree-item-level)`,
-                }}
-                textValue={item.label}
-              >
-                <Item {...item} />
-                <Collection items={item.children}>
-                  {(childrenItem) =>
-                    renderItem(childrenItem, level + 1, item.id)
+              setExpandedKeys(new Set(getParentKeys(key)));
+              scrollToLevel(expandedKeys.size);
+              setSelectedKey(key);
+            }}
+            onExpandedChange={(keys) => {
+              scrollToLevel(keys.size);
+            }}
+          >
+            {function renderItem(
+              item: IItem,
+              level = 1,
+              parentKey: Key | null = null,
+            ) {
+              keyToLevelMap.current.set(item.id, { level, parentKey });
+              return (
+                <TreeItem
+                  className={({ isFocusVisible, level }) =>
+                    cn(
+                      "w-59.5",
+                      isFocusVisible &&
+                        "bg-klerosUIComponentsMediumBlue outline-none",
+                      "selected:bg-klerosUIComponentsMediumBlue hover:bg-klerosUIComponentsMediumBlue",
+                      // This adds border between columns
+                      level !== 1 && [
+                        "before:bg-klerosUIComponentsStroke before:absolute before:w-0.25",
+                        "before:top-0 before:bottom-0 before:left-[calc(var(--tree-item-level))_*_239px]",
+                      ],
+                    )
                   }
-                </Collection>
-              </TreeItem>
-            );
-          }}
-        </Tree>
+                  style={{
+                    gridArea: `auto / var(--tree-item-level)`,
+                  }}
+                  textValue={item.label}
+                >
+                  <Item {...item} />
+                  <Collection items={item.children}>
+                    {(childrenItem) =>
+                      renderItem(childrenItem, level + 1, item.id)
+                    }
+                  </Collection>
+                </TreeItem>
+              );
+            }}
+          </Tree>
+        </div>
         <SelectButton {...{ selectedKey, callback }} />
       </Dialog>
     </Popover>
