@@ -5,7 +5,7 @@ import { describe, expect, test } from "vitest";
 import { HelpTooltip } from "../../../kit/src/app";
 import { KeyValueList, StatCard } from "../../../kit/src/data";
 // Last, so that the kit's classes, which the library's own stylesheets leave out, win
-import "../../styles/storybook.css";
+import "../../../.storybook/preview.css";
 
 const LABEL = "Reward per coherent vote in this court";
 
