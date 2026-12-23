@@ -129,7 +129,10 @@ function useOpenState(
   return {
     isOpen: isOpen ?? open,
     onOpenChange: (next: boolean) => {
-      if (next && phase.current !== "used") phase.current = "waiting";
+      // A trigger focused as it appears, before the listeners above are there, opens by the keyboard focus it has.
+      const isUsed =
+        phase.current === "used" || trigger.current?.matches(":focus-visible");
+      if (next && !isUsed) phase.current = "waiting";
       else change(next);
     },
   };

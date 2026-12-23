@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { page, userEvent } from "@vitest/browser/context";
@@ -222,6 +222,31 @@ test("keyboard focus opens the tooltip under a still pointer", async () => {
   expect(tooltip()).toBeNull();
   await userEvent.keyboard("{Tab}");
   expect(screen.getByText("Trigger")).toHaveFocus();
+  await screen.findByRole("tooltip");
+});
+
+test("a trigger that gets the keyboard focus as it appears opens its tooltip", async () => {
+  // as the first control of a dialog opened by keyboard
+  const FocusOnMount = () => {
+    const ref = useRef<HTMLSpanElement>(null);
+    useEffect(() => {
+      ref.current?.closest<HTMLElement>("[role=button]")?.focus();
+    }, []);
+    return <span ref={ref}>Trigger</span>;
+  };
+  const Opener = () => {
+    const [isOpen, setIsOpen] = useState(false);
+    return isOpen ? (
+      <Tooltip text="Full text">
+        <FocusOnMount />
+      </Tooltip>
+    ) : (
+      <Button text="Open" onPress={() => setIsOpen(true)} />
+    );
+  };
+  render(<Opener />);
+  await userEvent.keyboard("{Tab}{Enter}");
+  await screen.findByText("Trigger");
   await screen.findByRole("tooltip");
 });
 
