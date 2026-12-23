@@ -158,7 +158,7 @@ function FileUploader({
           <small
             id="dropzone-label"
             className={cn(
-              "text-klerosUIComponentsSecondaryText text-justify text-base",
+              "text-klerosUIComponentsSecondaryText text-left text-base",
               {
                 "text-klerosUIComponentsSuccess": variant === "success",
                 "text-klerosUIComponentsError": variant === "error",
