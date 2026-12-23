@@ -82,34 +82,65 @@ export interface HelpTooltipProps {
   place?: "top" | "bottom" | "left" | "right";
 }
 
-// The "?" trigger's accessible name: "About <label>" when the label is plain text, else a generic name.
-function helpName(label: React.ReactNode): string {
+// The label's text when it is strings and numbers only, else "".
+function plainText(label: React.ReactNode): string {
   const parts = React.Children.toArray(label);
-  const plain = parts.every((p) => typeof p === "string" || typeof p === "number") ? parts.join("").trim() : "";
-  return plain ? `About ${plain}` : "More information";
+  return parts.every((p) => typeof p === "string" || typeof p === "number") ? parts.join("").trim() : "";
+}
+
+// A label of words only: plain text, alone or in one of these tags with no style of its own. It can wrap like a
+// sentence, with the "?" after its last word. Any other label (an icon beside text, say) stays a flex row.
+const TEXT_TAGS = new Set<unknown>(["strong", "b", "em", "i", "span"]);
+function isWords(label: React.ReactNode): boolean {
+  if (!React.isValidElement<React.HTMLAttributes<HTMLElement>>(label)) return plainText(label) !== "";
+  const { children, className, style } = label.props;
+  return TEXT_TAGS.has(label.type) && !className && !style && plainText(children) !== "";
 }
 
 /**
  * A label followed by a "?" that shows help on hover or focus (core `Tooltip`).
  * The "?" is named after the label ("About Coherence", or "More information" when the label is not plain text) and
  * carries the help text as its description.
+ * When a plain-text label wraps, the "?" stays beside its last word. To style such a label, put the classes on the
+ * element around the `HelpTooltip`.
  * @example <HelpTooltip text="Share of your votes that matched the final ruling.">Coherence</HelpTooltip>
  */
 export function HelpTooltip({ text, children, place = "top" }: Readonly<HelpTooltipProps>) {
+  const plain = plainText(children);
+  const words = isWords(children);
+  // inline-flex: the core wrapper is a block div, whose line box would set the "?" on the baseline, below the label's
+  // centre. After words it hangs from the top of the last line, half the spare line height down: the centre too.
+  // The name says what the "?" explains; the help text stays its description.
+  const mark = (
+    <Tooltip
+      text={text}
+      place={place}
+      wrapperProps={{
+        className: cn("inline-flex", words && "-ms-4 mt-[calc((1lh-1rem)/2)] align-top"),
+        "aria-label": plain ? `About ${plain}` : "More information",
+        "aria-description": text,
+      }}
+    >
+      <span className="border-klerosUIComponentsSecondaryText text-klerosUIComponentsSecondaryText inline-flex size-4 items-center justify-center rounded-full border text-xs leading-none">
+        ?
+      </span>
+    </Tooltip>
+  );
   return (
-    <span className="inline-flex items-center gap-1">
-      {children}
-      {/* inline-flex: the core wrapper is a block div, whose line box would set the "?" on the baseline, below the
-          label's centre. The name says what the "?" explains; the help text stays its description. */}
-      <Tooltip
-        text={text}
-        place={place}
-        wrapperProps={{ className: "inline-flex", "aria-label": helpName(children), "aria-description": text }}
-      >
-        <span className="border-klerosUIComponentsSecondaryText text-klerosUIComponentsSecondaryText inline-flex size-4 items-center justify-center rounded-full border text-xs leading-none">
-          ?
+    <span className="inline-flex min-h-4 items-center gap-1">
+      {words ? (
+        // The padding holds the gap and the place of the "?", which moves back into it. A line never breaks between a
+        // word and its padding, so the "?" is never alone on a line.
+        <span>
+          <span className="pe-5">{children}</span>
+          {mark}
         </span>
-      </Tooltip>
+      ) : (
+        <>
+          {children}
+          {mark}
+        </>
+      )}
     </span>
   );
 }
