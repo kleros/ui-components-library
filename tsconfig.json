@@ -48,6 +48,8 @@
     "recipes",
     "story-types.d.ts",
     "bin",
-    "templates"
+    "templates",
+    "src/stories/kit",
+    "src/native/kit"
   ]
 }

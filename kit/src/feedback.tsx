@@ -5,7 +5,7 @@ import { cn } from "./cn.js";
 export interface SkeletonProps {
   /** Tailwind size classes, e.g. `"h-6 w-40"`. @default "h-4 w-full" */
   className?: string;
-  /** Render this many stacked bars. @default 1 */
+  /** Render this many bars, stacked 8px apart in one full-width wrapper (one bar has no wrapper). @default 1 */
   count?: number;
 }
 
@@ -14,17 +14,16 @@ export interface SkeletonProps {
  * @example {isLoading ? <Skeleton className="h-24 w-full" count={3} /> : <List />}
  */
 export function Skeleton({ className, count = 1 }: Readonly<SkeletonProps>) {
-  return (
-    <>
-      {Array.from({ length: count }, (_, i) => (
-        <div
-          key={i}
-          aria-hidden
-          className={cn("bg-klerosUIComponentsSkeletonBackground rounded-base h-4 w-full animate-pulse", className)}
-        />
-      ))}
-    </>
-  );
+  const bars = Array.from({ length: count }, (_, i) => (
+    <div
+      key={i}
+      aria-hidden
+      className={cn("bg-klerosUIComponentsSkeletonBackground rounded-base h-4 w-full animate-pulse", className)}
+    />
+  ));
+  // Without a gap, bars touching each other read as one solid block. The wrapper is as wide as one bar would be:
+  // sized by its content it has no width in a flex row or a start-aligned column, and the bars collapse.
+  return count > 1 ? <div className="flex w-full flex-col gap-2">{bars}</div> : <>{bars}</>;
 }
 
 export interface SpinnerProps {
@@ -83,8 +82,12 @@ export function EmptyState({ title, description, action, icon, className }: Read
   return (
     <div className={cn("flex flex-col items-center gap-2 px-6 py-12 text-center", className)}>
       {icon}
-      <p className="text-klerosUIComponentsPrimaryText text-lg font-semibold">{title}</p>
-      {description && <p className="text-klerosUIComponentsSecondaryText text-sm">{description}</p>}
+      {/* A centred item is as wide as its longest word: max-w-full caps it at the block, so overflow-wrap can wrap
+          an unbroken hash or address inside the block instead of spilling past both sides. */}
+      <p className="text-klerosUIComponentsPrimaryText max-w-full text-lg font-semibold [overflow-wrap:anywhere]">{title}</p>
+      {description && (
+        <p className="text-klerosUIComponentsSecondaryText max-w-full text-sm [overflow-wrap:anywhere]">{description}</p>
+      )}
       {isButtonAction(action) ? (
         <Button variant="secondary" small text={action.text} onPress={action.onPress} />
       ) : (
@@ -162,7 +165,9 @@ export function InfoCard({ children, variant = "info", className }: Readonly<Inf
         {/* The glyph tells the variants apart, so it is drawn in PrimaryText (3:1 or more on every fill, both modes). */}
         <path d={INFO_GLYPH[variant]} className="stroke-klerosUIComponentsPrimaryText" />
       </svg>
-      <div className="min-w-0 flex-1">
+      {/* overflow-wrap:anywhere, not break-words: an unbroken hash or address wraps inside the card instead of running
+          past its border, and does not count towards the card's own minimum width in a row. */}
+      <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         <span className="sr-only">{`${INFO_WORD[variant]}: `}</span>
         {children}
       </div>

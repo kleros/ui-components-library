@@ -53,8 +53,8 @@ export default function EvidenceList() {
   const numPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const shown = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  // The core Button's isLoading only shows a spinner: the button stays pressable, so a submission in flight disables
-  // it and this ref drops a second press that lands before the re-render.
+  // The core Button's isLoading blocks presses once it renders. This ref drops a second press that lands before the
+  // re-render.
   const sending = useRef(false);
   // While a submission is pending the modal cannot close (Cancel is disabled and Escape does nothing) and its text
   // fields are locked: a failure shows in the modal, and a success closes it and clears the fields that were sent.

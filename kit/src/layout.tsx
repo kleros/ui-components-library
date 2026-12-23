@@ -115,6 +115,15 @@ export function Grid({ minItemWidth = 240, gap = 4, className, style, ...props }
   );
 }
 
+// A slot React would render nothing for (undefined, null, true, false, "", a list or a fragment of only those) gets
+// no wrapper either, so `nav={false}` and an empty `links.map(...)` leave no empty "Main" landmark. 0 is content.
+const hasSlot = (slot: React.ReactNode): boolean => {
+  if (Array.isArray(slot)) return slot.some(hasSlot);
+  if (React.isValidElement(slot) && slot.type === React.Fragment)
+    return hasSlot((slot.props as { children?: React.ReactNode }).children);
+  return slot !== undefined && slot !== null && slot !== "" && typeof slot !== "boolean";
+};
+
 export interface SectionProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "title"> {
   /** Heading text. */
   title?: React.ReactNode;
@@ -132,24 +141,29 @@ export interface SectionProps extends Omit<React.HTMLAttributes<HTMLDivElement>,
  * @example <Section title="Active cases" actions={<Button text="New" />}><DataTable ... /></Section>
  */
 export function Section({ title, description, actions, children, className, ...props }: Readonly<SectionProps>) {
-  const hasHeadingRow = title !== undefined || actions !== undefined;
+  const hasTitle = hasSlot(title);
+  const hasActions = hasSlot(actions);
+  const hasHeadingRow = hasTitle || hasActions;
+  const hasDescription = hasSlot(description);
   return (
     <div className={cn("flex flex-col gap-4", className)} {...props}>
-      {(hasHeadingRow || description !== undefined) && (
+      {(hasHeadingRow || hasDescription) && (
         <div className="flex flex-col gap-1">
           {hasHeadingRow && (
             <div className="flex flex-wrap items-center justify-between gap-2">
-              {title !== undefined && (
-                <h2 className="text-klerosUIComponentsPrimaryText min-w-0 text-lg font-semibold">{title}</h2>
+              {hasTitle && (
+                <h2 className="text-klerosUIComponentsPrimaryText min-w-0 text-lg font-semibold [overflow-wrap:anywhere]">{title}</h2>
               )}
-              {actions !== undefined && (
-                <div className={cn("flex flex-wrap items-center gap-2", title === undefined && "ml-auto")}>
+              {hasActions && (
+                <div className={cn("flex flex-wrap items-center gap-2", !hasTitle && "ml-auto")}>
                   {actions}
                 </div>
               )}
             </div>
           )}
-          {description !== undefined && <p className="text-klerosUIComponentsSecondaryText text-sm">{description}</p>}
+          {hasDescription && (
+            <p className="text-klerosUIComponentsSecondaryText text-sm [overflow-wrap:anywhere]">{description}</p>
+          )}
         </div>
       )}
       {children}
@@ -172,16 +186,23 @@ const CONTAINER = "mx-auto w-full max-w-6xl px-4 lg:px-8";
 
 /**
  * Page container with an optional `title` and `actions`: centred, max width, responsive gutters, vertical padding. Renders a `main` element.
+ * Actions without a title still sit on the right.
  * @intent page, container, wrapper, max width, centred layout, gutters, page title, screen
  * @example <Page title="Dashboard" actions={<Button text="Stake" />}><Section title="Overview">...</Section></Page>
  */
 export function Page({ title, actions, gap = 8, children, className, ...props }: Readonly<PageProps>) {
+  const hasTitle = hasSlot(title);
+  const hasActions = hasSlot(actions);
   return (
     <main className={cn(CONTAINER, "flex flex-col py-8", GAP[gap], className)} {...props}>
-      {(title !== undefined || actions !== undefined) && (
+      {(hasTitle || hasActions) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          {title !== undefined && <h1 className="text-klerosUIComponentsPrimaryText text-2xl font-semibold">{title}</h1>}
-          {actions !== undefined && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+          {hasTitle && (
+            <h1 className="text-klerosUIComponentsPrimaryText min-w-0 text-2xl font-semibold [overflow-wrap:anywhere]">{title}</h1>
+          )}
+          {hasActions && (
+            <div className={cn("flex flex-wrap items-center gap-2", !hasTitle && "ml-auto")}>{actions}</div>
+          )}
         </div>
       )}
       {children}
@@ -216,15 +237,6 @@ export function Band({ children, className, ...props }: Readonly<BandProps>) {
     </section>
   );
 }
-
-// A slot React would render nothing for (undefined, null, true, false, "", a list or a fragment of only those) gets
-// no wrapper either, so `nav={false}` and an empty `links.map(...)` leave no empty "Main" landmark. 0 is content.
-const hasSlot = (slot: React.ReactNode): boolean => {
-  if (Array.isArray(slot)) return slot.some(hasSlot);
-  if (React.isValidElement(slot) && slot.type === React.Fragment)
-    return hasSlot((slot.props as { children?: React.ReactNode }).children);
-  return slot !== undefined && slot !== null && slot !== "" && typeof slot !== "boolean";
-};
 
 // No children: the header's content is its three slots, and children would not be rendered.
 export interface AppHeaderProps extends Omit<React.HTMLAttributes<HTMLElement>, "children"> {
@@ -306,7 +318,7 @@ export function FormStack({ actions, children, className, ...props }: Readonly<F
   return (
     <div className={cn("flex flex-col gap-4", className)} {...props}>
       {children}
-      {actions !== undefined && (
+      {hasSlot(actions) && (
         <div className="flex flex-wrap-reverse items-center justify-end gap-2 max-sm:*:grow max-sm:[&>div:only-child]:flex-wrap-reverse max-sm:[&>div:only-child>*]:grow">
           {actions}
         </div>

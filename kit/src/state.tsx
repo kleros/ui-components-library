@@ -21,7 +21,7 @@ export interface ErrorStateProps {
 export function ErrorState({ title = "Something went wrong", message = "Please try again.", onRetry, className }: Readonly<ErrorStateProps>) {
   return (
     <div className={cn("flex flex-col items-start gap-3", className)}>
-      <AlertMessage variant="error" title={title} msg={message} className="w-full" />
+      <AlertMessage variant="error" title={title} msg={message} className="w-full [overflow-wrap:anywhere]" />
       {onRetry && <Button variant="secondary" small text="Retry" onPress={onRetry} />}
     </div>
   );
@@ -73,15 +73,7 @@ export interface QueryStateProps<T> {
  */
 export function QueryState<T>({ isLoading, isPending, isError, error, data, isEmpty, loading, empty, errorTitle, onRetry, children }: Readonly<QueryStateProps<T>>) {
   if (isLoading || (isPending && data === undefined)) {
-    return (
-      <>
-        {loading ?? (
-          <div className="flex flex-col gap-2">
-            <Skeleton count={3} className="h-8" />
-          </div>
-        )}
-      </>
-    );
+    return <>{loading ?? <Skeleton count={3} className="h-8" />}</>;
   }
   // A failed refetch keeps the loaded data: the error replaces only an empty view, or a null one (a hand-rolled hook
   // that starts at useState(null)). A failed null is caught before a custom isEmpty sees it. A successful null still

@@ -93,15 +93,19 @@ const md = [
   ...HEAD,
   ...components.filter(isKit).map(row),
   "",
-  "## Known gaps (not in the library; apps build these by hand)",
-  "| Need | Compose from | Or scaffold |",
+  // Each gap is built from one part, which the guide's Workflow step 2 keeps as page code even when it shows in
+  // several files. So a row says what to share, and prints no `new` command: one beside the gap read as "make this
+  // component". A piece of two or more parts that repeats gets its command from the guide.
+  "## Known gaps (not in the library; build them from the listed parts where they are used)",
+  "| Need | Compose from | When it shows in several files (guide, Workflow step 2) |",
   "|---|---|---|",
-  // The command passes the gap's intent words, as the guide's step 2 does; without them new wrote an empty intent
-  // list and ui:check noted it.
   ...knownGaps.map((g) => {
+    if (!g.compose || !g.repeat)
+      throw new Error(
+        `seed.json: the known gap "${g.name}" needs "compose" and "repeat"`,
+      );
     const need = `${g.name} (${g.intent.slice(0, 4).join(", ")})`;
-    const command = `npx -p @kleros/ui-components-library kleros-ui new ${g.suggest} --kind ${g.kind} --intent "${g.intent.join(", ")}"`;
-    return `| ${cell(need)} | ${cell(g.compose || "–")} | \`${cell(command)}\` |`;
+    return `| ${cell(need)} | ${cell(g.compose)} | ${cell(g.repeat)} |`;
   }),
   "",
   "## Core",

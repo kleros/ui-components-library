@@ -51,6 +51,7 @@ if (mode === "arbitrary") {
     "translate-x-full", "min-[400px]:w-64", "max-[600px]:h-full", "[&>svg]:size-4", "[@media(min-width:400px)]:w-64",
     "supports-[display:grid]:grid", "data-[state=open]:block", "[--kit-grid-lone:0px]",
     "[--klerosUIComponentsPrimaryBlue:var(--klerosUIComponentsSecondaryBlue)]", "justify-end", "text-end", "ring-[3px]",
+    "fill-[url(#face)]", "stroke-[url(#sky)]", // an SVG gradient, not a colour
   ];
   for (const cls of clean) if (hits(cls).length) fails.push(`${cls} is flagged (${hits(cls).join(", ")})`);
 } else if (mode === "near-copies") {

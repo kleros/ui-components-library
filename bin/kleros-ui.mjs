@@ -242,7 +242,7 @@ function block() {
         ]),
     `1. Before writing any UI piece, look it up in ${lib}/agent/CATALOG.md and in kleros-ui.json. Use or compose what is there; never hand-roll a near-copy.`,
     // The guide's reuse rule (AGENTS.md "Workflow", step 2).
-    `2. Not there, or shown in two or more places: make one component with \`${NPX} new <Name> --kind ui|data|form --intent "search words, comma-separated"\` and use it in each place.`,
+    `2. Build each screen from those parts in the file that renders it. Make a component (\`${NPX} new <Name> --kind ui|data|form --intent "search words, comma-separated"\`) only for a piece that is missing (no part, alone or combined, gives the state, effect, ref, keyboard or focus handling, ARIA wiring, react-aria overlay or SVG drawing it needs) or repeated (the same two or more parts and elements rendered from two or more files), and use it in each place. Never for a piece used once that only arranges parts, the same props or classes on one part, or a wrapper that only passes props to one part. The full rule: Workflow step 2 in the guide (rule 7).`,
     `3. Tailwind only: utility classes in className, and the kit's layout parts (Stack, Inline, Grid, Section, Page, FormStack). No CSS of your own: no stylesheet besides the Tailwind entry and the one theme file, no <style>, no CSS-in-JS; inline style only for a computed size. Spacing steps ${STEPS} only; no arbitrary values.`,
     // Apps bring their own themes, so a token is set in one supported place: the theme file.
     `4. Colour: klerosUIComponents* tokens or a StatusBadge tone. No palette classes, no hex, no dark: overrides. The app's own colours: \`${NPX} theme\` writes the one theme file, the only place to set a token.`,
@@ -1406,6 +1406,9 @@ function newComponent({ name, kind, intent }) {
   const part = { data: ", and QueryState (loading, empty and error)", form: ", and FormStack with Button isLoading" }[kind] ?? "";
   console.log(
     `Edit the scaffold, don't replace it: keep the JSDoc on every prop and the className prop, merged last (with cn when the root is not a kit layout part)${part}. The rules: ${libPath()}/agent/NEW-COMPONENT.md.`,
+  );
+  console.log(
+    `Keep ${name} only if it is missing or repeated (${libPath()}/agent/AGENTS.md, Workflow step 2). Used in one file, with no state, effect, ref, keyboard or focus handling, ARIA wiring, react-aria overlay or SVG of its own, it belongs in the file that renders it.`,
   );
   console.log(
     intent

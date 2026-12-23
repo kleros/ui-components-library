@@ -10,6 +10,10 @@
   Space with `Stack`, `Inline` and `Grid` `gap`, not margins on components.
 - **Type:** `text-xs` 12, `text-sm` 14 (UI default), `text-base` 16, `text-lg` 18, `text-xl` 20, `text-2xl` 24 (page
   title). `font-normal` or `font-semibold`.
+- **Light drawings:** keep inline SVG to about 200 shapes per screen, repeats included; at 1,400 a page stalled on load,
+  on hover and on opening a dialog. Make a bigger or repeated picture an image file (`<img>`). A file can't read the
+  theme's tokens: give it colours that work in light and in dark, or make one per theme and pick it with
+  `useDarkMode()`.
 
 `npm run ui:check` enforces these, and each message names what to use instead. If the scale lacks a value, use the
 nearest step and say so in your summary.

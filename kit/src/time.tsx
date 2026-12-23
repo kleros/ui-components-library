@@ -102,6 +102,11 @@ export interface CountdownProps {
    * fetch, and each remount calls `onEnd` again, in a loop.
    */
   onEnd?: () => void;
+  /**
+   * Classes for the `time` element. Its text is PrimaryText, so it reads on the theme's background with no parent
+   * colour; a colour class here replaces it: `text-klerosUIComponentsSecondaryText` in a muted line (a `KeyValueList`
+   * hint, a `Section` description), or `text-inherit` to take the colour of the text around it.
+   */
   className?: string;
 }
 
@@ -143,7 +148,7 @@ export function Countdown({ deadline, now, format = "short", overText = "Ended",
     <time
       dateTime={valid ? date.toISOString() : undefined}
       title={valid ? `${date.toISOString().slice(0, 16).replace("T", " ")} UTC` : undefined}
-      className={cn("tabular-nums", className)}
+      className={cn("text-klerosUIComponentsPrimaryText tabular-nums", className)}
     >
       {parts.isOver ? overText : formatParts(parts, format)}
     </time>

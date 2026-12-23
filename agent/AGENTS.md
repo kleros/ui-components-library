@@ -12,11 +12,31 @@ is the old v2 API. It is short: read it whole.
 - After a library update: `npx -p @kleros/ui-components-library kleros-ui sync`, then
   `npx -p @kleros/ui-components-library kleros-ui init`.
 - Never write the setup by hand. React 18 only.
+- Tests in Vitest: its config needs
+  `test: { environment: "jsdom", server: { deps: { inline: ["@kleros/ui-components-library"] } } }`. Without `inline`,
+  importing the library or its kit fails with `Unknown file extension ".css"`.
 
 ## Workflow (every UI task)
-1. Look each piece up in `agent/CATALOG.md` and in the app's `kleros-ui.json`. Use what is there, or build from the
-   listed parts. A row has the part's props, item shapes and traps.
-2. Missing, or shown in two or more places: make one component with
+1. Look each piece up in `agent/CATALOG.md` and in the app's `kleros-ui.json`. A row has the part's props, item shapes
+   and traps. Build the screen from those parts in the file that renders it: parts laid out with classes are page code,
+   however long. Split a long screen into functions in the same file, not into components.
+2. Make a component only for a piece that is missing or repeated. Parts are the library's components, the kit's and
+   the app's own. Plain HTML (`div`, `span`, `h2`) is elements, and react-aria's components are building blocks.
+   A part that does the same job, under another name or without a prop you need, can do it: use it, and say in your
+   summary what it lacked. Check this before both tests below. A part that does another job (a block where you need a
+   line, a select where you need a menu of actions) cannot.
+   - Missing: no part, alone or combined, can do it, because it needs behaviour of its own or an SVG it draws itself.
+     Behaviour is only this list: state, an effect, a ref, keyboard or focus handling, ARIA that ties elements together
+     (a generated id, a live region), or an overlay or menu built on react-aria because no part has one. With either, it
+     is a component even when used once or in one file.
+   - Repeated: the same two or more parts and elements, in the same order, rendered from two or more files. Data,
+     props and children may differ. Repeated inside one file, it is a function in that file. Count files after
+     moving the pieces that are not components into the files that render them.
+
+   Everything else is page code, in particular: a piece used once that only arranges parts; one part, building block or
+   element with the same props or classes in several places (write them in each place); a wrapper that only passes
+   props, fixed or computed, to one part. Shared logic, such as a URL, a number format or a hook, is a plain function or
+   hook. Name in your summary the parts you checked, then run
    `npx -p @kleros/ui-components-library kleros-ui new <Name> --kind ui|data|form --intent "search words, comma-separated"`
    and use it in each place. Read `agent/NEW-COMPONENT.md` before your first `new`.
 3. Run `npm run ui:check` until it passes, then go through `agent/REVIEW.md`. Fix what the check lists: don't silence
@@ -28,7 +48,7 @@ is the old v2 API. It is short: read it whole.
 ## Parts
 | Layer | Import from | Contents |
 |---|---|---|
-| Core | `@kleros/ui-components-library` | 43 components, plus `<Name>Props` and item types for most of them (`TabsItem`, `DropdownSelectItem`, `TimelineItem`) |
+| Core | `@kleros/ui-components-library` | 43 components, plus `<Name>Props` and item types for most of them (`TabsItem`, `DropdownSelectItem`, `TimelineItem`), and `formatBigNumber` (a number as display text: fixed decimal places, rounding, `FormatOptions` separators) |
 | Kit | `@kleros/ui-components-library/kit` | Layout: `Page`, `Container`, `Band`, `AppHeader`, `AppFooter`, `Section`, `Stack`, `Inline`, `Grid`, `FormStack`. State: `QueryState`, `Skeleton`, `Spinner`, `EmptyState`, `ErrorState`, `InfoCard`. Status: `StatusBadge`. Data: `StatCard`, `AddressDisplay`, `TokenAmount`, `DataTable`, `KeyValueList`, `Countdown`/`useCountdown`. Charts: `Sparkline`. Forms: `FormField`, `WizardShell`. App: `Link`, `linkClass`, `ExternalLink`, `HelpTooltip`, `ThemeToggle`, `applyInitialTheme`, `ChainGuard`. Helpers: `parseUnits`, `formatAmount`, `shortenAddress`, `useDarkMode`, `readToken`, `toneClasses`, `cn` |
 | Recipes | `recipes/*.tsx` in this package | `evidence-list.tsx` (searchable paginated list, submit modal), `vote-form.tsx` (radio group, token amount, async submit), `case-page.tsx` (stat row, tabs, timeline; it returns its own `Page`, which replaces the starter's; the other two go inside the starter's). Copy one into your app and change it; never import from `recipes/` |
 
@@ -55,6 +75,8 @@ is the old v2 API. It is short: read it whole.
 
 ## Traps
 `tsc` and the lint do not catch these.
+- An app with a wallet: a "wrong network" message alone leaves the user stuck. Put the kit's `ChainGuard` around what
+  needs the wallet (it has the connect and the switch button), or add a switch button of your own.
 - Votes, tallies, rulings and appeals: always list ruling 0, "Refuse to arbitrate", with its count and share, even at 0
   votes. Add it yourself only when no answer has id 0.
 - Court periods as `StatusBadge` tones: evidence info, commit neutral, vote accent, appeal warning, execution success.

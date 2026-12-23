@@ -213,7 +213,7 @@ export const WithLargeNumbers: Story = {
     selector: 'input[aria-valuenow*="e+"]',
     reason:
       "Library defect: on the first render aria-valuenow is in exponential notation.",
-    source: "src/lib/form/bignumber-field/useBigNumberField.tsx:94",
+    source: "src/lib/form/bignumber-field/useBigNumberField.tsx:84",
   }),
   // EXPONENTIAL_AT is global and the hook raises it only after its first
   // render, so the story starts from the bignumber.js default [-7, 20].

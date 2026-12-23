@@ -24,7 +24,7 @@
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd -P)
 REPO=$(cd "$HERE/../../.." && pwd -P)
-EXPECTED=87
+EXPECTED=88
 TSC=$REPO/node_modules/.bin/tsc
 die() { echo "test:layer: $*" >&2; exit 1; }
 [[ -x "$TSC" ]] || die "$TSC is missing: run yarn install first"
@@ -310,6 +310,9 @@ node "$P/gate/preset-pilots.mjs" "$LIB/eslint/index.mjs" "$PP/a" arbitrary >/dev
 node "$P/gate/preset-pilots.mjs" "$LIB/eslint/index.mjs" "$PP/n" near-copies >/dev/null \
   && echo "gate: 3.11 pilots: the lint preset points a raw <details> to Accordion (one report per disclosure) and navigator.clipboard to Copiable, in Next.js route files too, and reports neither role=\"alert\" nor a raw <main>"
 rm -rf "$PP"
+# The colour rule on lines of code, run with the ESLint and the TypeScript parser of this repo's own install.
+node "$P/gate/preset-colours.mjs" "$LIB/eslint/index.mjs" "$REPO" >/dev/null \
+  && echo "gate: under ESLint the lint preset reports a colour in an attribute, a class, a gradient, a template and a data URI, and not a reference whose id is hex letters: url(#face), href=\"#face\", a router Link's to, location.hash, a selector or #fade-left"
 # d.9 (D13): this app has no Storybook, so new writes no stories file; stories with Storybook are gated in step 9.
 # d.11 (B2): new takes --intent, and the entry holds its words (an entry without them is gated in step 10).
 (cd "$T" && $CLI new VoteTallyBar --kind data --intent "vote tally, vote count bar" >/dev/null && [[ -f src/components/VoteTallyBar/VoteTallyBar.tsx ]] \
