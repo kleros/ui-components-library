@@ -55,6 +55,30 @@ const renderPicker = (props: Partial<React.ComponentProps<typeof Picker>>) => {
   return reported;
 };
 
+/** Renders an app that passes dates back late. Returns the dates reported to it and a reader for the one it holds. */
+const renderLateApp = (initial: string) => {
+  const reported: (string | null)[] = [];
+  const App = () => {
+    const [date, setDate] = useState<DateValue | null>(parseDate(initial));
+    return (
+      <>
+        <DatePicker
+          value={date}
+          onChange={(next) => {
+            reported.push(next?.toString() ?? null);
+            setTimeout(() => setDate(next), 50);
+          }}
+        />
+        <output>{date?.toString() ?? "none"}</output>
+        <button>Next</button>
+      </>
+    );
+  };
+  render(<App />);
+  const held = () => document.querySelector("output")!.textContent;
+  return { reported, held };
+};
+
 const at = (dateTime: string) => `${dateTime}:12+09:00[Asia/Tokyo]`;
 
 /** The field's text, without the time zone and the direction marks around the time. */
@@ -224,24 +248,7 @@ test("an app that keeps its date on null can still have a segment cleared and re
 });
 
 test("an app that passes the date back late still gets what was typed", async () => {
-  const reported: (string | null)[] = [];
-  const App = () => {
-    const [date, setDate] = useState<DateValue | null>(parseDate("2027-01-05"));
-    return (
-      <>
-        <DatePicker
-          value={date}
-          onChange={(next) => {
-            reported.push(next?.toString() ?? null);
-            setTimeout(() => setDate(next), 50);
-          }}
-        />
-        <output>{date?.toString() ?? "none"}</output>
-      </>
-    );
-  };
-  render(<App />);
-  const held = () => document.querySelector("output")!.textContent;
+  const { reported, held } = renderLateApp("2027-01-05");
   focusSegment("day");
   await type("{Backspace}");
   await expect.poll(held).toBe("none");
@@ -464,25 +471,7 @@ test("a key that makes the date impossible right before the field is left still 
 });
 
 test("a completed date is final even when the user leaves before the app has passed it back", async () => {
-  const reported: (string | null)[] = [];
-  const App = () => {
-    const [date, setDate] = useState<DateValue | null>(parseDate("2027-02-28"));
-    return (
-      <>
-        <DatePicker
-          value={date}
-          onChange={(next) => {
-            reported.push(next?.toString() ?? null);
-            setTimeout(() => setDate(next), 50);
-          }}
-        />
-        <output>{date?.toString() ?? "none"}</output>
-        <button>Next</button>
-      </>
-    );
-  };
-  render(<App />);
-  const held = () => document.querySelector("output")!.textContent;
+  const { reported, held } = renderLateApp("2027-02-28");
   focusSegment("day");
   await type("{ArrowUp}");
   await expect.poll(held).toBe("none");
