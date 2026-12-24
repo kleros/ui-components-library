@@ -8,12 +8,9 @@ Every pull request that changes what a consumer sees adds its entry under **Unre
 
 ### Fixed
 
-- DatePicker: `onChange` gets `null` when the date shown becomes incomplete or impossible, such as after clearing the day or typing 2/31, and gets the date once it is complete again, even if it is the one the app had. In 3.11.0 nothing was called, so the app, and a form that contains the picker, kept the last complete date while the field showed something else. A required picker blocks its form again until the date is complete. As in 3.11.0, the segments the user didn't touch keep their text, the popover goes on from the last complete date unless the user emptied every segment, and 2/31 becomes 2/28 when the user leaves the field. The bundled react-stately is patched for this, since react-aria itself calls nothing ([adobe/react-spectrum#9624](https://github.com/adobe/react-spectrum/issues/9624)). For apps:
-  - Setting `null` doesn't empty an incomplete field, because the app already holds `null`. Remount the picker with a `key` instead.
-  - An app that ignores the `null` holds a date that the field doesn't show, and can get `null` more than once.
-  - An app that passes dates back late, instead of at once as React asks of controlled inputs, can get `null` more than once and can lose what the user types before the `null` arrives.
-- DatePicker: a picker that the app disables while the user is still in its field keeps the date shown. In 3.11.0 the field went back to the date from before the edit, while the app held the new one.
-- DatePicker: the arrow keys keep the time when they move the year, month or day across a clock change, unless the clock skips that time. In 3.11.0 it moved by an hour when the user left the field. The patch of react-stately includes the upstream fix ([adobe/react-spectrum#10781](https://github.com/adobe/react-spectrum/pull/10781)).
+- DatePicker: `onChange` gets `null` when the date shown becomes incomplete or impossible, such as after clearing the day or typing 2/31, and gets the date once it is complete again. In 3.11.0 it wasn't called, so apps and forms kept the last complete date. A required picker blocks its form until the date is complete, and 2/31 still becomes 2/28 when the user leaves the field. Setting `null` doesn't empty an incomplete field; remount the picker with a `key` instead. An app that passes dates back late, instead of at once as React asks of controlled inputs, can lose what the user types ([#146](https://github.com/kleros/ui-components-library/issues/146)).
+- DatePicker: a picker that the app disables while the user is in its field keeps the date shown. In 3.11.0 the field went back to the date from before the edit, while the app held the new one.
+- DatePicker: the arrow keys keep the time when they move the date across a clock change, unless the clock skips that time. In 3.11.0 it moved by an hour when the user left the field.
 
 ## [3.11.0] - 2026-12-21
 
