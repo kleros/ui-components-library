@@ -10969,6 +10969,22 @@ __metadata:
   languageName: node
   linkType: hard
 
+"react-stately@patch:react-stately@npm%3A3.49.0#~/.yarn/patches/react-stately-npm-3.49.0-3ac43e68f0.patch":
+  version: 3.49.0
+  resolution: "react-stately@patch:react-stately@npm%3A3.49.0#~/.yarn/patches/react-stately-npm-3.49.0-3ac43e68f0.patch::version=3.49.0&hash=847c56"
+  dependencies:
+    "@internationalized/date": "npm:^3.12.3"
+    "@internationalized/number": "npm:^3.6.7"
+    "@internationalized/string": "npm:^3.2.10"
+    "@react-types/shared": "npm:^3.36.1"
+    "@swc/helpers": "npm:^0.5.0"
+    use-sync-external-store: "npm:^1.6.0"
+  peerDependencies:
+    react: ^16.8.0 || ^17.0.0-rc.1 || ^18.0.0 || ^19.0.0-rc.1
+  checksum: 10c0/e6e49fd4bbbc023bd2485e0986579b9e5e1bd924bf3eb0dc3431174c6433f5234ddadf1955a19587f8b092a9d748383e7d0e6e7ef3494f4f271b5870cf7144d8
+  languageName: node
+  linkType: hard
+
 "react@npm:^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0":
   version: 19.0.0
   resolution: "react@npm:19.0.0"
