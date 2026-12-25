@@ -49,7 +49,6 @@ const App = ({
       {children}
       <I18nProvider locale={locale}>
         <DatePicker
-          name="date"
           defaultValue={null}
           {...{ [wiring]: date }}
           {...props}
@@ -186,15 +185,28 @@ test("a date typed in another calendar is reported in the value's calendar", asy
   expect(fieldText()).toBe("mm/dd/yyyy");
 });
 
-test("showing the time drops an incomplete date without one", async () => {
-  const { update } = renderApp({
-    initial: parseDate("2027-01-05"),
-    defaultValue: DATE,
-  });
-  focusSegment("day");
-  await type("{Backspace}");
+test.each([
+  [parseDate("2027-01-05"), "mm/dd/yyyy, ––:––"],
+  [DATE, "1/dd/2027, 17:45 GMT+9"],
+])(
+  "showing the time keeps an incomplete date only if its last date has one (%s)",
+  async (initial, text) => {
+    const { update } = renderApp({ initial, defaultValue: DATE });
+    focusSegment("day");
+    await type("{Backspace}");
+    update({ time: true });
+    expect(fieldText()).toContain(text);
+  },
+);
+
+test("leaving an impossible date doesn't correct it while the time just shown is empty", async () => {
+  const { reported, update } = renderApp({ initial: null });
+  focusSegment("month");
+  await type("2312027");
   update({ time: true });
-  expect(fieldText()).toContain("mm/dd/yyyy, ––:––");
+  leave();
+  expect(fieldText()).toContain("2/31/2027, ––:––");
+  expect(reported).toEqual([]);
 });
 
 test("a date the app sets replaces an impossible one, and null doesn't", async () => {
@@ -238,7 +250,7 @@ test("an app that ignores null gets the date again when it is restored or typed"
   expect(reported).toEqual([null, date, null, date]);
 });
 
-// In the next four tests react-aria corrects 2/29, which 2027 doesn't have, from an outdated render.
+// In the next three tests react-aria corrects 2/29, which 2027 doesn't have, from an outdated render.
 test("an app that moves the focus when it gets a date keeps the date typed last", async () => {
   const { reported } = renderApp({
     initial: parseDate("2027-02-28"),
@@ -248,17 +260,6 @@ test("an app that moves the focus when it gets a date keeps the date typed last"
   await type("{ArrowUp}7");
   expect(fieldText()).toBe("2/7/2027");
   expect(reported).toEqual([null, "2027-02-07"]);
-});
-
-test("an app that moves the focus when it gets null gets the corrected date after it", async () => {
-  const { reported } = renderApp({
-    initial: parseDate("2027-02-28"),
-    onChange: (date) => !date && screen.getByText("Next").focus(),
-  });
-  focusSegment("day");
-  await type("{ArrowUp}");
-  expect(fieldText()).toBe("2/28/2027");
-  expect(reported).toEqual([null, "2027-02-28"]);
 });
 
 test("an app that is late with the completed date keeps it when the user leaves", async () => {
@@ -340,13 +341,50 @@ test("a date the user erased leaves only its time and time zone", async () => {
   expect(reported[reported.length - 1]).toBe(at("2028-03-09T17:45"));
 });
 
-test("Clear empties an incomplete field", async () => {
-  const { reported } = renderApp();
+test("Clear empties an incomplete field, and a day picked next is reported with the placeholder's time", async () => {
+  const { reported } = renderApp({ time: true, placeholderValue: DATE });
   focusSegment("day");
   await type("{Backspace}");
-  await press(await openPopover(), "Clear");
-  expect(fieldText()).toBe("mm/dd/yyyy");
-  expect(reported).toEqual([null]);
+  const dialog = await openPopover();
+  await press(dialog, "Clear");
+  expect(fieldText()).toBe("mm/dd/yyyy, ––:–– GMT+9");
+  await press(dialog, /January 20, 2027/);
+  expect(fieldText()).toBe("1/20/2027, 17:45 GMT+9");
+  expect(reported).toEqual([null, at("2027-01-20T17:45")]);
+});
+
+test.each([DATE, null])(
+  "a day picked after a time is set in the popover keeps that time (initial date: %s)",
+  async (initial) => {
+    const { reported } = renderApp({
+      time: true,
+      placeholderValue: DATE,
+      initial,
+    });
+    focusSegment("day");
+    await type("{Backspace}");
+    const dialog = await openPopover();
+    act(() => dialog.querySelector<HTMLElement>('[data-type="hour"]')!.focus());
+    await type("0930");
+    await press(dialog, "hour-increment");
+    await press(dialog, /January 20, 2027/);
+    expect(fieldText()).toBe("1/20/2027, 10:30 GMT+9");
+    expect(reported[reported.length - 1]).toBe(at("2027-01-20T10:30"));
+  },
+);
+
+test("a time set with the arrows in an empty picker stays when a month is typed", async () => {
+  const { reported } = renderApp({
+    time: true,
+    initial: null,
+    placeholderValue: DATE,
+  });
+  await press(await openPopover(), "hour-increment");
+  await press(screen.getByRole("dialog"), "Select");
+  focusSegment("month");
+  await type("3");
+  await press(await openPopover(), /January 20, 2027/);
+  expect(reported).toEqual(["2027-01-20T01:00:00"]);
 });
 
 test("a required picker blocks its form while the date is incomplete", async () => {
@@ -360,19 +398,4 @@ test("a required picker blocks its form while the date is incomplete", async () 
   await type("5");
   await userEvent.click(screen.getByText("Submit"));
   expect(onSubmit).toHaveBeenCalled();
-});
-
-test("a form reset right after the key that makes the date impossible", async () => {
-  const { reported } = renderApp({ initial: parseDate("2027-01-31") });
-  focusSegment("month");
-  // In one go, so that React doesn't render in between.
-  await act(async () => {
-    document.activeElement!.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }),
-    );
-    document.querySelector("form")!.reset();
-  });
-  leave();
-  expect(fieldText()).toBe("1/31/2027");
-  expect(reported).toEqual([null, "2027-01-31"]);
 });

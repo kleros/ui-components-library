@@ -1,5 +1,5 @@
 diff --git a/dist/private/datepicker/IncompleteDate.mjs b/dist/private/datepicker/IncompleteDate.mjs
-index 4700fc19cc1e0c9f3ec3ee073d74139f4ebb0989..50aebc7437ab5123f56e00dcad34a428680d0811 100644
+index 4700fc19cc1e0c9f3ec3ee073d74139f4ebb0989..396d2483d4dc9c0ae4c79051d21031c22ff08b68 100644
 --- a/dist/private/datepicker/IncompleteDate.mjs
 +++ b/dist/private/datepicker/IncompleteDate.mjs
 @@ -158,6 +158,8 @@ class $0e8931c783099b4f$export$ae165b50d181e1ef {
@@ -11,8 +11,23 @@ index 4700fc19cc1e0c9f3ec3ee073d74139f4ebb0989..50aebc7437ab5123f56e00dcad34a428
          return res;
      }
      /**
+@@ -189,6 +191,14 @@ class $0e8931c783099b4f$export$ae165b50d181e1ef {
+             day: this.day ?? value.day
+         });
+     }
++    // @kleros/ui-components-library: the given value with the time shown, keeping its own time for any unset fields.
++    setTime(value) {
++        return value.set({
++            hour: this.hour == null ? value.hour : $0e8931c783099b4f$var$fromHourCycle(this.hour, this.dayPeriod ?? 0, this.hourCycle),
++            minute: this.minute ?? value.minute,
++            second: this.second ?? value.second
++        });
++    }
+     getSegmentLimits(type) {
+         switch(type){
+             case 'era':
 diff --git a/dist/private/datepicker/useDateFieldState.mjs b/dist/private/datepicker/useDateFieldState.mjs
-index 8edbb088690b247d90951abbe913170302e6ba65..9bc35d0a51987587177e3cab214fc5eb465c03fd 100644
+index 8edbb088690b247d90951abbe913170302e6ba65..d07d1d3e5115b170c2ce405858ec1c3373583185 100644
 --- a/dist/private/datepicker/useDateFieldState.mjs
 +++ b/dist/private/datepicker/useDateFieldState.mjs
 @@ -1,5 +1,5 @@
@@ -35,7 +50,7 @@ index 8edbb088690b247d90951abbe913170302e6ba65..9bc35d0a51987587177e3cab214fc5eb
      let [granularity, defaultTimeZone] = (0, $8b141f2f71e88f85$export$2440da353cedad43)(v, props.granularity);
      let timeZone = defaultTimeZone || 'UTC';
      // props.granularity must actually exist in the value if one is provided.
-@@ -83,6 +87,18 @@ function $8e7461aabf74661f$export$60e84778edff6d26(props) {
+@@ -83,6 +87,16 @@ function $8e7461aabf74661f$export$60e84778edff6d26(props) {
          calendar
      ]);
      let [displayValue, setDisplayValue] = (0, $cV3Es$useState)(()=>new (0, $0e8931c783099b4f$export$ae165b50d181e1ef)(calendar, hourCycle, calendarValue));
@@ -48,26 +63,19 @@ index 8edbb088690b247d90951abbe913170302e6ba65..9bc35d0a51987587177e3cab214fc5eb
 +        // Show the picker's date, not this input's own, which may be outdated.
 +        let shown = incompleteDate?.shown;
 +        displayValue = shown?.hourCycle === hourCycle && (0, $cV3Es$isEqualCalendar)(shown.calendar, calendar) ? shown : valueDisplay;
-+        // The picker drops repeated dates. This input's own check may be a render behind.
-+        setDate = props.onChange;
 +    }
      let showEra = calendar.identifier === 'gregory' && displayValue.era === 'BC';
      let formatOpts = (0, $cV3Es$useMemo)(()=>({
              granularity: granularity,
-@@ -117,6 +133,12 @@ function $8e7461aabf74661f$export$60e84778edff6d26(props) {
+@@ -117,6 +131,7 @@ function $8e7461aabf74661f$export$60e84778edff6d26(props) {
          calendar,
          defaultTimeZone
      ]);
-+    let baseDate = (0, $cV3Es$useMemo)(()=>calendarValue || (0, $8b141f2f71e88f85$export$61a490a80c552550)(lastDate, calendar) || placeholder, [
-+        calendarValue,
-+        lastDate,
-+        calendar,
-+        placeholder
-+    ]);
++    let baseDate = calendarValue || (0, $8b141f2f71e88f85$export$61a490a80c552550)(lastDate, calendar) || placeholder;
      let displaySegments = (0, $cV3Es$useMemo)(()=>{
          let is12HourClock = hourCycle === 'h11' || hourCycle === 'h12';
          let segments = [
-@@ -154,6 +176,7 @@ function $8e7461aabf74661f$export$60e84778edff6d26(props) {
+@@ -154,6 +169,7 @@ function $8e7461aabf74661f$export$60e84778edff6d26(props) {
          if (newValue == null || newValue instanceof (0, $0e8931c783099b4f$export$ae165b50d181e1ef) && newValue.isCleared(displaySegments)) {
              setDisplayValue(new (0, $0e8931c783099b4f$export$ae165b50d181e1ef)(calendar, hourCycle, calendarValue));
              setDate(null);
@@ -75,7 +83,7 @@ index 8edbb088690b247d90951abbe913170302e6ba65..9bc35d0a51987587177e3cab214fc5eb
          } else if (!(newValue instanceof (0, $0e8931c783099b4f$export$ae165b50d181e1ef))) {
              // The display calendar should not have any effect on the emitted value.
              // Emit dates in the same calendar as the original value, if any, otherwise gregorian.
-@@ -164,29 +187,34 @@ function $8e7461aabf74661f$export$60e84778edff6d26(props) {
+@@ -164,29 +180,34 @@ function $8e7461aabf74661f$export$60e84778edff6d26(props) {
              // If the new value is complete and valid, trigger onChange eagerly.
              // If it represents an incomplete or invalid value (e.g. February 30th),
              // wait until the field is blurred to trigger onChange.
@@ -115,7 +123,7 @@ index 8edbb088690b247d90951abbe913170302e6ba65..9bc35d0a51987587177e3cab214fc5eb
      ]);
      let segments = (0, $cV3Es$useMemo)(()=>$8e7461aabf74661f$var$processSegments(dateValue, displayValue, dateFormatter, resolvedOptions, calendar, locale, granularity), [
          dateValue,
-@@ -254,10 +282,12 @@ function $8e7461aabf74661f$export$60e84778edff6d26(props) {
+@@ -254,6 +275,8 @@ function $8e7461aabf74661f$export$60e84778edff6d26(props) {
              setValue(displayValue.set(part, v, placeholder));
          },
          confirmPlaceholder () {
@@ -124,13 +132,8 @@ index 8edbb088690b247d90951abbe913170302e6ba65..9bc35d0a51987587177e3cab214fc5eb
              if (props.isDisabled || props.isReadOnly) return;
              // If the display value is complete but invalid, we need to constrain it and emit onChange on blur.
              if (displayValue.isComplete(displaySegments)) {
--                let dateValue = displayValue.toValue(calendarValue ?? placeholder);
-+                let dateValue = displayValue.toValue(baseDate);
-                 let newDateValue = (0, $cV3Es$toCalendar)(dateValue, v?.calendar || new (0, $cV3Es$GregorianCalendar)());
-                 if (!value || newDateValue.compare(value) !== 0) setDate(newDateValue);
-                 setDisplayValue(new (0, $0e8931c783099b4f$export$ae165b50d181e1ef)(calendar, hourCycle, calendarValue));
 diff --git a/dist/private/datepicker/useDatePickerState.mjs b/dist/private/datepicker/useDatePickerState.mjs
-index b2c8074e70dc3c38cf228279c97da8d11a342bc4..bba41265c3b473a2c3d33a99176c0b0fcab38dc2 100644
+index b2c8074e70dc3c38cf228279c97da8d11a342bc4..78b58ea51cbe487eac9297eb1dc6eac968b4759f 100644
 --- a/dist/private/datepicker/useDatePickerState.mjs
 +++ b/dist/private/datepicker/useDatePickerState.mjs
 @@ -3,7 +3,7 @@ import {useFormValidationState as $fd2148440a13ec26$export$fc1a364ae1f3ff10} fro
@@ -142,7 +145,7 @@ index b2c8074e70dc3c38cf228279c97da8d11a342bc4..bba41265c3b473a2c3d33a99176c0b0f
  
  /*
   * Copyright 2020 Adobe. All rights reserved.
-@@ -23,18 +23,79 @@ import {useState as $gC1o7$useState, useMemo as $gC1o7$useMemo} from "react";
+@@ -23,19 +23,67 @@ import {useState as $gC1o7$useState, useMemo as $gC1o7$useMemo} from "react";
  
  function $28aae683a942e141$export$87194bb378cc3ac2(props) {
      let overlayState = (0, $f11fb0bcf1b2687a$export$61c6a8c84e605fb6)(props);
@@ -151,21 +154,18 @@ index b2c8074e70dc3c38cf228279c97da8d11a342bc4..bba41265c3b473a2c3d33a99176c0b0f
 -    let v = value || props.placeholderValue || null;
 +    let [controlledValue, setControlledValue] = (0, $3e6197669829fe11$export$40bfa8c7b0832715)(props.value, props.defaultValue || null, props.onChange);
 +    let [initialValue] = (0, $gC1o7$useState)(controlledValue);
-+    // @kleros/ui-components-library: report null while the inputs show an incomplete or impossible date (2/31), as
-+    // react-aria-components 1.7.1 did. Upstream reports nothing (adobe/react-spectrum#9624). What the inputs show is held
-+    // here until the app passes a new date or the user clears the picker, so that the null doesn't empty them.
++    // @kleros/ui-components-library: report null while the inputs show an incomplete or impossible date (2/31).
++    // Upstream reports nothing (adobe/react-spectrum#9624). What the inputs show is held here until the app passes a new
++    // date or the user clears the picker, so that the null doesn't empty them.
 +    let [incompleteDate, setIncompleteState] = (0, $gC1o7$useState)(null);
 +    let [lastValue, setLastValue] = (0, $gC1o7$useState)(controlledValue);
-+    let [lastGranularity, setLastGranularity] = (0, $gC1o7$useState)(props.granularity);
 +    // By content, since an app may build a new object for the same date on every render.
-+    if (String(controlledValue) !== String(lastValue) || props.granularity !== lastGranularity) {
-+        // Another granularity shows other segments, which the last complete date may not have.
-+        if (controlledValue || props.granularity !== lastGranularity) {
-+            incompleteDate = null;
-+            setIncompleteState(null);
-+        }
-+        setLastValue(controlledValue);
-+        setLastGranularity(props.granularity);
++    let isNewValue = String(controlledValue) !== String(lastValue);
++    if (isNewValue) setLastValue(controlledValue);
++    // An app that starts to show the time may have a last date without one.
++    if (isNewValue && controlledValue || incompleteDate?.lastDate && !((props.granularity || 'day') in incompleteDate.lastDate)) {
++        incompleteDate = null;
++        setIncompleteState(null);
 +    }
 +    let lastDate = incompleteDate ? incompleteDate.lastDate : null;
 +    // Null once it is reported, whatever the app still passes.
@@ -181,33 +181,21 @@ index b2c8074e70dc3c38cf228279c97da8d11a342bc4..bba41265c3b473a2c3d33a99176c0b0f
 +        setControlledValue(incompleteDate && newValue ? newValue.copy() : newValue);
 +    };
 +    let setIncompleteDate = (shown, correctedDate, isCleared = false)=>{
-+        let entry = correction.current = {
-+            date: correctedDate
-+        };
++        correction.current = correctedDate;
 +        setIncompleteState(shown && {
 +            shown: shown,
-+            isCleared: isCleared || !!incompleteDate?.isCleared,
++            isCleared: isCleared || incompleteDate?.isCleared,
 +            lastDate: value || lastDate
 +        });
-+        if (shown) setControlledValue(null);
-+        // An app that moves the focus out of the field on null gets the correction after that null.
-+        entry.isNullReported = true;
-+        if (entry.isDue) latestCorrectDate.current();
++        setControlledValue(null);
++        // A time the user types replaces one set with the arrows.
++        if (!shown || shown.hour != null || shown.minute != null) setSelectedTime(null);
 +    };
-+    let useEarlyEffect = typeof document !== 'undefined' ? (0, $gC1o7$useInsertionEffect) : ()=>{};
-+    useEarlyEffect(()=>{
-+        // The app has replaced the incomplete date.
-+        if (!incompleteDate) correction.current = null;
-+    }, [
-+        String(controlledValue),
-+        props.granularity
-+    ]);
-+    useEarlyEffect(()=>{
++    (0, $gC1o7$useInsertionEffect)(()=>{
 +        latestCorrectDate.current = ()=>{
-+            let entry = correction.current;
-+            if (!entry?.date || props.isDisabled || props.isReadOnly) return;
-+            if (entry.isNullReported) setValue(entry.date);
-+            else entry.isDue = true;
++            if (!incompleteDate || !correction.current || props.isDisabled || props.isReadOnly) return;
++            // The app may have started to show the time since.
++            if ((props.granularity || 'day') in correction.current) setValue(correction.current);
 +        };
 +    });
 +    // The popover goes on from the last complete date, unless the user has emptied every segment.
@@ -226,19 +214,27 @@ index b2c8074e70dc3c38cf228279c97da8d11a342bc4..bba41265c3b473a2c3d33a99176c0b0f
 +        selectedDate = value || resumeDate;
 +        if ('hour' in selectedDate) selectedTime = selectedDate;
      }
++    let shown = incompleteDate?.shown;
++    if ((resumeDate || !selectedTime) && (shown?.hour != null || shown?.minute != null)) selectedTime = shown.setTime(selectedTime || (0, $8b141f2f71e88f85$export$c5221a78ef73c5e9)(props.defaultValue || props.placeholderValue));
      // props.granularity must actually exist in the value if one is provided.
      if (v && !(granularity in v)) throw new Error('Invalid granularity ' + granularity + ' for value ' + v.toString());
-@@ -82,7 +143,8 @@ function $28aae683a942e141$export$87194bb378cc3ac2(props) {
-             if (selectedTime || shouldClose) commitValue(newValue, selectedTime || (0, $8b141f2f71e88f85$export$c5221a78ef73c5e9)(props.defaultValue || props.placeholderValue));
-             else setSelectedDate(newValue);
+     let showEra = value?.calendar.identifier === 'gregory' && value.era === 'BC';
+@@ -79,10 +127,11 @@ function $28aae683a942e141$export$87194bb378cc3ac2(props) {
+     let selectDate = (newValue)=>{
+         let shouldClose = typeof shouldCloseOnSelect === 'function' ? shouldCloseOnSelect() : shouldCloseOnSelect;
+         if (hasTime) {
+-            if (selectedTime || shouldClose) commitValue(newValue, selectedTime || (0, $8b141f2f71e88f85$export$c5221a78ef73c5e9)(props.defaultValue || props.placeholderValue));
+-            else setSelectedDate(newValue);
++            // Without waiting for a time, since the popover can close without committing the day.
++            commitValue(newValue, selectedTime || (0, $8b141f2f71e88f85$export$c5221a78ef73c5e9)(props.defaultValue || props.placeholderValue));
          } else {
 -            setValue(newValue);
 +            // While a date is incomplete the calendar has only its day: put back the time and zone.
-+            setValue(resumeDate && 'hour' in resumeDate ? resumeDate.set(newValue) : newValue);
++            setValue(resumeDate ? resumeDate.set(newValue) : newValue);
              validation.commitValidation();
          }
          if (shouldClose) overlayState.setOpen(false);
-@@ -96,7 +158,11 @@ function $28aae683a942e141$export$87194bb378cc3ac2(props) {
+@@ -96,7 +145,11 @@ function $28aae683a942e141$export$87194bb378cc3ac2(props) {
          value: value,
          defaultValue: props.defaultValue ?? initialValue,
          setValue: setValue,
@@ -251,12 +247,3 @@ index b2c8074e70dc3c38cf228279c97da8d11a342bc4..bba41265c3b473a2c3d33a99176c0b0f
          timeValue: selectedTime,
          setDateValue: selectDate,
          setTimeValue: selectTime,
-@@ -107,7 +173,7 @@ function $28aae683a942e141$export$87194bb378cc3ac2(props) {
-             // Commit the selected date when the calendar is closed. Use a placeholder time if one wasn't set.
-             // If only the time was set and not the date, don't commit. The state will be preserved until
-             // the user opens the popover again.
--            if (!isOpen && !value && selectedDate && hasTime) commitValue(selectedDate, selectedTime || (0, $8b141f2f71e88f85$export$c5221a78ef73c5e9)(props.defaultValue || props.placeholderValue));
-+            if (!isOpen && !value && !resumeDate && selectedDate && hasTime) commitValue(selectedDate, selectedTime || (0, $8b141f2f71e88f85$export$c5221a78ef73c5e9)(props.defaultValue || props.placeholderValue));
-             overlayState.setOpen(isOpen);
-         },
-         validationState: validationState,

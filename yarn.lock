@@ -10971,7 +10971,7 @@ __metadata:
 
 "react-stately@patch:react-stately@npm%3A3.49.0#~/.yarn/patches/react-stately-npm-3.49.0-3ac43e68f0.patch":
   version: 3.49.0
-  resolution: "react-stately@patch:react-stately@npm%3A3.49.0#~/.yarn/patches/react-stately-npm-3.49.0-3ac43e68f0.patch::version=3.49.0&hash=e82d7c"
+  resolution: "react-stately@patch:react-stately@npm%3A3.49.0#~/.yarn/patches/react-stately-npm-3.49.0-3ac43e68f0.patch::version=3.49.0&hash=847c56"
   dependencies:
     "@internationalized/date": "npm:^3.12.3"
     "@internationalized/number": "npm:^3.6.7"
@@ -10981,7 +10981,7 @@ __metadata:
     use-sync-external-store: "npm:^1.6.0"
   peerDependencies:
     react: ^16.8.0 || ^17.0.0-rc.1 || ^18.0.0 || ^19.0.0-rc.1
-  checksum: 10c0/3c6f0508418d8df0faa69296a839625c67fc809ed3f4092a77e652b7ce3180e945cac0b593a02d0739528c1283c215e1d732ac23b864dc7a51649eb2614ce100
+  checksum: 10c0/e6e49fd4bbbc023bd2485e0986579b9e5e1bd924bf3eb0dc3431174c6433f5234ddadf1955a19587f8b092a9d748383e7d0e6e7ef3494f4f271b5870cf7144d8
   languageName: node
   linkType: hard
 
