@@ -28,7 +28,7 @@ function Checkbox({
       )}
       {...props}
     >
-      {({ isSelected }) => (
+      {({ isSelected, isFocusVisible }) => (
         <>
           {label}
           <div
@@ -39,6 +39,8 @@ function Checkbox({
               small ? "size-4" : "size-6",
               isSelected &&
                 "bg-klerosUIComponentsPrimaryBlue border-none after:block",
+              isFocusVisible &&
+                "outline-klerosUIComponentsPrimaryBlue outline-2 outline-offset-2",
             )}
           >
             <CheckmarkIcon
