@@ -13,6 +13,36 @@ import Switch from "../lib/form/switch";
 const track = (toggle: HTMLElement) =>
   toggle.closest("label")!.querySelector<HTMLElement>("span.absolute")!;
 
+test.each(["switch", "checkbox"])(
+  "Tab outlines the visible %s only while focused",
+  async (role) => {
+    render(
+      <>
+        {role === "switch" ? (
+          <Switch aria-label="Enable" />
+        ) : (
+          <Checkbox label="Enable" />
+        )}
+        <button>Next</button>
+      </>,
+    );
+    const input = screen.getByRole(role);
+    const indicator =
+      role === "switch"
+        ? track(input)
+        : input.closest("label")!.querySelector<HTMLElement>("div.absolute")!;
+    const outline = () => getComputedStyle(indicator).outlineWidth;
+
+    expect(outline()).toBe("0px");
+    await userEvent.tab();
+    expect(input).toHaveFocus();
+    await expect.poll(outline).toBe("2px");
+    await userEvent.tab();
+    expect(screen.getByRole("button")).toHaveFocus();
+    await expect.poll(outline).toBe("0px");
+  },
+);
+
 test("a real click on the checkbox label toggles it", async () => {
   const onChange = vi.fn();
   render(<Checkbox label="Checkbox" onChange={onChange} />);
