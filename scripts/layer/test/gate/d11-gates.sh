@@ -258,6 +258,25 @@ app "$A/app" \
   && echo "gate: d.11 (B2, X1-C1, DO-4): new --intent writes the comma-separated words, trimmed and once each, to the registry entry; an entry with no intent words is a note in check and check --build, never a failure; unquoted words are refused and nothing is written; CATALOG.md prints no new command: each known gap is one part, and its row gives the parts to compose and what to share when it shows in several files"
 rm -rf "$A"
 
+# An app with its components written beside its pages got "0 local components" from check and nothing else, since it
+# read src/components only. A component outside it that draws its own <svg>, or has two or more elements
+# and is rendered from two or more files (here through an alias and an index file), is in one note, and check passes. Not
+# listed: a wrapper round one part, a section one file renders, one only a test shares, one in kleros-ui.json.
+A=$(mktemp -d -p "$WORK")
+app "$A/app" && ln -s "$(cd "$(dirname "$TSC")/../typescript" && pwd -P)" "$A/app/node_modules/typescript" \
+  && (cd "$A/app" && mkdir -p src/pages/kit && echo '{"compilerOptions":{"jsx":"react-jsx","module":"esnext","moduleResolution":"bundler","paths":{"@/*":["./src/*"]}},"include":["src"]}' > tsconfig.json \
+    && $CLI new Known --kind ui --intent "known" >/dev/null && $CLI check >o1.txt && grep -qx "ui:check passed" o1.txt && ! grep -q 'outside src/components/' o1.txt \
+    && printf '%s\n' 'export const Dome = () => <svg viewBox="0 0 1 1" />;' 'export function Row() { return <p><b>a</b></p>; }' 'export const Wrap = () => <p />;' \
+      'export const Once = () => <p><b>a</b></p>;' 'export const Tested = () => <p><b>a</b></p>;' 'export const Known = () => <svg />;' > src/pages/kit/parts.tsx \
+    && echo 'export * from "./parts";' > src/pages/kit/index.ts \
+    && echo 'import { Once, Row, Tested, Wrap } from "@/pages/kit"; export const A = () => <main><Row /><Wrap /><Once /><Tested /></main>;' > src/pages/A.tsx \
+    && echo 'import { Row as Line, Wrap } from "./kit"; export const B = () => <main><Line /><Wrap /></main>;' > src/pages/B.tsx \
+    && echo 'import { Tested } from "./kit"; export const T = () => <main><Tested /></main>;' > src/pages/kit.test.tsx \
+    && $CLI check >o2.txt && grep -qx "ui:check passed" o2.txt \
+    && grep -qF 'note: 2 components outside src/components/, so not checked or in kleros-ui.json: Dome (src/pages/kit/parts.tsx, its own svg), Row (src/pages/kit/parts.tsx, rendered from 2 files). For each, ' o2.txt) \
+  && echo "gate: a component outside src/components that draws its own svg, or has two or more elements and is rendered from two or more files (through an alias or an index file too), is a note in ui:check, which still passes; a wrapper round one part, a section one file renders, one only a test shares and a registered one are not listed"
+rm -rf "$A"
+
 # B4 (D26, D27): the manifest maps /kit and /story-types in typesVersions. In a fixture whose tsconfig.json extends a
 # config with "moduleResolution": "node", "jsx": "react" and esModuleInterop, new writes import React on line 1 of
 # <Name>.tsx (the form's joins its useState import), and tsc compiles those components with noUnusedLocals, plus an

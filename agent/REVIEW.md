@@ -56,6 +56,8 @@ Fix: move the value into the theme file. `npx -p @kleros/ui-components-library k
 - Each new folder has an entry in `kleros-ui.json` `components`, with `"intent"` words that someone would search for.
 - The same two or more parts and elements, in the same order, rendered from two or more files are one named component,
   not copied markup.
+- `ui:check` prints no note of components outside `src/components/`. It lists each one there that draws its own SVG or
+  that two or more files render: judge each as a new folder, by the lines above.
 
 Fix: move a component that is not needed back into the file that renders it, then delete its folder and its entry in
 `kleros-ui.json` `components`: `ui:check` does not notice an entry whose folder is gone. Otherwise
