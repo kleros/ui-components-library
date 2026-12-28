@@ -3117,6 +3117,8 @@ function componentProblems(c, problems, scaffold) {
     if (!(c.components || []).some((x) => x.name === name)) problems.push(`${join(dir, f)}: not in ${CONFIG}; add {name, status: "local", intent, importPath}`);
   }
 }
+// Files strayComponents leaves out: outside the app, in a package or a tests folder, a story or a test.
+const NOT_APP_CODE = [/^\.\.\//, /(?:^|\/)(?:node_modules|__tests__)\//, /\.(?:stories|test|spec)\.[jt]sx$/];
 // The components outside componentsDir that agent/AGENTS.md (Workflow, step 2) would have there: one that draws an <svg>
 // of its own, or one of two or more elements that two or more files render. componentProblems reads componentsDir only,
 // so without this a component written beside the pages is not reported at all. A note, never a failure: the guide lets
@@ -3162,7 +3164,7 @@ function strayComponents(c) {
   };
   for (const source of program.getSourceFiles()) {
     const file = appPath(source.fileName);
-    if (!/\.[jt]sx$/.test(file) || /^\.\.\/|(?:^|\/)(?:node_modules|__tests__)\/|\.(?:stories|test|spec)\.[jt]sx$/.test(file)) continue;
+    if (!/\.[jt]sx$/.test(file) || NOT_APP_CODE.some((r) => r.test(file))) continue;
     for (const s of source.statements) {
       if (ts.isFunctionDeclaration(s) && s.name) define(s.name.text, s, s, file);
       else if (ts.isVariableStatement(s)) for (const d of s.declarationList.declarations) if (d.initializer && ts.isIdentifier(d.name)) define(d.name.text, d, d.initializer, file);
