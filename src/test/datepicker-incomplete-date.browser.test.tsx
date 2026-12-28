@@ -3,8 +3,10 @@ import { act, render, screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { userEvent } from "@vitest/browser/context";
 import {
+  JapaneseCalendar,
   parseDate,
   parseZonedDateTime,
+  toCalendar,
   type DateValue,
 } from "@internationalized/date";
 import { I18nProvider } from "react-aria-components";
@@ -342,7 +344,10 @@ test("a date the user erased leaves only its time and time zone", async () => {
 });
 
 test("Clear empties an incomplete field, and a day picked next is reported with the placeholder's time", async () => {
-  const { reported } = renderApp({ time: true, placeholderValue: DATE });
+  const { reported } = renderApp({
+    time: true,
+    placeholderValue: toCalendar(DATE, new JapaneseCalendar()),
+  });
   focusSegment("day");
   await type("{Backspace}");
   const dialog = await openPopover();
@@ -353,9 +358,12 @@ test("Clear empties an incomplete field, and a day picked next is reported with 
   expect(reported).toEqual([null, at("2027-01-20T17:45")]);
 });
 
-test.each([DATE, null])(
+test.each([
+  [DATE, "09:30"],
+  [null, "10:30"],
+])(
   "a day picked after a time is set in the popover keeps that time (initial date: %s)",
-  async (initial) => {
+  async (initial, time) => {
     const { reported } = renderApp({
       time: true,
       placeholderValue: DATE,
@@ -368,8 +376,27 @@ test.each([DATE, null])(
     await type("0930");
     await press(dialog, "hour-increment");
     await press(dialog, /January 20, 2027/);
-    expect(fieldText()).toBe("1/20/2027, 10:30 GMT+9");
-    expect(reported[reported.length - 1]).toBe(at("2027-01-20T10:30"));
+    expect(fieldText()).toBe(`1/20/2027, ${time} GMT+9`);
+    expect(reported[reported.length - 1]).toBe(at(`2027-01-20T${time}`));
+  },
+);
+
+test.each([
+  ["day", "{Backspace}", "1/dd/2027, 17:45 GMT+9"],
+  ["minute", "{Backspace>2/}", "1/5/2027, 17:–– GMT+9"],
+])(
+  "the time arrows do nothing while the %s is missing",
+  async (segment, keys, text) => {
+    const { reported } = renderApp({ time: true });
+    focusSegment(segment);
+    await type(keys);
+    const dialog = await openPopover();
+    await press(dialog, "hour-increment");
+    expect(fieldText()).toBe(text);
+    expect(reported[reported.length - 1]).toBeNull();
+    await press(dialog, /January 20, 2027/);
+    await press(dialog, "hour-increment");
+    expect(fieldText()).toContain("1/20/2027, 18:");
   },
 );
 

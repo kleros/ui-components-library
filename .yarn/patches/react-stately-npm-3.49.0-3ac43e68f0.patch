@@ -133,14 +133,16 @@ index 8edbb088690b247d90951abbe913170302e6ba65..d07d1d3e5115b170c2ce405858ec1c33
              // If the display value is complete but invalid, we need to constrain it and emit onChange on blur.
              if (displayValue.isComplete(displaySegments)) {
 diff --git a/dist/private/datepicker/useDatePickerState.mjs b/dist/private/datepicker/useDatePickerState.mjs
-index b2c8074e70dc3c38cf228279c97da8d11a342bc4..78b58ea51cbe487eac9297eb1dc6eac968b4759f 100644
+index b2c8074e70dc3c38cf228279c97da8d11a342bc4..df7b733b7663e2759c447abb845957eee04a3e77 100644
 --- a/dist/private/datepicker/useDatePickerState.mjs
 +++ b/dist/private/datepicker/useDatePickerState.mjs
-@@ -3,7 +3,7 @@ import {useFormValidationState as $fd2148440a13ec26$export$fc1a364ae1f3ff10} fro
+@@ -2,8 +2,8 @@ import {getFormatOptions as $8b141f2f71e88f85$export$7e319ea407e63bc0, getPlaceh
+ import {useFormValidationState as $fd2148440a13ec26$export$fc1a364ae1f3ff10} from "../form/useFormValidationState.mjs";
  import {useOverlayTriggerState as $f11fb0bcf1b2687a$export$61c6a8c84e605fb6} from "../overlays/useOverlayTriggerState.mjs";
  import {useControlledState as $3e6197669829fe11$export$40bfa8c7b0832715} from "../utils/useControlledState.mjs";
- import {toCalendarDate as $gC1o7$toCalendarDate, toCalendarDateTime as $gC1o7$toCalendarDateTime, DateFormatter as $gC1o7$DateFormatter} from "@internationalized/date";
+-import {toCalendarDate as $gC1o7$toCalendarDate, toCalendarDateTime as $gC1o7$toCalendarDateTime, DateFormatter as $gC1o7$DateFormatter} from "@internationalized/date";
 -import {useState as $gC1o7$useState, useMemo as $gC1o7$useMemo} from "react";
++import {toCalendar as $gC1o7$toCalendar, toCalendarDate as $gC1o7$toCalendarDate, toCalendarDateTime as $gC1o7$toCalendarDateTime, DateFormatter as $gC1o7$DateFormatter} from "@internationalized/date";
 +import {useState as $gC1o7$useState, useRef as $gC1o7$useRef, useInsertionEffect as $gC1o7$useInsertionEffect, useMemo as $gC1o7$useMemo} from "react";
  
  /*
@@ -219,7 +221,16 @@ index b2c8074e70dc3c38cf228279c97da8d11a342bc4..78b58ea51cbe487eac9297eb1dc6eac9
      // props.granularity must actually exist in the value if one is provided.
      if (v && !(granularity in v)) throw new Error('Invalid granularity ' + granularity + ' for value ' + v.toString());
      let showEra = value?.calendar.identifier === 'gregory' && value.era === 'BC';
-@@ -79,10 +127,11 @@ function $28aae683a942e141$export$87194bb378cc3ac2(props) {
+@@ -70,7 +118,7 @@ function $28aae683a942e141$export$87194bb378cc3ac2(props) {
+     let isValueInvalid = validation.displayValidation.isInvalid;
+     let validationState = props.validationState || (isValueInvalid ? 'invalid' : null);
+     let commitValue = (date, time)=>{
+-        setValue('timeZone' in time ? time.set((0, $gC1o7$toCalendarDate)(date)) : (0, $gC1o7$toCalendarDateTime)(date, time));
++        setValue('timeZone' in time ? (0, $gC1o7$toCalendar)(time, date.calendar).set((0, $gC1o7$toCalendarDate)(date)) : (0, $gC1o7$toCalendarDateTime)(date, time));
+         setSelectedDate(null);
+         setSelectedTime(null);
+         validation.commitValidation();
+@@ -79,15 +127,18 @@ function $28aae683a942e141$export$87194bb378cc3ac2(props) {
      let selectDate = (newValue)=>{
          let shouldClose = typeof shouldCloseOnSelect === 'function' ? shouldCloseOnSelect() : shouldCloseOnSelect;
          if (hasTime) {
@@ -234,7 +245,14 @@ index b2c8074e70dc3c38cf228279c97da8d11a342bc4..78b58ea51cbe487eac9297eb1dc6eac9
              validation.commitValidation();
          }
          if (shouldClose) overlayState.setOpen(false);
-@@ -96,7 +145,11 @@ function $28aae683a942e141$export$87194bb378cc3ac2(props) {
+     };
+     let selectTime = (newValue)=>{
++        // The time arrows wait until the date is complete, instead of putting back the last complete one.
++        if (resumeDate) return;
+         if (selectedDate && newValue) commitValue(selectedDate, newValue);
+         else setSelectedTime(newValue);
+     };
+@@ -96,7 +147,11 @@ function $28aae683a942e141$export$87194bb378cc3ac2(props) {
          value: value,
          defaultValue: props.defaultValue ?? initialValue,
          setValue: setValue,
