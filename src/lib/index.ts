@@ -13,6 +13,7 @@ export { default as DisplayIcon } from "./display/icon";
 export { default as DisplaySmall } from "./display/small";
 
 export { default as DropdownSelect } from "./dropdown/select";
+export type { DropdownSelectMultipleProps } from "./dropdown/select";
 export { default as DropdownCascader } from "./dropdown/cascader";
 
 export { default as Form } from "./form/index";

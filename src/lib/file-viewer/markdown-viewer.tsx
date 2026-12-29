@@ -1,32 +1,44 @@
 import React, { createContext, useContext } from "react";
 import { type DocRenderer } from "@cyntler/react-doc-viewer";
-import ReactMarkdown, { type Components } from "react-markdown";
+import ReactMarkdown, {
+  defaultUrlTransform,
+  type Components,
+  type UrlTransform,
+} from "react-markdown";
 
 import { cn } from "../../utils";
 
 // The file is untrusted, and every text/plain file but a .txt one is rendered
-// as Markdown here. Raw HTML shows as its text. Links keep only http, https and
-// mailto (any other URL becomes "" and its link plain text) and open in a new
-// tab. Images are never loaded, so a tracking pixel sends nothing: each shows
-// as a link with its alt text and host.
-const urlTransform = (url: string) =>
-  /^(https?|mailto):/i.test(url) ? url : "";
+// as Markdown here. Raw HTML shows as its text. A link whose address is not
+// safe, such as javascript:, is its plain text; an http or https one opens in a
+// new tab, and FileViewer's own click handler covers a relative one. Images are
+// never loaded, so a tracking pixel sends nothing: each shows as a link with
+// its alt text and host.
+const markUnsafeUrl: UrlTransform = (url, _attribute, node) => {
+  const safeUrl = defaultUrlTransform(url);
+  if (safeUrl !== url) node.properties.dataUrlRemoved = "";
+  return safeUrl;
+};
+
+const isWebUrl = (url: string) => /^https?:/i.test(url);
 
 const hostOf = (url: string) => {
   try {
-    return /^https?:/i.test(url) ? new URL(url).host : "";
+    return isWebUrl(url) ? new URL(url).host : "";
   } catch {
     return "";
   }
 };
 
+const newTab = { target: "_blank", rel: "noopener noreferrer" };
+
 // An image inside a link is that link's text, so links never nest.
 const InLink = createContext(false);
 
 const components: Components = {
-  a: ({ href, children }) =>
-    href ? (
-      <a href={href} target="_blank" rel="noopener noreferrer">
+  a: ({ node, href = "", children }) =>
+    node?.properties.dataUrlRemoved === undefined ? (
+      <a href={href} {...(isWebUrl(href) ? newTab : {})}>
         <InLink.Provider value>{children}</InLink.Provider>
       </a>
     ) : (
@@ -37,7 +49,7 @@ const components: Components = {
     const host = hostOf(src ?? "");
     const label = `${alt ? `Image: ${alt}` : "Image"}${host ? ` (${host})` : ""}`;
     return host && !inLink ? (
-      <a href={src} target="_blank" rel="noopener noreferrer">
+      <a href={src} {...newTab}>
         {label}
       </a>
     ) : (
@@ -112,7 +124,7 @@ const MarkdownDocRenderer: DocRenderer = ({
         "[&_a]:text-base [&_a]:underline",
       )}
     >
-      <ReactMarkdown urlTransform={urlTransform} components={components}>
+      <ReactMarkdown urlTransform={markUnsafeUrl} components={components}>
         {text}
       </ReactMarkdown>
     </div>

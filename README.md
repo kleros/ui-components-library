@@ -21,7 +21,8 @@ react-aria-components. See them in [Storybook](https://kleros-v2-ui-storybook.ne
 **This is v3.** v2's `styled-components`, `ThemeProvider` and `lightTheme`/`darkTheme` are gone. Check the major in
 your `package.json` before you copy code from older apps.
 
-**3.11 is in beta.** Until it is the stable release, write `@kleros/ui-components-library@beta` in the commands below.
+**The kit, the `kleros-ui` command and the agent guide are in beta, as `0.0.0-ui-system.*`.** Until they are in the
+stable release, write `@kleros/ui-components-library@beta` in the commands below.
 
 ## Quick start
 

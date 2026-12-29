@@ -65,6 +65,15 @@ const lastValue = (onChange: unknown) => {
   )?.toString();
 };
 
+/** The popover shows no empty scrollbar strips (#136). */
+const expectNoEmptyScrollbars = async (dialog: HTMLElement) => {
+  const popover = dialog.closest('[data-trigger="DatePicker"]') as HTMLElement;
+  const style = getComputedStyle(popover);
+  await expect(popover.scrollWidth).toBeLessThanOrEqual(popover.clientWidth);
+  await expect(style.overflowX).toBe("auto");
+  await expect(style.overflowY).toBe("auto");
+};
+
 /** The visible month navigation button (react-aria also renders hidden ones). */
 const navButton = (dialog: HTMLElement, slot: "previous" | "next") =>
   dialog.querySelector(`button[slot="${slot}"]`) as HTMLButtonElement;
@@ -267,6 +276,7 @@ export const OpenCalendar: Story = {
         .closest('[role="gridcell"]'),
     ).toHaveAttribute("aria-selected", "true");
     await waitForAnimations(document.body);
+    await expectNoEmptyScrollbars(dialog);
   },
 };
 
@@ -310,6 +320,7 @@ export const OpenCalendarWithTime: Story = {
       within(dialog).getByRole("button", { name: "hour-increment" }),
     ).toBeVisible();
     await waitForAnimations(document.body);
+    await expectNoEmptyScrollbars(dialog);
   },
 };
 

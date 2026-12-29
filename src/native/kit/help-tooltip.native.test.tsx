@@ -7,7 +7,7 @@ import { HelpTooltip } from "../../../kit/src/app";
 import { KeyValueList, StatCard } from "../../../kit/src/data";
 import { tap } from "../tap";
 // Last, so that the kit's classes, which the library's own stylesheets leave out, win
-import "../../../.storybook/preview.css";
+import "../../styles/storybook.css";
 
 const LABEL = "Reward per coherent vote in this court";
 

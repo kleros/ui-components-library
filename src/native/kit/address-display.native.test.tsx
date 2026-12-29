@@ -5,7 +5,7 @@ import { page, userEvent } from "@vitest/browser/context";
 
 import { AddressDisplay } from "../../../kit/src/data";
 // Last, so that the kit's classes, which the library's own stylesheets leave out, win
-import "../../../.storybook/preview.css";
+import "../../styles/storybook.css";
 
 const ADDRESS = "0x1234567890abcdef1234567890abcdef12345678";
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));

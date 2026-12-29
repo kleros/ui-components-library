@@ -19,8 +19,15 @@ import {
 export type { FormatOptions };
 
 export interface BigNumberFieldProps {
-  /** The current value (controlled). */
-  value?: string | BigNumber;
+  /** The current value (controlled). `null` or `""` empties the field; `undefined` leaves the field
+   * uncontrolled. Pass each change back in the same update: a value relayed later, from an effect or
+   * a transition, can lose a leading `.` or `-`. While the field holds only `-`, `.` or `-.`, the
+   * value the parent held, given again, keeps that text, whether it is a string or a new BigNumber:
+   * the number the text was typed over, or an empty value. So setting the value to empty again keeps
+   * that text too: a parent wired through `onValueChange` already holds an empty value then, and
+   * `new BigNumber("")` is the NaN that `onChange` reported for `.`. Remount the field with a `key` to
+   * clear it. */
+  value?: string | BigNumber | null;
   /** The default value (uncontrolled). */
   defaultValue?: string | BigNumber;
   /** The minimum allowed value. */
@@ -29,16 +36,23 @@ export interface BigNumberFieldProps {
   maxValue?: string | BigNumber;
   /** The amount to increment or decrement by. */
   step?: string | BigNumber;
-  /**
-   * Handler that is called when the value changes. The value is a bignumber.js `BigNumber` in display units
-   * (for example ETH, not wei). Keep it as a decimal string with `value.toFixed()` and pass it back as `value`, so a
-   * field that remounts shows it again; convert to wei in your own code. A field the user clears reports 0, which a
-   * controlled field then shows.
+  /** Handler that is called when the value changes. The value is a bignumber.js `BigNumber` in display
+   * units (for example ETH, not wei). Keep it as a decimal string with `value.toFixed()` and pass it
+   * back as `value`, so a field that remounts shows it again; convert to wei in your own code.
+   *
+   * An emptied input is reported as 0, and `.` or
+   * `-.` as NaN; a lone `-` is not reported. Blur empties a `-`, `.` or `-.`, which is then
+   * reported as 0. `onValueChange` reports each of these as `null`. An error it throws for a number,
+   * typed or set by a stepper, the wheel, Home or End, rejects the number and reaches the app; one
+   * thrown for these is logged instead.
    * @example
    * <BigNumberField label="Deposit (ETH)" placeholder="0.0"
-   *   value={deposit} onChange={(v) => setDeposit(v.toFixed())} />
-   */
+   *   value={deposit} onChange={(v) => setDeposit(v.toFixed())} /> */
   onChange?: (value: BigNumber) => void;
+  /** Handler that is called when the value changes, with the same number as `onChange`, or `null`
+   * when the input holds none: when it is emptied (where `onChange` gets 0) or holds only `-`, `.`
+   * or `-.`. */
+  onValueChange?: (value: BigNumber | null) => void;
   /** Whether the input is disabled. */
   isDisabled?: boolean;
   /** Whether the input is read only. */
@@ -78,6 +92,25 @@ const parseValue = (value: string | BigNumber): BigNumber | null => {
   return parsed.isNaN() ? null : parsed;
 };
 
+/** Whether the text is the start of a number that holds none yet: "-", "." or "-.". */
+const isNumberStart = (text: string) =>
+  text === "-" || text === "." || text === "-.";
+
+/**
+ * Whether a value is the one given before: the same string, or a BigNumber that holds the same
+ * number or, like it, none, as value={new BigNumber(amount)} gives on every render. No value,
+ * undefined, is the same only as itself.
+ */
+const isSameValue = (
+  a: string | BigNumber | undefined,
+  b: string | BigNumber | undefined,
+) => {
+  if (a === undefined || b === undefined) return a === b;
+  if (typeof a === "string" && typeof b === "string") return a === b;
+  const [x, y] = [parseValue(a), parseValue(b)];
+  return x === null || y === null ? x === y : x.isEqualTo(y);
+};
+
 export function useBigNumberField(props: BigNumberFieldProps) {
   // Configure BigNumber exponential
   useEffect(() => {
@@ -87,18 +120,22 @@ export function useBigNumberField(props: BigNumberFieldProps) {
   }, []);
 
   const {
-    value,
+    value: valueProp,
     defaultValue,
     minValue,
     maxValue,
     step = "1",
     onChange,
+    onValueChange,
     isDisabled,
     isReadOnly,
     isWheelDisabled,
     id: propId,
     formatOptions,
   } = props;
+
+  // `null` empties a controlled field, like "".
+  const value = valueProp === null ? "" : valueProp;
 
   // Generate an ID if one is not provided
   const generatedId = useId();
@@ -158,22 +195,90 @@ export function useBigNumberField(props: BigNumberFieldProps) {
   const numberValueRef = useRef(numberValue);
   numberValueRef.current = numberValue;
 
-  // Update internal state when controlled value changes
+  // The text in the update being committed, and the text of the previous commit
+  const inputValueRef = useRef(inputValue);
+  inputValueRef.current = inputValue;
+  const committedInputValueRef = useRef(inputValue);
+
+  // The value given in the previous update, to tell a new value from the same one again
+  const previousValueRef = useRef(value);
+
+  // How many times blur has emptied the text and reported it. The value in the update with a new
+  // report answers it, and the value sync runs for it even when the value is the one it had.
+  const [blurReports, setBlurReports] = useState(0);
+  const committedBlurReportsRef = useRef(blurReports);
+  // Whether that report still waits for its answer. Blur reports 0 to onChange, and a parent wired
+  // through it that keeps its value in the update with the report may pass the 0 back later, from
+  // a transition, a timer or debounced state: until the user edits the field again, the first 0 it
+  // gives answers the report.
+  const awaitsBlurAnswerRef = useRef(false);
+
+  // Update internal state when controlled value changes, or answers blur's report
   useEffect(() => {
+    const previousValue = previousValueRef.current;
+    previousValueRef.current = value;
+    const answersBlur = blurReports !== committedBlurReportsRef.current;
+    const isZero = value !== undefined && !!parseValue(value)?.isZero();
+    // In the update with blur's report, any value but the one the parent held answers it, even no
+    // value. A parent that keeps that value, given again or not, has not taken the report yet, if
+    // it ever does: the report waits for the 0 it may pass back later, which answers it then.
+    const keepsValue = isSameValue(value, previousValue) && !isZero;
+    const answersLater = !answersBlur && awaitsBlurAnswerRef.current && isZero;
+    if ((answersBlur && !keepsValue) || answersLater)
+      awaitsBlurAnswerRef.current = false;
     if (value !== undefined) {
-      // An echo of the field's own onChange keeps the text being typed.
+      // An answer that leaves the value as it was changes nothing, unless it is 0: a parent wired
+      // through onChange may hold the 0 that blur reports already, after a "-" typed over its 0.
+      if (answersBlur && value === previousValue && !isZero) return;
+      // An echo of the field's own onChange or onValueChange keeps the text being typed.
       if (numberValueRef.current?.isEqualTo(value.toString())) return;
       try {
         const parsed = parseValue(value);
+        // So does an empty value while the text holds no number yet, such as "." (NaN for
+        // onChange) or "-" (null for onValueChange), if it comes in the same update as the edit
+        // or is the value given before, as value={new BigNumber(amount)} is on every render.
+        if (
+          parsed === null &&
+          numberValueRef.current === null &&
+          (inputValueRef.current !== committedInputValueRef.current ||
+            value.toString() === previousValue?.toString())
+        )
+          return;
+        // So does the number the "-", "." or "-." was typed over, given again: the parent still
+        // holds it, and value={new BigNumber(amount)} is a new value on every render. A string
+        // value given again doesn't run this sync at all, and another string is a new value.
+        if (
+          parsed !== null &&
+          isNumberStart(inputValueRef.current) &&
+          isSameValue(value, previousValue)
+        )
+          return;
+        // The new text is unformatted, so typing, pasting and the idle formatter treat it as such.
         setInputValue(parsed === null ? "" : value.toString());
         setNumberValue(parsed);
+        setIsFormatted(false);
+        // A number that answers blur's report, such as the 0 that onChange gets when blur empties
+        // a "-" or ".", is validated: blur validated the empty text it replaces.
+        if (parsed !== null && (answersBlur || answersLater))
+          setValidationResult(getValidationResultRef.current(parsed));
       } catch (error) {
         console.error("Error updating BigNumber value:", error);
         setInputValue(value.toString());
         setNumberValue(null);
+        setIsFormatted(false);
       }
     }
-  }, [value]);
+  }, [value, blurReports]);
+
+  // A parent's echo comes in the same update as the edit it answers. In a later update, where the
+  // text is unchanged, an empty value is the parent's own reset, even when the edit got no echo.
+  // Likewise, only the value in the update with blur's report answers it. This compares
+  // committed state rather than tracking when a handler ran: React can run the effects of an
+  // earlier update after a handler has run.
+  useEffect(() => {
+    committedInputValueRef.current = inputValue;
+    committedBlurReportsRef.current = blurReports;
+  });
 
   // Apply formatting after 3 second of inactivity when numberValue changes. Typed text keeps its sign, decimal point
   // and fraction digits, trailing zeros included, and only gains grouping, prefix and suffix: "1.0" shown as "1"
@@ -247,6 +352,39 @@ export function useBigNumberField(props: BigNumberFieldProps) {
     return clampedValue;
   };
 
+  // Report that the text holds no number, typed or left by blur: onChange gets 0 for an emptied
+  // input (null) and NaN for "." or "-.", and onValueChange gets null. An error thrown by onChange
+  // is logged instead of thrown, as typing always has. Apps rely on that: an onChange that runs
+  // viem's parseUnits throws for the NaN of ".". onValueChange runs either way.
+  const emitNoNumber = (newValue: BigNumber | null) => {
+    try {
+      onChange?.(newValue ?? new BigNumber(0));
+    } catch (error) {
+      console.error("Error in BigNumberField onChange:", error);
+    }
+    onValueChange?.(null);
+  };
+
+  // Take the number a stepper, the wheel, Home or End sets. As typing does, it reports the number
+  // to onChange before taking it, so an onChange that throws for it rejects it: the field keeps its
+  // text and number, and the error reaches the app. An error from onValueChange, called after,
+  // leaves the number taken.
+  const takeNumber = (newValue: BigNumber) => {
+    awaitsBlurAnswerRef.current = false;
+    onChange?.(newValue);
+    setNumberValue(newValue);
+    setInputValue(newValue.toString());
+    setIsFormatted(false);
+    setValidationResult(getValidationResult(newValue));
+    // NaN, from a minValue, maxValue or step that holds no number, is no number
+    onValueChange?.(newValue.isNaN() ? null : newValue);
+  };
+
+  // Report a lone "-": onChange is not called for it, onValueChange gets null
+  const emitLoneMinus = () => {
+    onValueChange?.(null);
+  };
+
   // Handle increment/decrement
   const increment = () => {
     if (!canIncrement()) return;
@@ -258,16 +396,9 @@ export function useBigNumberField(props: BigNumberFieldProps) {
       newValue = numberValue.plus(stepBig);
     }
 
-    // Ensure the new value doesn't exceed the maximum
-    if (maxBig !== undefined && newValue.isGreaterThan(maxBig)) {
-      newValue = maxBig;
-    }
-
-    setNumberValue(newValue);
-    setInputValue(newValue.toString());
-    setIsFormatted(false);
-    onChange?.(newValue);
-    setValidationResult(getValidationResult(newValue));
+    // Keep the new value within minValue and maxValue, as react-aria's NumberField does: a step up
+    // from empty or from below minValue can still fall short of it.
+    takeNumber(clampValue(newValue));
   };
 
   const decrement = () => {
@@ -280,16 +411,9 @@ export function useBigNumberField(props: BigNumberFieldProps) {
       newValue = numberValue.minus(stepBig);
     }
 
-    // Ensure the new value isn't less than the minimum
-    if (minBig !== undefined && newValue.isLessThan(minBig)) {
-      newValue = minBig;
-    }
-
-    setNumberValue(newValue);
-    setInputValue(newValue.toString());
-    setIsFormatted(false);
-    onChange?.(newValue);
-    setValidationResult(getValidationResult(newValue));
+    // Keep the new value within minValue and maxValue, as react-aria's NumberField does: a step
+    // down from empty or from above maxValue can still exceed it.
+    takeNumber(clampValue(newValue));
   };
 
   // Helper function to escape special characters in regex
@@ -338,114 +462,81 @@ export function useBigNumberField(props: BigNumberFieldProps) {
     // Allow empty string
     if (input === "") return true;
 
-    // Allow a single minus sign at the beginning, only when the field can go negative: otherwise the field
-    // would show "-" while its last value, the one the parent holds, stays in place. A minimum that does not
-    // parse is no minimum, as in clampValue.
-    if (input === "-")
-      return minBig === undefined || minBig.isNaN() || minBig.isNegative();
+    // Allow a single minus sign at the beginning
+    if (input === "-") return true;
 
-    // A negative zero ("-0", "-0.", and "-." once it has its leading zero) is 0, which a minimum of 0 allows, so
-    // the clamp would keep it and the field would show "-0." for 0. Above 0 the clamp moves it to the minimum, as
-    // it does any other negative.
-    if (
-      /^-0*\.?0*$/.test(input) &&
-      minBig !== undefined &&
-      !minBig.isNaN() &&
-      minBig.isZero()
-    )
-      return false;
+    // A negative zero ("-0", "-0.") is 0, which a minimum of 0 allows, so the clamp would keep it: the field
+    // would show "-0" and onChange would get -0. Above 0 the clamp moves it to the minimum, as it does any
+    // other negative.
+    if (/^-(?:0+\.?0*|\.0+)$/.test(input) && minBig?.isZero()) return false;
 
     // Regular expression to match valid number format (including decimal and negative)
     const regex = /^-?\d*\.?\d*$/;
     return regex.test(input);
   };
 
-  // A lone "." (or "-.") reads as "0." (or "-0."), so it is never NaN. Only the lone point: rewriting longer text
-  // such as ".5", left when "12" is deleted from "12.5", would move the caret to the end. BigNumber reads ".5" as 0.5.
-  const withLeadingZero = (text: string): string =>
-    text.replace(/^(-?)\.$/, (_, sign: string) => `${sign}0.`);
-
   // Handle input change
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
-    // Formatted text gets its leading zero once its prefix and separators are gone
-    const newInputValue = isFormatted
-      ? e.target.value
-      : withLeadingZero(e.target.value);
+    // A formatted text is unformatted first, and is no longer formatted once the user has typed
+    const text = isFormatted ? unformatValue(e.target.value) : e.target.value;
+    // Refused text leaves the field formatted, so the next edit is still unformatted first
+    if (!isValidInput(text)) return;
+    if (isFormatted) setIsFormatted(false);
+    // The user edits the field again, so a value given later no longer answers blur's report
+    awaitsBlurAnswerRef.current = false;
 
-    // If the input is formatted, we need to unformat it first
-    if (isFormatted) {
-      // Unformat the value and update the input
-      const unformattedValue = withLeadingZero(unformatValue(newInputValue));
-      if (isValidInput(unformattedValue)) {
-        // We're no longer in formatted mode since the user is typing. Refused text leaves the field formatted,
-        // so the next edit is still unformatted first.
-        setIsFormatted(false);
-        try {
-          if (unformattedValue === "" || unformattedValue === "-") {
-            setInputValue(unformattedValue);
-            setNumberValue(null);
-            if (unformattedValue === "") {
-              onChange?.(new BigNumber(0));
-            }
-            return;
-          }
-
-          const newNumberValue = new BigNumber(unformattedValue);
-          // Clamp the value to min/max range
-          const clampedValue = clampValue(newNumberValue);
-
-          // Update the input value and state
-          if (!clampedValue.isEqualTo(newNumberValue)) {
-            // If the value was clamped, update the input to show the clamped value
-            setInputValue(clampedValue.toString());
-          } else {
-            setInputValue(unformattedValue);
-          }
-
-          setNumberValue(clampedValue);
-          onChange?.(clampedValue);
-        } catch (error) {
-          console.error("Error parsing unformatted value:", error);
-          setInputValue(unformattedValue);
-          setNumberValue(null);
-        }
+    if (text === "" || text === "-") {
+      setInputValue(text);
+      setNumberValue(null);
+      if (text === "") {
+        emitNoNumber(null);
+      } else {
+        emitLoneMinus();
       }
       return;
     }
 
-    // Normal case - not formatted
-    if (isValidInput(newInputValue)) {
-      try {
-        if (newInputValue === "" || newInputValue === "-") {
-          setInputValue(newInputValue);
-          setNumberValue(null);
-          if (newInputValue === "") {
-            onChange?.(new BigNumber(0));
-          }
-          return;
-        }
-
-        const newNumberValue = new BigNumber(newInputValue);
-        // Clamp the value to min/max range
-        const clampedValue = clampValue(newNumberValue);
-
-        // Update the input value and state
-        if (!clampedValue.isEqualTo(newNumberValue)) {
-          // If the value was clamped, update the input to show the clamped value
-          setInputValue(clampedValue.toString());
-        } else {
-          setInputValue(newInputValue);
-        }
-
-        setNumberValue(clampedValue);
-        onChange?.(clampedValue);
-      } catch (error) {
-        // If the input can't be parsed as a BigNumber, just update the input value
-        console.error("Error parsing input as BigNumber:", error);
-        setInputValue(newInputValue);
-        setNumberValue(null);
-      }
+    let newNumberValue: BigNumber;
+    try {
+      newNumberValue = new BigNumber(text);
+    } catch (error) {
+      // If the input can't be parsed as a BigNumber, just update the input value
+      console.error("Error parsing input as BigNumber:", error);
+      setInputValue(text);
+      setNumberValue(null);
+      return;
     }
+    // "." or "-." holds no number yet: keep the text instead of showing "NaN".
+    // onChange still gets NaN, as it always has.
+    if (newNumberValue.isNaN()) {
+      setInputValue(text);
+      setNumberValue(null);
+      emitNoNumber(newNumberValue);
+      return;
+    }
+    // Clamp the value to min/max range
+    const clampedValue = clampValue(newNumberValue);
+
+    // Report the number before taking it. An onChange that throws for it leaves a parent wired
+    // through it on its value, so the field rejects the number too: it keeps its text, formatted
+    // or not, and the error reaches the app, as a stepper's does.
+    try {
+      onChange?.(clampedValue);
+    } catch (error) {
+      if (isFormatted) setIsFormatted(true);
+      throw error;
+    }
+
+    // Update the input value and state
+    if (!clampedValue.isEqualTo(newNumberValue)) {
+      // If the value was clamped, update the input to show the clamped value
+      setInputValue(clampedValue.toString());
+    } else {
+      setInputValue(text);
+    }
+
+    setNumberValue(clampedValue);
+    onValueChange?.(clampedValue);
   };
 
   // Handle focus event to unformat the value
@@ -465,15 +556,28 @@ export function useBigNumberField(props: BigNumberFieldProps) {
 
   // Handle blur event to normalize and format the input value
   const handleBlur = () => {
+    // The text left after blur, which the required check sees
+    let text = inputValue;
+    // "-", "." or "-." holds no number: blur empties it, and reports that as deleting it would
+    const empties = numberValue === null && inputValue !== "";
     if (numberValue !== null) {
       // Format the number using BigNumber.toFormat
-      setInputValue(formatBigNumber(numberValue));
+      text = formatBigNumber(numberValue);
+      setInputValue(text);
       setIsFormatted(true);
-    } else if (inputValue !== "" && inputValue !== "-") {
-      setInputValue("");
+    } else if (empties) {
+      text = "";
+      setInputValue(text);
     }
 
-    setValidationResult(getValidationResult());
+    setValidationResult(getValidationResult(undefined, text));
+    if (empties) {
+      setBlurReports((reports) => reports + 1);
+      // Only a parent wired through onChange gets the 0, so only one can pass it back later. The
+      // field can't tell it from a parent passing onChange for something else: it waits for both.
+      awaitsBlurAnswerRef.current = onChange !== undefined;
+      emitNoNumber(null);
+    }
   };
 
   // Handle keyboard events
@@ -497,9 +601,9 @@ export function useBigNumberField(props: BigNumberFieldProps) {
       "End",
     ];
 
-    // Allow Ctrl+A, Ctrl+C, Ctrl+V, Ctrl+X
+    // Allow Ctrl+A, Ctrl+C, Ctrl+V, Ctrl+X, and Cmd with them on macOS
     if (
-      (e.ctrlKey && ["a", "c", "v", "x"].includes(e.key)) ||
+      ((e.ctrlKey || e.metaKey) && ["a", "c", "v", "x"].includes(e.key)) ||
       allowedKeys.includes(e.key) ||
       // Allow numbers
       /^\d$/.test(e.key)
@@ -510,10 +614,21 @@ export function useBigNumberField(props: BigNumberFieldProps) {
         return;
       }
 
-      // Special handling for decimal point - only allow one
-      if (e.key === "." && inputValue.includes(".")) {
-        e.preventDefault();
-        return;
+      // Special handling for decimal point - only allow one. Typing replaces the selected text,
+      // so a selected decimal point does not count. A formatted text whose decimal separator is
+      // not "." holds "." only as a group separator.
+      if (e.key === ".") {
+        const { value: text, selectionStart, selectionEnd } = e.currentTarget;
+        const { decimalSeparator } = resolveFormat(formatOptions);
+        const unselected =
+          isFormatted && decimalSeparator !== "."
+            ? text
+            : text.slice(0, selectionStart ?? text.length) +
+              text.slice(selectionEnd ?? text.length);
+        if (unselected.includes(".")) {
+          e.preventDefault();
+          return;
+        }
       }
 
       // Handle special key actions
@@ -529,19 +644,13 @@ export function useBigNumberField(props: BigNumberFieldProps) {
         case "Home":
           if (minBig !== undefined) {
             e.preventDefault();
-            setNumberValue(minBig);
-            setInputValue(minBig.toString());
-            setIsFormatted(false);
-            onChange?.(minBig);
+            takeNumber(minBig);
           }
           break;
         case "End":
           if (maxBig !== undefined) {
             e.preventDefault();
-            setNumberValue(maxBig);
-            setInputValue(maxBig.toString());
-            setIsFormatted(false);
-            onChange?.(maxBig);
+            takeNumber(maxBig);
           }
           break;
       }
@@ -648,23 +757,32 @@ export function useBigNumberField(props: BigNumberFieldProps) {
   });
 
   // Field Error Render props
-  const getValidationResult = (value?: BigNumber) => {
+  const getValidationResult = (value?: BigNumber, text = inputValue) => {
     const fieldErrorProps = {
       isInvalid: false,
       validationError: "",
     };
 
-    if (
-      props.isRequired &&
-      (value ? value.toString() : inputValue).trim() === ""
-    ) {
+    if (props.isRequired && (value ? value.toString() : text).trim() === "") {
       fieldErrorProps.isInvalid = true;
       fieldErrorProps.validationError = "Please fill out this field.";
     }
 
+    // Typing, the steppers and Home and End keep a number within minValue and maxValue, but a value
+    // set from outside need not be, such as the 0 a parent wired through onChange holds for an
+    // emptied field, and neither need a number typed before the range narrowed.
+    const number = value ?? numberValue;
+    if (number && minBig?.isGreaterThan(number)) {
+      fieldErrorProps.isInvalid = true;
+      fieldErrorProps.validationError = `Value must be greater than or equal to ${formatBigNumber(minBig)}.`;
+    } else if (number && maxBig?.isLessThan(number)) {
+      fieldErrorProps.isInvalid = true;
+      fieldErrorProps.validationError = `Value must be less than or equal to ${formatBigNumber(maxBig)}.`;
+    }
+
     const validate = props.validate;
     if (validate) {
-      const result = validate(value ?? numberValue);
+      const result = validate(number);
       if (typeof result === "string") {
         fieldErrorProps.isInvalid = true;
         fieldErrorProps.validationError = result;
@@ -672,6 +790,9 @@ export function useBigNumberField(props: BigNumberFieldProps) {
     }
     return fieldErrorProps;
   };
+  // For the value sync, which runs only when the value changes
+  const getValidationResultRef = useRef(getValidationResult);
+  getValidationResultRef.current = getValidationResult;
 
   // Increment button props
   const getIncrementButtonProps = () => ({

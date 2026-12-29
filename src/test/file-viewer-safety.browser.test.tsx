@@ -247,7 +247,7 @@ describe("FileViewer, Markdown", () => {
   });
 
   it.each(MARKDOWN_SOURCES)(
-    "keeps only http, https and mailto links, opened in a new tab ($label)",
+    "opens http and https links in a new tab and keeps no javascript: link ($label)",
     async ({ file, type }) => {
       const container = await renderSettled(
         <FileViewer url={serve(file, MARKDOWN, type)} />,
@@ -264,15 +264,17 @@ describe("FileViewer, Markdown", () => {
         }));
 
       const newTab = { target: "_blank", rel: "noopener noreferrer" };
+      const sameTab = { target: null, rel: null };
       expect(links).toEqual([
         { text: "https link", href: "https://evil.example/phish", ...newTab },
         { text: "http link", href: "http://evil.example/phish", ...newTab },
-        { text: "mailto link", href: "mailto:victim@example.com", ...newTab },
+        { text: "mailto link", href: "mailto:victim@example.com", ...sameTab },
+        { text: "irc link", href: "irc://irc.evil.example/chan", ...sameTab },
+        { text: "xmpp link", href: "xmpp:evil@evil.example", ...sameTab },
+        // FileViewer's click handler gives it a new tab
+        { text: "relative link", href: "./other.md", ...sameTab },
       ]);
-      // the other links stay as their text
-      for (const text of ["irc link", "xmpp link", "javascript link"])
-        expect(container.textContent).toContain(text);
-      expect(container.textContent).toContain("relative link");
+      expect(container.textContent).toContain("javascript link");
     },
   );
 

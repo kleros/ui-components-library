@@ -706,9 +706,9 @@ node "$CR07/route-page.mjs" "$LIB/eslint/index.mjs" "$(cd "$P/tools" && pwd -P)"
 rm -rf "$CR07"
 
 # Review of the pilot-ready branch (F4, F5): a kleros-ui marker is one only at the start of a line and outside a fenced
-# code block, where init and sync write it. Above a 3.10.0 block (with a stale step 0), AGENTS.md quotes a
+# code block, where init and sync write it. Above a block from an older release of the installed major (with a stale step 0), AGENTS.md quotes a
 # start marker alone in a ~~~ fence, first, so the second-start refusal sees it, then a start/end pair in inline code and
-# in a ``` fence: check reads the real block's release and text (a note for 3.10.0, the stale step 0 problem), sync
+# in a ``` fence: check reads the real block's release and text (a note for the older release, the stale step 0 problem), sync
 # exits 0 and writes this release's block in place of the real one, the quoted lines and the text after the block stay
 # byte for byte, check then has no block line, and a second sync changes nothing. With CRLF line endings, sync does the
 # same.
@@ -716,10 +716,11 @@ W=$(mktemp -d -p "$WORK")
 stubs "$W"
 V=$(node -p "require('$LIB/package.json').version")
 printf '# Guide\n\n~~~\n<!-- kleros-ui:start %s -->\n~~~\n\nkleros-ui owns the text between `<!-- kleros-ui:start %s -->` and `<!-- kleros-ui:end -->`; edit around it.\n\n```md\n<!-- kleros-ui:start %s -->\nexample\n<!-- kleros-ui:end -->\n```\n\n' "$V" "$V" "$V" > "$W/quoted.md"
-printf '<!-- kleros-ui:start 3.10.0 -->\nold block.\n0. This app has no Tailwind yet.\n<!-- kleros-ui:end -->\n\nTeam notes.\n' > "$W/real.md"
+OLD="${V%%.*}.0.0-old"
+printf '<!-- kleros-ui:start %s -->\nold block.\n0. This app has no Tailwind yet.\n<!-- kleros-ui:end -->\n\nTeam notes.\n' "$OLD" > "$W/real.md"
 Q=$(wc -l < "$W/quoted.md")
 (cd "$W" && printf "$TOOLS\n" m > package.json && $CLI init >/dev/null 2>&1 && cat quoted.md real.md > AGENTS.md \
-    && { $CLI check >c1.txt 2>&1; grep -q "^note: AGENTS.md block is for 3.10.0, installed $V" c1.txt && grep -q "AGENTS.md block still says this app has no Tailwind" c1.txt; } \
+    && { $CLI check >c1.txt 2>&1; grep -q "^note: AGENTS.md block is for $OLD, installed $V" c1.txt && grep -q "AGENTS.md block still says this app has no Tailwind" c1.txt; } \
     && $CLI sync >s.txt 2>&1 && grep -qx "kleros-ui: block updated to $V" s.txt \
     && head -n "$Q" AGENTS.md | cmp -s - quoted.md && sed -n "$((Q + 1))p" AGENTS.md | grep -qx "<!-- kleros-ui:start $V -->" \
     && ! grep -q "old block" AGENTS.md && tail -n 2 AGENTS.md | cmp -s - <(tail -n 2 real.md) \
@@ -728,7 +729,7 @@ Q=$(wc -l < "$W/quoted.md")
     && sed 's/$/\r/' quoted.md > crlf.md && sed 's/$/\r/' real.md | cat crlf.md - > AGENTS.md \
     && $CLI sync >/dev/null && head -n "$Q" AGENTS.md | cmp -s - crlf.md \
     && sed -n "$((Q + 1))p" AGENTS.md | grep -qx "<!-- kleros-ui:start $V -->" && ! grep -q "old block" AGENTS.md) \
-  && echo "gate: pilot-ready review (F4, F5): a kleros-ui marker counts only at the start of a line and outside a code fence: above a 3.10.0 block, with a start/end pair quoted inline and in a fence and a start marker alone in a ~~~ fence, check reads 3.10.0 and the real block's text, sync exits 0 and rewrites the real block, the quoted lines and the text after the block stay byte for byte (CRLF too), check then has no block line and a second sync changes nothing"
+  && echo "gate: pilot-ready review (F4, F5): a kleros-ui marker counts only at the start of a line and outside a code fence: above an older block, with a start/end pair quoted inline and in a fence and a start marker alone in a ~~~ fence, check reads the older release and the real block's text, sync exits 0 and rewrites the real block, the quoted lines and the text after the block stay byte for byte (CRLF too), check then has no block line and a second sync changes nothing"
 rm -rf "$W"
 
 # Round 3 (markers): what still counts as a marker, so the fix adds no new refusal or second block. An end marker
@@ -741,6 +742,7 @@ rm -rf "$W"
 MK=$(mktemp -d -p "$WORK")
 stubs "$MK"
 V=$(node -p "require('$LIB/package.json').version")
+OLD="${V%%.*}.0.0-old"
 (cd "$MK" && printf "$TOOLS\n" mk > package.json && $CLI init >/dev/null 2>&1 \
     && printf '# Guide\n\n<!-- kleros-ui:start 3.10.0 -->\nold block\n  <!-- kleros-ui:end -->\n\nTeam notes.\n' > AGENTS.md \
     && $CLI sync >s1.txt 2>&1 && grep -qx "kleros-ui: block updated to $V" s1.txt && [[ "$(grep -c 'kleros-ui:start' AGENTS.md)" == 1 ]] \
@@ -751,8 +753,8 @@ V=$(node -p "require('$LIB/package.json').version")
     && printf '<!-- kleros-ui:start 3.10.0 -->\nfirst\n<!-- kleros-ui:end -->\n\n<!-- kleros-ui:start 3.10.0 -->\nsecond\n<!-- kleros-ui:end -->\n' > AGENTS.md \
     && $CLI sync >s3.txt 2>&1 && grep -qx "kleros-ui: block updated to $V" s3.txt && head -n 1 AGENTS.md | grep -qx "<!-- kleros-ui:start $V -->" \
     && ! grep -qx 'first' AGENTS.md && grep -qx 'second' AGENTS.md \
-    && printf '# Guide\n\n- ```sh\n  yarn install\n  ```\n\n<!-- kleros-ui:start 3.10.0 -->\nold block\n<!-- kleros-ui:end -->\n\n```sh\nyarn dev\n```\n' > AGENTS.md \
-    && { $CLI check >c4.txt 2>&1; grep -q "^note: AGENTS.md block is for 3.10.0, installed $V" c4.txt && ! grep -q 'has no kleros-ui block' c4.txt; } \
+    && printf '# Guide\n\n- ```sh\n  yarn install\n  ```\n\n<!-- kleros-ui:start %s -->\nold block\n<!-- kleros-ui:end -->\n\n```sh\nyarn dev\n```\n' "$OLD" > AGENTS.md \
+    && { $CLI check >c4.txt 2>&1; grep -q "^note: AGENTS.md block is for $OLD, installed $V" c4.txt && ! grep -q 'has no kleros-ui block' c4.txt; } \
     && $CLI sync >s4.txt 2>&1 && grep -qx "kleros-ui: block updated to $V" s4.txt && [[ "$(grep -c 'kleros-ui:start' AGENTS.md)" == 1 ]] \
     && ! grep -q 'old block' AGENTS.md && tail -n 1 AGENTS.md | grep -qx '```' \
     && printf '# Guide\n\n- Install:\n- ```sh\n  yarn install\n\n<!-- kleros-ui:start 3.10.0 -->\nold block\n<!-- kleros-ui:end -->\n\n```sh\nyarn dev\n```\n' > AGENTS.md \

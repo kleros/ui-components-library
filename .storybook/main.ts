@@ -39,10 +39,18 @@ const config: StorybookConfig = {
           if (!fileName.includes("node_modules")) {
             return true;
           }
-          // Include props from react-aria-components and react-aria
+          // Exclude the DOM events and attributes every react-aria component accepts
+          if (
+            prop.parent.name === "GlobalDOMEvents" ||
+            prop.parent.name === "GlobalDOMAttributes"
+          ) {
+            return false;
+          }
+          // Include props from react-aria-components, react-aria and react-stately
           if (
             fileName.includes("react-aria-components") ||
             fileName.includes("react-aria") ||
+            fileName.includes("react-stately") ||
             fileName.includes("node_modules/@react-types")
           ) {
             return true;
@@ -69,13 +77,13 @@ const config: StorybookConfig = {
             find: /^@kleros\/ui-components-library$/,
             replacement: path.join(dirname, "../src/lib/index.ts"),
           },
-          // src/lib/index.ts imports the library's stylesheet. Loaded beside preview.css, that is a second Tailwind
+          // src/lib/index.ts imports the library's stylesheet. Loaded beside storybook.css, that is a second Tailwind
           // build without the kit, and its rules come later: a library class then beats a kit class that sets the same
-          // property (the Spinner's blue arc, KeyValueList's columns). Here that import gets preview.css, so Storybook
+          // property (the Spinner's blue arc, KeyValueList's columns). Here that import gets storybook.css, so Storybook
           // has one build. Only the stylesheet import of the library's entry has this exact path.
           {
             find: /^\.\.\/styles\/global\.css$/,
-            replacement: path.join(dirname, "preview.css"),
+            replacement: path.join(dirname, "../src/styles/storybook.css"),
           },
         ],
       },
