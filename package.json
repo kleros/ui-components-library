@@ -61,7 +61,7 @@
     "dist",
     "agent",
     "eslint",
-    "story-types.d.ts",
+    "/story-types.d.ts",
     "recipes",
     "templates",
     "bin"
