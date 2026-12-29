@@ -20,7 +20,7 @@ const ButtonText: React.FC<
         "text-klerosUIComponentsWhiteBackground text-center text-base leading-[22px] font-semibold whitespace-pre",
         isLoading && ["invisible"],
         isSecondary && ["text-klerosUIComponentsPrimaryBlue"],
-        isDisabled && ["text-klerosUIComponentsStroke"],
+        isDisabled && ["text-klerosUIComponentsPrimaryText/75"],
       )}
     >
       {rich ? children : text}

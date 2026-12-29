@@ -242,7 +242,7 @@ function block() {
         ]),
     `1. Before writing any UI piece, look it up in ${lib}/agent/CATALOG.md and in kleros-ui.json. Use or compose what is there; never hand-roll a near-copy.`,
     // The guide's reuse rule (AGENTS.md "Workflow", step 2).
-    `2. Not there, or shown in two or more places: make one component with \`${NPX} new <Name> --kind ui|data|form --intent "search words, comma-separated"\` and use it in each place.`,
+    `2. Build each screen from those parts in the file that renders it. Make a component (\`${NPX} new <Name> --kind ui|data|form --intent "search words, comma-separated"\`) only for a piece that is missing (no part, alone or combined, gives the state, effect, ref, keyboard or focus handling, ARIA wiring, react-aria overlay or SVG drawing it needs) or repeated (the same two or more parts and elements rendered from two or more files), and use it in each place. Never for a piece used once that only arranges parts, the same props or classes on one part, or a wrapper that only passes props to one part. The full rule: Workflow step 2 in the guide (rule 7).`,
     `3. Tailwind only: utility classes in className, and the kit's layout parts (Stack, Inline, Grid, Section, Page, FormStack). No CSS of your own: no stylesheet besides the Tailwind entry and the one theme file, no <style>, no CSS-in-JS; inline style only for a computed size. Spacing steps ${STEPS} only; no arbitrary values.`,
     // Apps bring their own themes, so a token is set in one supported place: the theme file.
     `4. Colour: klerosUIComponents* tokens or a StatusBadge tone. No palette classes, no hex, no dark: overrides. The app's own colours: \`${NPX} theme\` writes the one theme file, the only place to set a token.`,
@@ -1406,6 +1406,9 @@ function newComponent({ name, kind, intent }) {
   const part = { data: ", and QueryState (loading, empty and error)", form: ", and FormStack with Button isLoading" }[kind] ?? "";
   console.log(
     `Edit the scaffold, don't replace it: keep the JSDoc on every prop and the className prop, merged last (with cn when the root is not a kit layout part)${part}. The rules: ${libPath()}/agent/NEW-COMPONENT.md.`,
+  );
+  console.log(
+    `Keep ${name} only if it is missing or repeated (${libPath()}/agent/AGENTS.md, Workflow step 2). Used in one file, with no state, effect, ref, keyboard or focus handling, ARIA wiring, react-aria overlay or SVG of its own, it belongs in the file that renders it.`,
   );
   console.log(
     intent
@@ -3114,6 +3117,76 @@ function componentProblems(c, problems, scaffold) {
     if (!(c.components || []).some((x) => x.name === name)) problems.push(`${join(dir, f)}: not in ${CONFIG}; add {name, status: "local", intent, importPath}`);
   }
 }
+// Files strayComponents leaves out: outside the app, in a package or a tests folder, a story or a test.
+const NOT_APP_CODE = [/^\.\.\//, /(?:^|\/)(?:node_modules|__tests__)\//, /\.(?:stories|test|spec)\.[jt]sx$/];
+// The components outside componentsDir that agent/AGENTS.md (Workflow, step 2) would have there: one that draws an <svg>
+// of its own, or one of two or more elements that two or more files render. componentProblems reads componentsDir only,
+// so without this a component written beside the pages is not reported at all. A note, never a failure: the guide lets
+// a page be split into functions, and whether two files share a real component is for a reader to judge. A wrapper round
+// one part is page code, so it is not listed. The app's own TypeScript finds which component a tag is, through its
+// aliases and index files; with none installed there is nothing to read it with, and check fails on tsc already.
+function strayComponents(c) {
+  let ts;
+  try {
+    ts = createRequire(resolve("package.json"))("typescript");
+  } catch {
+    return [];
+  }
+  if (!ts.createProgram || !existsSync(tsProject())) return [];
+  const { fileNames, options } = ts.parseJsonConfigFileContent(ts.readConfigFile(tsProject(), ts.sys.readFile).config ?? {}, ts.sys, process.cwd());
+  const host = ts.createCompilerHost(options);
+  // Packages stay unread: only the app's own files can hold these components.
+  host.resolveModuleNameLiterals = (names, from, _redirect, opts) =>
+    names.map((n) => {
+      const r = ts.resolveModuleName(n.text, from, opts, host);
+      return r.resolvedModule?.isExternalLibraryImport ? { resolvedModule: undefined } : r;
+    });
+  const program = ts.createProgram(fileNames, { ...options, noLib: true, types: [] }, host);
+  const checker = program.getTypeChecker();
+  const dir = `${toPosix(c.componentsDir || "src/components").replace(/^\.\//, "").replace(/\/$/, "")}/`;
+  const known = new Set((c.components || []).map((x) => x?.name));
+  const found = new Map();
+  const tags = [];
+  const isTag = (n) => ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n);
+  const define = (name, declaration, body, file) => {
+    if (!/^[A-Z]/.test(name) || known.has(name) || file.startsWith(dir)) return;
+    let elements = 0;
+    let svg = false;
+    const visit = (n) => {
+      if (isTag(n)) {
+        elements++;
+        svg ||= n.tagName.getText() === "svg";
+      }
+      ts.forEachChild(n, visit);
+    };
+    visit(body);
+    if (elements) found.set(declaration, { name, file, elements, svg, by: new Set() });
+  };
+  for (const source of program.getSourceFiles()) {
+    const file = appPath(source.fileName);
+    if (!/\.[jt]sx$/.test(file) || NOT_APP_CODE.some((r) => r.test(file))) continue;
+    for (const s of source.statements) {
+      if (ts.isFunctionDeclaration(s) && s.name) define(s.name.text, s, s, file);
+      else if (ts.isVariableStatement(s)) for (const d of s.declarationList.declarations) if (d.initializer && ts.isIdentifier(d.name)) define(d.name.text, d, d.initializer, file);
+    }
+    const visit = (n) => {
+      if (isTag(n)) tags.push([n.tagName, file]);
+      ts.forEachChild(n, visit);
+    };
+    visit(source);
+  }
+  for (const [tag, file] of tags) {
+    let symbol = checker.getSymbolAtLocation(tag);
+    if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
+    found.get(symbol?.declarations?.[0])?.by.add(file);
+  }
+  const stray = [...found.values()].filter((x) => x.svg || (x.elements > 1 && x.by.size > 1));
+  if (!stray.length) return [];
+  const list = stray.map((x) => `${x.name} (${x.file}, ${x.svg ? "its own svg" : `rendered from ${x.by.size} files`})`).join(", ");
+  return [
+    `${plural(stray.length, "component")} outside ${dir}, so not checked or in ${CONFIG}: ${list}. For each, use the library's part if it has one; else make it with ${NPX} new <Name>, which registers it (agent/AGENTS.md, Workflow, step 2)`,
+  ];
+}
 const scaffoldKey = (file, check) => `${toPosix(file)}|${check}`;
 // `held`: the baseline's "scaffold" counts of those four. null holds none (no baseline, --build, or a build that
 // ignores the baseline), and so does a baseline with no "scaffold" list.
@@ -3243,6 +3316,7 @@ async function check({ build = false } = {}) {
   const own = [];
   const scaffold = base && !buildIgnoresBaseline(readJson("package.json", null)?.scripts) ? (base.scaffold ?? {}) : null;
   const all = await setupProblems(own, scaffold);
+  if (!build) own.push(...strayComponents(config()));
   const notes = build ? all.filter((p) => BUILD_NOTES.test(p)) : [];
   const problems = all.filter((p) => !notes.includes(p));
   notes.push(...own);

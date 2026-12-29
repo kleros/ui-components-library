@@ -177,7 +177,7 @@ function NumberField({
         <Text
           className={cn(
             "relative mt-1.25 flex items-center",
-            "text-klerosUIComponentsSecondaryText text-justify text-sm break-words",
+            "text-klerosUIComponentsSecondaryText text-left text-sm break-words",
             {
               "text-klerosUIComponentsSuccess": variant === "success",
               "text-klerosUIComponentsError": variant === "error",

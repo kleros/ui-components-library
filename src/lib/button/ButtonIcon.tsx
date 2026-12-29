@@ -24,7 +24,7 @@ const ButtonIcon: React.FC<
           "fill-klerosUIComponentsWhiteBackground",
           isLoading && ["invisible"],
           isSecondary && ["fill-klerosUIComponentsPrimaryBlue"],
-          isDisabled && ["fill-klerosUIComponentsStroke"],
+          isDisabled && ["fill-klerosUIComponentsPrimaryText/75"],
         )}
       />
     )

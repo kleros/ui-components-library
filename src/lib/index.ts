@@ -18,6 +18,13 @@ export { default as DropdownCascader } from "./dropdown/cascader";
 export { default as Form } from "./form/index";
 export { default as NumberField } from "./form/number-field";
 export { default as BigNumberField } from "./form/bignumber-field";
+/** Formats a number as the BigNumberField does, with fixed decimal places, a rounding and format options. */
+export { formatBigNumber } from "./form/bignumber-field/format";
+export type {
+  FormatOptions,
+  FormatBigNumberOptions,
+  FormatRounding,
+} from "./form/bignumber-field/format";
 export { default as TextField } from "./form/text-field";
 export { default as Searchbar } from "./form/searchbar";
 export { default as TextArea } from "./form/text-area";

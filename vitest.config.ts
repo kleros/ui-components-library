@@ -58,6 +58,16 @@ export default defineConfig({
       {
         extends: "./vite.config.ts",
         optimizeDeps: browserDeps,
+        // The kit imports the library by its package name: here, as in
+        // .storybook/main.ts, that is the source, not an earlier build in dist.
+        resolve: {
+          alias: [
+            {
+              find: /^@kleros\/ui-components-library$/,
+              replacement: path.join(dirname, "src/lib/index.ts"),
+            },
+          ],
+        },
         test: {
           name: "storybook-native",
           // Real Playwright input; the trusted-event filter in

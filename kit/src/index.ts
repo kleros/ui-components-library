@@ -5,7 +5,7 @@
 export { Skeleton, Spinner, EmptyState, InfoCard } from "./feedback.js";
 export type { SkeletonProps, SpinnerProps, EmptyStateProps, InfoCardProps } from "./feedback.js";
 export { StatCard, AddressDisplay, TokenAmount, DataTable, KeyValueList, shortenAddress, formatAmount, parseUnits } from "./data.js";
-export type { StatCardProps, AddressDisplayProps, TokenAmountProps, DataTableProps, DataTableColumn, KeyValueListProps, KeyValueItem } from "./data.js";
+export type { StatCardProps, AddressDisplayProps, TokenAmountProps, FormatAmountOptions, DataTableProps, DataTableColumn, KeyValueListProps, KeyValueItem } from "./data.js";
 // Charts: one-series trend line on theme token classes
 export { Sparkline } from "./chart.js";
 export type { SparklineProps } from "./chart.js";

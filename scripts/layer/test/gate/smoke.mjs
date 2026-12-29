@@ -439,7 +439,7 @@ const checks = {
     && html("CountdownZeroUnitLong").includes(">1 day 0 hours</time>") && html("CountdownFiveMin").includes(">5m 0s</time>"),
   "HelpTooltip: the ? is inline-flex, named About <label>, the help its description": (() => {
     const trigger = (name) => /<div[^>]*role="button"[^>]*>/.exec(html(name))?.[0] ?? "";
-    return trigger("HelpTooltip").includes('class="inline-flex"') && trigger("HelpTooltip").includes('aria-label="About Label"')
+    return /class="inline-flex[ "]/.test(trigger("HelpTooltip")) && trigger("HelpTooltip").includes('aria-label="About Label"')
       && trigger("HelpTooltip").includes('aria-description="help"') && trigger("HelpTooltipRich").includes('aria-label="More information"');
   })(),
   "ChainGuard isConnecting: a spinner, no prompt, until connected on the chain": /role="status"[^>]*aria-label="Connecting wallet"/.test(html("ChainGuardConnecting"))

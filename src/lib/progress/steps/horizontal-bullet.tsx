@@ -69,7 +69,6 @@ const HorizontalBullet: React.FC<HorizontalBulletProps> = ({
               : "left-0 translate-x-[calc(-50%+12px)]",
         )}
         ref={textRef}
-        {...{ active }}
       >
         <h2
           className={clsx(

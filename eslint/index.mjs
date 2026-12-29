@@ -26,8 +26,10 @@
 //   0 0.5 1 2 3 4 6 8 12 16 (plus px, auto and reverse), radius is rounded-base, rounded-full or rounded-none. dark:
 //   colour classes are caught after other variants too (md:dark:, dark:hover:).
 // - Card round is flagged on the library's Card only (<Card round>, <UI.Card round>), not on an app's own *Card with
-//   a round prop (an appeal round). An arbitrary colour class is one whose value is not a number or a length, so
-//   stroke-[1.5] and border-[1.5px] pass.
+//   a round prop (an appeal round). An arbitrary colour class is one whose value is not a number, a length or
+//   url(#id), so stroke-[1.5], border-[1.5px] and fill-[url(#sky)] pass.
+// - A hex colour is reported in any string, but a reference whose id is hex letters is not one: url(#face), a link's
+//   target (href="#face") or a selector. A bare "#face" elsewhere, as in a constant, is still read as a colour.
 // - An arbitrary size or position (w-[317px], max-h-[80vh], top-[3px], translate-x-[5px], w-(--x)) and an arbitrary
 //   property ([margin-top:13px]) are reported; a size computed at runtime goes in inline style. A custom property
 //   ([--x:...]) is not reported.
@@ -88,7 +90,23 @@ const END = "!?$"; // Tailwind 4's trailing ! (important), then the end of the c
 const ADDRESS_HEAD = "CallExpression[callee.property.name=/^(slice|substring)$/][arguments.0.value=0][arguments.1.raw=/^(4|6|8|10)$/]";
 const ADDRESS_TAIL = "CallExpression[callee.property.name=/^(slice|substring)$/][arguments.0.operator='-']";
 const STEPS = "0|0\\.5|1|2|3|4|6|8|12|16|px|auto|reverse"; // spacing values allowed (LOOK.md); px is a 1px hairline
-const LENGTH = "(?:[\\d.]+(?:px|rem|em|%)?|(?:length|number|percentage):.+)"; // an arbitrary value that is not a colour
+// An arbitrary value that is not a colour: a number, a length, or url(#id), an SVG gradient or pattern.
+const LENGTH = "(?:[\\d.]+(?:px|rem|em|%)?|(?:length|number|percentage):.+|url\\(#[^()]+\\))";
+// A colour in a string. The id in url(#face) or in #fade-left may be hex letters too, and neither is a colour.
+const NOT_URL = "(?<!url\\(\\s*)";
+const HEX_END = "\\b(?!-(?:\\w|$))";
+const COLOUR = `(^|[\\s:,(\\[])${NOT_URL}#(?=[0-9]*[a-fA-F])[0-9a-fA-F]{3,8}${HEX_END}|(^|[:,(\\[])${NOT_URL}#[0-9]{6}([0-9]{2})?${HEX_END}|[:,(\\[]\\s*${NOT_URL}#[0-9]{3,4}${HEX_END}|\\b(rgba?|hsla?)\\(`;
+// Where a string that starts with # is a link's target or a selector, so not a colour either (href="#face").
+const HREF = "JSXAttribute:matches([name.name=/^(href|xlinkHref)$/], [name.name.name='href'])";
+const TARGET = `:matches(${[
+  HREF,
+  `${HREF} > JSXExpressionContainer`,
+  `${HREF} > JSXExpressionContainer > ConditionalExpression`,
+  "JSXOpeningElement[name.name=/Link$/] > JSXAttribute[name.name='to']",
+  "Property[key.name=/^(href|xlinkHref|hash)$/]",
+  ":matches(AssignmentExpression, BinaryExpression)[left.property.name='hash']",
+  "CallExpression[callee.property.name=/^querySelector(All)?$/]",
+].join(", ")})`;
 
 // Library exports an app should import instead of re-declaring (core + kit).
 // Every component the package root exports must be listed here (the repo's yarn test:layer checks it).
@@ -262,8 +280,8 @@ export default function klerosUI({ cssEntry = "src/index.css", files = ["src/**/
         "kleros-ui/no-styled-components": "error",
         [restricted("no-restricted-syntax")]: [
           "error",
-          { selector: "Literal[value=/(^|[\\s:,(\\[])#(?=[0-9]*[a-fA-F])[0-9a-fA-F]{3,8}\\b|(^|[:,(\\[])#[0-9]{6}([0-9]{2})?\\b|[:,(\\[]\\s*#[0-9]{3,4}\\b|\\b(rgba?|hsla?)\\(/]", message: colour },
-          { selector: "TemplateElement[value.raw=/(^|[\\s:,(\\[])#(?=[0-9]*[a-fA-F])[0-9a-fA-F]{3,8}\\b|(^|[:,(\\[])#[0-9]{6}([0-9]{2})?\\b|[:,(\\[]\\s*#[0-9]{3,4}\\b|\\b(rgba?|hsla?)\\(/]", message: colour },
+          { selector: `Literal[value=/${COLOUR}/]:not(${TARGET} > [value=/^#/])`, message: colour },
+          { selector: `TemplateElement[value.raw=/${COLOUR}/]:not(${TARGET} > TemplateLiteral > [value.raw=/^#/])`, message: colour },
           ...Object.entries(RAW).map(([el, lib]) => ({
             selector: `JSXOpeningElement[name.name="${el}"]`,
             message: `Raw <${el}>: use ${lib} from @kleros/ui-components-library (see agent/CATALOG.md).`,

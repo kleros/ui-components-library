@@ -14,6 +14,8 @@
     "src/global.d.ts",
     "recipes",
     "templates/poc/src",
-    "story-types.d.ts"
+    "story-types.d.ts",
+    "src/stories/kit",
+    "src/native/kit"
   ]
 }

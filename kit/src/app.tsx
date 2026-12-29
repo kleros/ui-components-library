@@ -1,4 +1,4 @@
-import React, { useId, useSyncExternalStore } from "react";
+import React, { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { Button, Card, Switch, Tooltip } from "@kleros/ui-components-library";
 import { cn } from "./cn.js";
 import { Spinner } from "./feedback.js";
@@ -12,13 +12,15 @@ export interface ExternalLinkProps extends React.AnchorHTMLAttributes<HTMLAnchor
 
 /**
  * Link that opens in a new tab with `rel="noopener noreferrer"` and a trailing arrow icon (`arrow={false}` hides it).
- * The arrow is an inline SVG in the link's colour (a text glyph turned into a colour emoji with some fonts), hidden
- * from screen readers, so the link's name is its text alone. `target` and `rel` can be overridden through props.
+ * Underlined at rest, so in running text it is told apart by more than its colour (in the dark theme PrimaryBlue is
+ * close to the text colour). The arrow is an inline SVG in the link's colour (a text glyph turned into a colour emoji
+ * with some fonts), hidden from screen readers, so the link's name is its text alone. `target` and `rel` can be
+ * overridden through props.
  * @example <ExternalLink href="https://docs.kleros.io">Docs</ExternalLink>
  */
 export function ExternalLink({ href, children, arrow = true, className, ...props }: Readonly<ExternalLinkProps>) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={cn("text-klerosUIComponentsPrimaryBlue hover:underline", className)} {...props}>
+    <a href={href} target="_blank" rel="noopener noreferrer" className={cn("text-klerosUIComponentsPrimaryBlue underline", className)} {...props}>
       {children}
       {arrow && (
         <svg
@@ -80,34 +82,93 @@ export interface HelpTooltipProps {
   place?: "top" | "bottom" | "left" | "right";
 }
 
-// The "?" trigger's accessible name: "About <label>" when the label is plain text, else a generic name.
-function helpName(label: React.ReactNode): string {
+// The label's text when it is strings and numbers only, else "".
+function plainText(label: React.ReactNode): string {
   const parts = React.Children.toArray(label);
-  const plain = parts.every((p) => typeof p === "string" || typeof p === "number") ? parts.join("").trim() : "";
-  return plain ? `About ${plain}` : "More information";
+  return parts.every((p) => typeof p === "string" || typeof p === "number") ? parts.join("").trim() : "";
+}
+
+// A label of words only: plain text, alone or in one of these tags with no style of its own. It can wrap like a
+// sentence, with the "?" after its last word. Any other label (an icon beside text, say) stays a flex row.
+const TEXT_TAGS = new Set<unknown>(["strong", "b", "em", "i", "span"]);
+function isWords(label: React.ReactNode): boolean {
+  if (!React.isValidElement<React.HTMLAttributes<HTMLElement>>(label)) return plainText(label) !== "";
+  const { children, className, style } = label.props;
+  return TEXT_TAGS.has(label.type) && !className && !style && plainText(children) !== "";
 }
 
 /**
- * A label followed by a "?" that shows help on hover or focus (core `Tooltip`).
+ * A label followed by a "?" that shows help on hover, focus or a tap (core `Tooltip`). A second tap, or a tap elsewhere,
+ * closes it.
  * The "?" is named after the label ("About Coherence", or "More information" when the label is not plain text) and
  * carries the help text as its description.
+ * When a plain-text label wraps, the "?" stays beside its last word. To style such a label, put the classes on the
+ * element around the `HelpTooltip`.
  * @example <HelpTooltip text="Share of your votes that matched the final ruling.">Coherence</HelpTooltip>
  */
 export function HelpTooltip({ text, children, place = "top" }: Readonly<HelpTooltipProps>) {
-  return (
-    <span className="inline-flex items-center gap-1">
-      {children}
-      {/* inline-flex: the core wrapper is a block div, whose line box would set the "?" on the baseline, below the
-          label's centre. The name says what the "?" explains; the help text stays its description. */}
-      <Tooltip
-        text={text}
-        place={place}
-        wrapperProps={{ className: "inline-flex", "aria-label": helpName(children), "aria-description": text }}
+  const plain = plainText(children);
+  const words = isWords(children);
+  const [open, setOpen] = useState(false);
+  const mark = useRef<HTMLSpanElement>(null);
+  const isTouch = useRef(false);
+
+  // A finger has no hover to end, so a tap anywhere else closes the help.
+  useEffect(() => {
+    if (!open) return;
+    const closeOutside = (event: PointerEvent) => {
+      if (event.pointerType === "touch" && !mark.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOutside, true);
+    return () => document.removeEventListener("pointerdown", closeOutside, true);
+  }, [open]);
+
+  // inline-flex: the core wrapper is a block div, whose line box would set the "?" on the baseline, below the label's
+  // centre. After words it hangs from the top of the last line, half the spare line height down: the centre too.
+  // The name says what the "?" explains; the help text stays its description.
+  const trigger = (
+    <Tooltip
+      text={text}
+      place={place}
+      isOpen={open}
+      onOpenChange={setOpen}
+      wrapperProps={{
+        className: cn("inline-flex", words && "-ms-4 mt-[calc((1lh-1rem)/2)] align-top"),
+        "aria-label": plain ? `About ${plain}` : "More information",
+        "aria-description": text,
+        // react-aria closes a tooltip as a press starts and opens none for a touch. Here the press leaves it as it was,
+        // and the click decides: a tap opens or closes it, a mouse click keeps it open.
+        onPointerDown: (event) => {
+          isTouch.current = event.pointerType === "touch";
+          setOpen(open);
+        },
+        onClick: () => setOpen(isTouch.current ? !open : true),
+      }}
+    >
+      {/* The ::after makes the 16px circle a 24px target. */}
+      <span
+        ref={mark}
+        className="border-klerosUIComponentsSecondaryText text-klerosUIComponentsSecondaryText relative inline-flex size-4 items-center justify-center rounded-full border text-xs leading-none after:absolute after:-inset-1.25 after:content-['']"
       >
-        <span className="border-klerosUIComponentsSecondaryText text-klerosUIComponentsSecondaryText inline-flex size-4 items-center justify-center rounded-full border text-xs leading-none">
-          ?
+        ?
+      </span>
+    </Tooltip>
+  );
+  return (
+    <span className="inline-flex min-h-4 items-center gap-1">
+      {words ? (
+        // The padding holds the gap and the place of the "?", which moves back into it. A line never breaks between a
+        // word and its padding, so the "?" is never alone on a line.
+        <span>
+          <span className="pe-5">{children}</span>
+          {trigger}
         </span>
-      </Tooltip>
+      ) : (
+        <>
+          {children}
+          {trigger}
+        </>
+      )}
     </span>
   );
 }

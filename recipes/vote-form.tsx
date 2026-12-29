@@ -69,8 +69,8 @@ export default function VoteForm({ isConnected, isConnecting, chainId, onConnect
   const [state, setState] = useState<"idle" | "pending" | "done" | "rejected" | "error">("idle");
   const [error, setError] = useState("");
   const tipWei = toWei(tip || "0");
-  // The core Button's isLoading only shows a spinner: the button stays pressable, so a vote in flight disables it
-  // and this ref drops a second press that lands before the re-render.
+  // The core Button's isLoading blocks presses once it renders. This ref drops a second press that lands before the
+  // re-render.
   const sending = useRef(false);
   // While the vote is in flight and once it is cast, the fields lock, so they keep showing what was sent.
   const locked = state === "pending" || state === "done";

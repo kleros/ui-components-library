@@ -1,17 +1,27 @@
-import React from "react";
+import React, { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { cn } from "../../utils";
 import clsx from "clsx";
+import { useEventListener, useIsomorphicLayoutEffect } from "usehooks-ts";
 import {
   TooltipTrigger,
   Focusable,
   OverlayArrow,
   Tooltip as AriaTooltip,
+  TooltipContext,
+  useSlottedContext,
   type TooltipTriggerComponentProps,
   type TooltipProps as AriaTooltipProps,
   type OverlayArrowProps,
 } from "react-aria-components";
 
 export interface TooltipBaseProps extends TooltipTriggerComponentProps {
+  /**
+   * The preferred side. With no room there the tooltip takes the opposite one,
+   * and "left" or "right" with no room on either side, as often on a phone,
+   * shows above or below.
+   * @default top
+   */
   place?: "left" | "right" | "top" | "bottom";
   small?: boolean;
   /** Props for Tooltip popup.
@@ -58,6 +68,76 @@ function Tooltip({ children, ...props }: Readonly<TooltipProps>) {
   );
 }
 
+/** Puts the trigger's element in `trigger`. Only what renders inside a TooltipTrigger can read it. */
+function TriggerRef({
+  trigger,
+}: Readonly<{ trigger: React.MutableRefObject<HTMLElement | null> }>) {
+  const triggerRef = useSlottedContext(TooltipContext)?.triggerRef;
+  useIsomorphicLayoutEffect(() => {
+    trigger.current = (triggerRef?.current as HTMLElement | null) ?? null;
+  }, [trigger, triggerRef]);
+  return null;
+}
+
+/**
+ * The open state, less the hovers nobody made: the browser also reports a hover when the page changes or scrolls under
+ * a still pointer. Only a real move sends a `pointermove`, so a hover opens the tooltip once the pointer has moved over
+ * the trigger. react-aria decides everything else: touch, focus, the delays, and when to close.
+ */
+function useOpenState(
+  trigger: React.RefObject<HTMLElement>,
+  {
+    isOpen,
+    defaultOpen = false,
+    onOpenChange,
+  }: Pick<
+    TooltipTriggerComponentProps,
+    "isOpen" | "defaultOpen" | "onOpenChange"
+  >,
+) {
+  const [open, setOpen] = useState(defaultOpen);
+  // "unused": the user has done nothing at the trigger since the pointer or the focus last left it.
+  // "waiting": react-aria asked to open while it was unused.
+  const phase = useRef<"unused" | "waiting" | "used">("unused");
+
+  const change = (next: boolean) => {
+    setOpen(next);
+    onOpenChange?.(next);
+  };
+  const markUsed = () => {
+    phase.current = "used";
+  };
+  const markUnused = () => {
+    phase.current = "unused";
+  };
+  useEventListener(
+    "pointermove",
+    () => {
+      const isWaiting = phase.current === "waiting";
+      markUsed();
+      // Rendered at once: a press right behind the move must find an open tooltip to close.
+      if (isWaiting) flushSync(() => change(true));
+    },
+    trigger,
+  );
+  // A press closes a tooltip, so it drops an opening that waits.
+  useEventListener("pointerdown", markUsed, trigger);
+  useEventListener("focusin", markUsed, trigger);
+  useEventListener("pointerleave", markUnused, trigger);
+  useEventListener("focusout", markUnused, trigger);
+
+  return {
+    isOpen: isOpen ?? open,
+    onOpenChange: (next: boolean) => {
+      // A trigger focused as it appears, before the listeners above are there, opens by the keyboard focus it has.
+      const isUsed =
+        phase.current === "used" || trigger.current?.matches(":focus-visible");
+      if (next && !isUsed) phase.current = "waiting";
+      else change(next);
+    },
+  };
+}
+
 /**
  * @internal Not exported from the package. A Tooltip without the wrapper: `children` is the trigger itself and must be
  * one react-aria focusable component, such as a react-aria `Button` (Copiable's copy button). `wrapperProps` is unused.
@@ -70,19 +150,46 @@ export function BareTooltip({
   small,
   className,
   delay = 0,
+  isOpen,
+  defaultOpen,
+  onOpenChange,
   ...props
 }: Readonly<TooltipProps>) {
+  const trigger = useRef<HTMLElement | null>(null);
+  const openState = useOpenState(trigger, {
+    isOpen,
+    defaultOpen,
+    onOpenChange,
+  });
+
+  // react-aria moves a left or right tooltip to the other side when its own has no room, but never above or below. On a
+  // phone often neither side has room, and the tooltip would widen the page.
+  const placement = props.tooltipProps?.placement ?? place;
+  const offset = props.tooltipProps?.offset ?? 8;
+  const [fitsBeside, setFitsBeside] = useState(true);
+  const measure = (bubble: HTMLElement | null) => {
+    if (!bubble || !trigger.current) return;
+    const { left, right } = trigger.current.getBoundingClientRect();
+    const room = Math.max(left, document.documentElement.clientWidth - right);
+    setFitsBeside(bubble.offsetWidth + offset <= room);
+  };
+
   const contentClassName = clsx(
-    "text-klerosUIComponentsPrimaryText text-base font-thin break-words",
+    // min-w-0: a flex item is else at least as wide as its longest word, here a whole address or hash
+    "text-klerosUIComponentsPrimaryText min-w-0 text-base font-thin break-words",
     small ? "text-center" : "text-left",
   );
   return (
-    <TooltipTrigger {...{ delay }} {...props}>
+    <TooltipTrigger {...{ delay }} {...props} {...openState}>
       {children}
+      <TriggerRef trigger={trigger} />
       <AriaTooltip
-        offset={props.tooltipProps?.offset ?? 8}
-        placement={place}
+        ref={measure}
         {...props.tooltipProps}
+        offset={offset}
+        placement={
+          fitsBeside || /^(top|bottom)/.test(placement) ? placement : "top"
+        }
         className={cn(
           "bg-klerosUIComponentsLightBlue w-max max-w-60",
           "border-klerosUIComponentsStroke box-border rounded-[7px] border",

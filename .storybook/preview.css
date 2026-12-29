@@ -1,0 +1,7 @@
+/* Storybook's stylesheet: the library's own CSS, plus the classes of the kit's
+   files so the kit's stories are styled. One Tailwind build, so the classes of
+   both are ordered together, as in an app. src/styles/global.css on its own
+   leaves the kit out, as the published CSS does. The kit is named by a file
+   pattern: a folder path does not bring back a folder global.css excludes. */
+@import "../src/styles/global.css";
+@source "../kit/src/*.{ts,tsx}";

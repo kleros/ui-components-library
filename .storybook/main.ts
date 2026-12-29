@@ -1,4 +1,13 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
 import type { StorybookConfig } from "@storybook/react-vite";
+import { mergeConfig } from "vite";
+
+const dirname =
+  typeof __dirname !== "undefined"
+    ? __dirname
+    : path.dirname(fileURLToPath(import.meta.url));
 
 const config: StorybookConfig = {
   stories: ["../src/**/*.mdx", "../src/**/*.stories.@(js|jsx|mjs|ts|tsx)"],
@@ -45,5 +54,31 @@ const config: StorybookConfig = {
       },
     },
   },
+  // The kit imports the library by its package name, as an app does. In this
+  // repo the name is the source, so the kit's stories run against src/lib and
+  // need no build. Storybook, its build and the story tests all read this.
+  viteFinal: (viteConfig) =>
+    mergeConfig(viteConfig, {
+      resolve: {
+        alias: [
+          {
+            find: /^@kleros\/ui-components-library\/kit$/,
+            replacement: path.join(dirname, "../kit/src/index.ts"),
+          },
+          {
+            find: /^@kleros\/ui-components-library$/,
+            replacement: path.join(dirname, "../src/lib/index.ts"),
+          },
+          // src/lib/index.ts imports the library's stylesheet. Loaded beside preview.css, that is a second Tailwind
+          // build without the kit, and its rules come later: a library class then beats a kit class that sets the same
+          // property (the Spinner's blue arc, KeyValueList's columns). Here that import gets preview.css, so Storybook
+          // has one build. Only the stylesheet import of the library's entry has this exact path.
+          {
+            find: /^\.\.\/styles\/global\.css$/,
+            replacement: path.join(dirname, "preview.css"),
+          },
+        ],
+      },
+    }),
 };
 export default config;

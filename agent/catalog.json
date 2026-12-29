@@ -14,7 +14,7 @@
         "secondary",
         "loading button"
       ],
-      "props": "text (required: the label, or the accessible name when children are passed), children (shown instead of text, in one centred label; for an icon beside words wrap both in <span className=\"flex items-center gap-2\">), onPress, variant, isLoading, isDisabled, small, Icon (a filled SVG component, left of the label and filled with its colour; an outline icon goes in children)"
+      "props": "text (required: the label, or the accessible name when children are passed), children (shown instead of text, in one centred label; for an icon beside words wrap both in <span className=\"flex items-center gap-2\">), onPress, variant, isLoading, isDisabled, small, Icon (a filled SVG component, left of the label and filled with its colour; an outline icon goes in children). Not the trigger of an app's own react-aria DialogTrigger, MenuTrigger or Popover: the library bundles its own react-aria, so the press is heard and the overlay never opens. Use react-aria's Button there, styled with classes."
     },
     {
       "name": "Card",
@@ -555,9 +555,12 @@
         "pnk",
         "balance",
         "18 decimals",
-        "format amount"
+        "format amount",
+        "fixed decimals",
+        "rounding",
+        "decimal separator"
       ],
-      "props": "value (the token's smallest unit, wei for ETH: bigint or integer string; a decimal amount goes through parseUnits first), symbol, decimals (the token's own, passed to parseUnits too, once they have loaded), maxFractionDigits (default 4; a non-zero amount below its last digit shows as <0.0001, <0.01 for 2, not 0); never read formatAmount back as a number"
+      "props": "value (the token's smallest unit, wei for ETH: bigint or integer string; a decimal amount goes through parseUnits first), symbol, decimals (the token's own, passed to parseUnits too, once they have loaded), maxFractionDigits (default 4, truncated; a non-zero amount that rounds to zero shows as <0.0001, <0.01 for 2, not 0), minFractionDigits (keeps trailing zeros: 4 shows 0.5000; 2 with maxFractionDigits 2 shows 6.00), rounding (\"trunc\", the default, never more than held, or \"halfExpand\"), formatOptions (the BigNumberField's: { groupSeparator: \".\", decimalSeparator: \",\" } shows 287.936,99 and <0,0001); never read formatAmount back as a number"
     },
     {
       "name": "DataTable",
@@ -583,7 +586,7 @@
         "etherscan",
         "open in new tab"
       ],
-      "props": "href, children, arrow (false hides the trailing arrow icon); target and rel can be overridden"
+      "props": "href, children, arrow (false hides the trailing arrow icon); underlined at rest; target and rel can be overridden"
     },
     {
       "name": "HelpTooltip",
@@ -973,9 +976,8 @@
         "explorer",
         "etherscan link"
       ],
-      "kind": "ui",
-      "suggest": "TxLink",
-      "compose": "kit ExternalLink with shortenAddress(hash)"
+      "compose": "kit ExternalLink with shortenAddress(hash)",
+      "repeat": "Write the link in each place: one part is not a component. Share the explorer URL as a function."
     },
     {
       "name": "Period / status tag with colour",
@@ -988,9 +990,8 @@
         "label with colour",
         "evidence commit vote appeal execution"
       ],
-      "kind": "ui",
-      "suggest": "PeriodBadge",
-      "compose": "kit StatusBadge with a tone per period (evidence info, commit neutral, vote accent, appeal warning, execution success)"
+      "compose": "kit StatusBadge with a tone per period (evidence info, commit neutral, vote accent, appeal warning, execution success)",
+      "repeat": "Write the badge in each place: one part is not a component. Share the tone of each period as a function."
     },
     {
       "name": "Segmented control",
@@ -1000,9 +1001,8 @@
         "view switch",
         "button group"
       ],
-      "kind": "ui",
-      "suggest": "SegmentedControl",
-      "compose": "core Tabs for content switching, or core Radio for a value"
+      "compose": "core Tabs for content switching, or core Radio for a value",
+      "repeat": "Use that part in each place: one part is not a component."
     }
   ]
 }
