@@ -6,6 +6,11 @@ Every pull request that changes what a consumer sees adds its entry under **Unre
 
 ## [Unreleased]
 
+### Fixed
+
+- CircularProgress: the percentage is rounded to 15 significant digits, so a `value` of 14 shows `14%`, where it showed `14.000000000000002%`. The same goes for the hidden label of a LinearProgress without a `valueLabel`.
+- CircularProgress and LinearProgress: the percentage and the filled part count from `minValue`, so 15 between 10 and 20 is 50%, where it was 150%. With a `minValue` of 0, the default, this changes nothing (related to [#124](https://github.com/kleros/ui-components-library/issues/124)).
+
 ## [3.11.0] - 2026-12-21
 
 This release is built from `main`. It does not contain the `3.11.0-beta.0` and `3.11.0-beta.1` prereleases from the `kleros-ui-system` branch, so it has no `./kit` or `./eslint` entry point. That work continues as `3.12.0-beta`. An app that uses those entry points must pin the exact beta version, because a `^3.11.0-beta.1` range resolves to this release.
