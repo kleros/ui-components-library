@@ -17,6 +17,8 @@ Every pull request that changes what a consumer sees adds its entry under **Unre
 - DatePicker: the time arrows in the popover do nothing while a date the user is changing is incomplete. In 3.11.0 they put back the last complete date.
 - DatePicker: a picker that the app disables while the user is in its field keeps the date shown. In 3.11.0 the field went back to the date from before the edit, while the app held the new one.
 - DatePicker: the arrow keys keep the time when they move the date across a clock change, unless the clock skips that time. In 3.11.0 it moved by an hour when the user left the field.
+- CircularProgress: the percentage is rounded to 15 significant digits, so a `value` of 14 shows `14%`, where it showed `14.000000000000002%`. The same goes for the hidden label of a LinearProgress without a `valueLabel`.
+- CircularProgress and LinearProgress: the percentage and the filled part count from `minValue`, so 15 between 10 and 20 is 50%, where it was 150%. With a `minValue` of 0, the default, this changes nothing (related to [#124](https://github.com/kleros/ui-components-library/issues/124)).
 
 ## [3.11.0] - 2026-12-21
 
