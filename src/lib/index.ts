@@ -19,6 +19,13 @@ export { default as DropdownCascader } from "./dropdown/cascader";
 export { default as Form } from "./form/index";
 export { default as NumberField } from "./form/number-field";
 export { default as BigNumberField } from "./form/bignumber-field";
+/** Formats a number as the BigNumberField does, with fixed decimal places, a rounding and format options. */
+export { formatBigNumber } from "./form/bignumber-field/format";
+export type {
+  FormatOptions,
+  FormatBigNumberOptions,
+  FormatRounding,
+} from "./form/bignumber-field/format";
 export { default as TextField } from "./form/text-field";
 export { default as Searchbar } from "./form/searchbar";
 export { default as TextArea } from "./form/text-area";
@@ -45,6 +52,7 @@ export { default as Breadcrumb } from "../lib/breadcrumb";
 
 export { default as LinearProgress } from "../lib/progress/linear";
 export { default as CircularProgress } from "../lib/progress/circular";
+export type { CircularProgressTone } from "../lib/progress/circular";
 
 export { default as Steps } from "../lib/progress/steps";
 export { default as Timeline } from "../lib/progress/timeline";
@@ -59,4 +67,12 @@ export { default as Copiable } from "../lib/copiable";
 
 export { default as DraggableList } from "../lib/draggable-list";
 
-export { default as FileViewer } from "../lib/file-viewer";
+// The lazy wrapper, not the viewer itself: importing the library must not load the viewer's code.
+export { default as FileViewer } from "../lib/file-viewer/lazy";
+
+// A plain star export: TypeScript below 5.0 rejects the type-only star form in the built .d.ts (TS1383). types.ts
+// holds only types, so nothing reaches the JS bundle.
+export * from "./types";
+
+/** Joins class names (clsx) and resolves conflicting Tailwind classes (tailwind-merge), so a later class wins. */
+export { cn } from "../utils";

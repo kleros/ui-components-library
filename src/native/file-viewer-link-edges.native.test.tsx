@@ -197,14 +197,14 @@ describe.each([true, false])("with onExternalLink: %s", (hasHandler) => {
   });
 
   test.each(["tel:+15550100", "sms:+15550100", "javascript:alert(1)"])(
-    "a %s Markdown link, whose address is removed, is left alone",
+    "a %s Markdown link, whose address is removed, is plain text",
     async (href) => {
       renderLink(href);
 
       await userEvent.click(await screen.findByText("link", {}, LOAD));
 
       expect(onExternalLink).not.toHaveBeenCalled();
-      expect(leftToBrowser).toEqual([{ target: "", rel: "" }]);
+      expect(leftToBrowser).toEqual([]);
     },
   );
 

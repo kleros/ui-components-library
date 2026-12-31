@@ -20,9 +20,21 @@ export const SECONDARY_TEXT_LIGHT = contrastInLight(
   "src/styles/theme.css:12",
 );
 
+export const SECONDARY_TEXT_RICH_LIGHT = contrastInLight(
+  ".text-klerosUIComponentsSecondaryText :is(em, strong)",
+  "Library defect: rich label and description content inherits SecondaryText #999999.",
+  "src/styles/theme.css:12",
+);
+
 export const PRIMARY_BLUE_TEXT_LIGHT = contrastInLight(
   ".text-klerosUIComponentsPrimaryBlue",
   "Library defect: PrimaryBlue #009aff text is 2.8-3.0:1 on the light backgrounds.",
+  "src/styles/theme.css:7",
+);
+
+export const PRIMARY_BLUE_TEXT_RICH_LIGHT = contrastInLight(
+  ".text-klerosUIComponentsPrimaryBlue :is(em, strong)",
+  "Library defect: rich content inherits PrimaryBlue #009aff text.",
   "src/styles/theme.css:7",
 );
 
@@ -76,12 +88,12 @@ export const DISABLED_TIMELINE_ITEM = {
   source: "src/lib/progress/timeline/bullet.tsx:36",
 } satisfies A11yException;
 
-export const ICON_ONLY_PAGE_ARROWS = {
+export const ICON_ONLY_PAGER_CLOSE = {
   rule: "button-name",
   selector: 'button[class*="svg"]',
-  reason: "Library defect: the previous/next arrow buttons are icon-only.",
-  source:
-    "src/lib/pagination/standard.tsx:71, src/lib/pagination/compact.tsx:61",
+  reason:
+    "Library defect: CompactPagination's close-on-last-page button is icon-only.",
+  source: "src/lib/pagination/compact.tsx:95",
 } satisfies A11yException;
 
 export const TOOLTIP_TRIGGER_NESTED = {
@@ -89,14 +101,14 @@ export const TOOLTIP_TRIGGER_NESTED = {
   selector: 'div[role="button"]',
   reason:
     "Library defect: the Tooltip trigger is a role=button div around controls.",
-  source: "src/lib/tooltip/index.tsx:47",
+  source: "src/lib/tooltip/index.tsx:50",
 } satisfies A11yException;
 
 export const TOOLTIP_TRIGGER_UNNAMED = {
   rule: "aria-command-name",
   selector: 'div[role="button"]',
   reason: "Library defect: the Tooltip trigger's role=button div has no name.",
-  source: "src/lib/tooltip/index.tsx:47",
+  source: "src/lib/tooltip/index.tsx:50",
 } satisfies A11yException;
 
 export const PARTY_VARIANT_COLOUR_DARK = {

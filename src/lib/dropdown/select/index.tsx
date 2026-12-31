@@ -27,6 +27,11 @@ export interface SelectProps<M extends SelectionMode = "single">
    * `onChange` get `null`. A reset to `defaultSelectedKey` passes that item.
    * With multiple selection, a reset passes the items of `defaultValue`, or
    * none.
+   * @example
+   * <DropdownSelect
+   *   items={[{ id: 1, text: "General Court", itemValue: 1 }]}
+   *   callback={(item) => setCourt(item.itemValue)}
+   * />
    */
   callback: (value: M extends "multiple" ? IItem[] : IItem) => void;
   /**
@@ -120,7 +125,8 @@ function DropdownSelect({
   return (
     <AriaSelect<object, SelectionMode>
       className={cn("flex flex-col gap-1", className)}
-      {...props}
+      // One of the two modes' props, which strict mode can't match to a component that takes either
+      {...(props as AriaSelectProps<object, SelectionMode>)}
       // react-aria 1.7.1 ignored defaultValue, and an app that passes one for a
       // single selection still expects that; defaultSelectedKey sets its default.
       defaultValue={

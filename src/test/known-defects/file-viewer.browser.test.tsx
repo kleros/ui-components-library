@@ -88,8 +88,7 @@ describe("FileViewer, markdown with an off-origin image", () => {
     );
   });
 
-  // Tracked by 2026-10-09-ui-components-library-markdown-offorigin-images; drop `.fails` when fixed.
-  it.fails("does not request the image", async () => {
+  it("does not request the image", async () => {
     await renderMarkdown();
 
     expect(remoteRequests()).not.toContain(REMOTE_IMAGE);

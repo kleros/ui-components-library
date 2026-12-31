@@ -10,25 +10,13 @@ import React, {
   useId,
 } from "react";
 import BigNumber from "bignumber.js";
+import {
+  resolveFormat,
+  formatBigNumber as formatNumber,
+  type FormatOptions,
+} from "./format";
 
-export interface FormatOptions {
-  /** String to prepend */
-  prefix?: string;
-  /** Decimal separator */
-  decimalSeparator?: string;
-  /** Grouping separator of the integer part */
-  groupSeparator?: string;
-  /** Primary grouping size of the integer part */
-  groupSize?: number;
-  /** Secondary grouping size of the integer part */
-  secondaryGroupSize?: number;
-  /** Grouping separator of the fraction part */
-  fractionGroupSeparator?: string;
-  /** Grouping size of the fraction part */
-  fractionGroupSize?: number;
-  /** String to append */
-  suffix?: string;
-}
+export type { FormatOptions };
 
 export interface BigNumberFieldProps {
   /** The current value (controlled). `null` or `""` empties the field; `undefined` leaves the field
@@ -48,11 +36,18 @@ export interface BigNumberFieldProps {
   maxValue?: string | BigNumber;
   /** The amount to increment or decrement by. */
   step?: string | BigNumber;
-  /** Handler that is called when the value changes. An emptied input is reported as 0, and `.` or
+  /** Handler that is called when the value changes. The value is a bignumber.js `BigNumber` in display
+   * units (for example ETH, not wei). Keep it as a decimal string with `value.toFixed()` and pass it
+   * back as `value`, so a field that remounts shows it again; convert to wei in your own code.
+   *
+   * An emptied input is reported as 0, and `.` or
    * `-.` as NaN; a lone `-` is not reported. Blur empties a `-`, `.` or `-.`, which is then
    * reported as 0. `onValueChange` reports each of these as `null`. An error it throws for a number,
    * typed or set by a stepper, the wheel, Home or End, rejects the number and reaches the app; one
-   * thrown for these is logged instead. */
+   * thrown for these is logged instead.
+   * @example
+   * <BigNumberField label="Deposit (ETH)" placeholder="0.0"
+   *   value={deposit} onChange={(v) => setDeposit(v.toFixed())} /> */
   onChange?: (value: BigNumber) => void;
   /** Handler that is called when the value changes, with the same number as `onChange`, or `null`
    * when the input holds none: when it is emptied (where `onChange` gets 0) or holds only `-`, `.`
@@ -90,18 +85,6 @@ export interface BigNumberFieldProps {
   /** ClassName for field error message. */
   fieldErrorClassName?: string;
 }
-
-// Default format configuration
-const DEFAULT_FORMAT = {
-  prefix: "",
-  decimalSeparator: ".",
-  groupSeparator: ",",
-  groupSize: 3,
-  secondaryGroupSize: 0,
-  fractionGroupSeparator: " ",
-  fractionGroupSize: 0,
-  suffix: "",
-};
 
 /** Parses a value, returning null for text BigNumber reads as NaN, such as "". */
 const parseValue = (value: string | BigNumber): BigNumber | null => {
@@ -158,9 +141,10 @@ export function useBigNumberField(props: BigNumberFieldProps) {
   const generatedId = useId();
   const id = propId || generatedId;
 
+  // `decimals` fixes the fraction's length, so trailing zeros stay; without it the fraction is as short as it can be
   const formatBigNumber = useCallback(
-    (value: BigNumber) =>
-      value.toFormat({ ...DEFAULT_FORMAT, ...formatOptions }),
+    (value: BigNumber, decimals?: number) =>
+      formatNumber(value, { decimalPlaces: decimals, formatOptions }),
     [formatOptions],
   );
 
@@ -296,7 +280,11 @@ export function useBigNumberField(props: BigNumberFieldProps) {
     committedBlurReportsRef.current = blurReports;
   });
 
-  // Apply formatting after 3 second of inactivity when numberValue changes
+  // Apply formatting after 3 second of inactivity when numberValue changes. Typed text keeps its sign, decimal point
+  // and fraction digits, trailing zeros included, and only gains grouping, prefix and suffix: "1.0" shown as "1"
+  // would make a 5 typed after the pause 15. Leading zeros go ("03" shows "3"), as the next digit means the same.
+  // Typed text that formatting would change otherwise ("1.", "-0") stays as typed until blur. Other text, such as a
+  // value in exponential notation, is formatted in full.
   useEffect(() => {
     if (formatTimerRef.current !== null) {
       window.clearTimeout(formatTimerRef.current);
@@ -304,11 +292,24 @@ export function useBigNumberField(props: BigNumberFieldProps) {
     }
 
     if (numberValue !== null && !isFormatted) {
-      formatTimerRef.current = window.setTimeout(() => {
-        setInputValue(formatBigNumber(numberValue));
-        setIsFormatted(true);
-        formatTimerRef.current = null;
-      }, 3000);
+      // The fraction's length as typed, or undefined for text that is not a plain decimal
+      const point = inputValue.indexOf(".");
+      const decimals = !/^-?\d*\.?\d*$/.test(inputValue)
+        ? undefined
+        : point < 0
+          ? 0
+          : inputValue.length - point - 1;
+      if (
+        decimals === undefined ||
+        numberValue.toFixed(decimals) ===
+          inputValue.replace(/^(-?)0+(?=\d)/, "$1")
+      ) {
+        formatTimerRef.current = window.setTimeout(() => {
+          setInputValue(formatBigNumber(numberValue, decimals));
+          setIsFormatted(true);
+          formatTimerRef.current = null;
+        }, 3000);
+      }
     }
 
     return () => {
@@ -317,7 +318,7 @@ export function useBigNumberField(props: BigNumberFieldProps) {
         formatTimerRef.current = null;
       }
     };
-  }, [numberValue, isFormatted, formatBigNumber]);
+  }, [numberValue, isFormatted, formatBigNumber, inputValue]);
 
   // Check if increment/decrement buttons should be disabled
   const canIncrement = (): boolean => {
@@ -424,10 +425,7 @@ export function useBigNumberField(props: BigNumberFieldProps) {
   const unformatValue = (formattedValue: string): string => {
     if (!formattedValue) return "";
 
-    const formatConfig = {
-      ...DEFAULT_FORMAT,
-      ...props.formatOptions,
-    };
+    const formatConfig = resolveFormat(props.formatOptions);
 
     // Remove prefix and suffix
     let result = formattedValue;
@@ -467,6 +465,11 @@ export function useBigNumberField(props: BigNumberFieldProps) {
     // Allow a single minus sign at the beginning
     if (input === "-") return true;
 
+    // A negative zero ("-0", "-0.") is 0, which a minimum of 0 allows, so the clamp would keep it: the field
+    // would show "-0" and onChange would get -0. Above 0 the clamp moves it to the minimum, as it does any
+    // other negative.
+    if (/^-(?:0+\.?0*|\.0+)$/.test(input) && minBig?.isZero()) return false;
+
     // Regular expression to match valid number format (including decimal and negative)
     const regex = /^-?\d*\.?\d*$/;
     return regex.test(input);
@@ -474,10 +477,11 @@ export function useBigNumberField(props: BigNumberFieldProps) {
 
   // Handle input change
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
-    // A formatted text is unformatted first, and is no longer formatted since the user is typing
+    // A formatted text is unformatted first, and is no longer formatted once the user has typed
     const text = isFormatted ? unformatValue(e.target.value) : e.target.value;
-    if (isFormatted) setIsFormatted(false);
+    // Refused text leaves the field formatted, so the next edit is still unformatted first
     if (!isValidInput(text)) return;
+    if (isFormatted) setIsFormatted(false);
     // The user edits the field again, so a value given later no longer answers blur's report
     awaitsBlurAnswerRef.current = false;
 
@@ -615,7 +619,7 @@ export function useBigNumberField(props: BigNumberFieldProps) {
       // not "." holds "." only as a group separator.
       if (e.key === ".") {
         const { value: text, selectionStart, selectionEnd } = e.currentTarget;
-        const { decimalSeparator } = { ...DEFAULT_FORMAT, ...formatOptions };
+        const { decimalSeparator } = resolveFormat(formatOptions);
         const unselected =
           isFormatted && decimalSeparator !== "."
             ? text

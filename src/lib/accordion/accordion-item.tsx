@@ -1,4 +1,4 @@
-import React, { ReactNode, useMemo } from "react";
+import React, { ReactNode, useCallback, useId, useMemo } from "react";
 import { useElementSize } from "../../hooks/useElementSize";
 import Plus from "../../assets/svgs/accordion/plus.svg";
 import Minus from "../../assets/svgs/accordion/minus.svg";
@@ -57,6 +57,15 @@ const AccordionItem: React.FC<AccordionItemProps> = ({
   setExpanded,
 }) => {
   const [ref, { height }] = useElementSize();
+  const bodyId = useId();
+  // A collapsed body is inert, so Tab and screen readers skip it. Set as a DOM
+  // property: React 18 drops a boolean `inert` prop.
+  const inertWhenCollapsed = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (node) node.inert = !expanded;
+    },
+    [expanded],
+  );
   const ExpandButton = useMemo(() => {
     if (expandButton) {
       return expandButton({
@@ -73,9 +82,12 @@ const AccordionItem: React.FC<AccordionItemProps> = ({
   return (
     <div className="my-2">
       <Button
-        id="expand-button"
         aria-expanded={expanded}
+        aria-controls={bodyId}
         className={cn(
+          // accordion-item-button and accordion-item-body: fixed classes for
+          // app CSS, on every item (an id would repeat). See Accordion's JSDoc.
+          "accordion-item-button",
           "bg-klerosUIComponentsWhiteBackground border-klerosUIComponentsStroke border",
           "hover-medium-blue hover-short-transition hover:cursor-pointer",
           "rounded-[3px] px-4 py-[11.5px] md:px-8",
@@ -87,10 +99,12 @@ const AccordionItem: React.FC<AccordionItemProps> = ({
         {ExpandButton}
       </Button>
       <div
+        id={bodyId}
+        ref={inertWhenCollapsed}
         style={{ height: expanded ? `${height.toString()}px` : 0 }}
         className="overflow-hidden transition-[height] duration-(--klerosUIComponentsTransitionSpeed) ease-in-out"
       >
-        <div className="p-4 md:p-8" id="body-wrapper" ref={ref}>
+        <div className="accordion-item-body p-4 md:p-8" ref={ref}>
           {body}
         </div>
       </div>

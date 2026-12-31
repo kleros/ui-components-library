@@ -1,0 +1,5 @@
+/* The kit's AppHeader as an app compiles it: Tailwind, the library's theme and an @source on the kit file. The
+   library's own CSS (src/styles/global.css) leaves the kit out, so without this its classes would do nothing here. */
+@import "tailwindcss" source(none);
+@import "../styles/theme.css";
+@source "../../kit/src/layout.tsx";

@@ -11,6 +11,11 @@ export interface CustomAccordionProps {
    */
 
   items: Pick<AccordionItemProps, "title" | "body" | "expandButton">[];
+  /**
+   * Class on the accordion's root. To style every item, scope a rule under it
+   * to `.accordion-item-button` (the header button) or `.accordion-item-body`
+   * (the padded div around the body).
+   */
   className?: string;
 
   /**
@@ -45,6 +50,15 @@ export interface CustomAccordionProps {
 /**
  * @description This component manages a list of collapsible accordion items,
  * where only one item can be expanded at a time.
+ *
+ * Each item is a header `<button>` with the class `accordion-item-button`,
+ * followed by its body, whose padded inner `<div>` has the class
+ * `accordion-item-body`. Both classes repeat on every item and are kept for
+ * app CSS. A rule scoped under the accordion's `className` overrides the
+ * default padding (`px-4 py-[11.5px] md:px-8` on the button, `p-4 md:p-8` on
+ * the body), from plain CSS or styled-components, for example
+ * `.votes .accordion-item-body { padding: 12px 16px 8px; }`, or from a
+ * Tailwind arbitrary variant on `className` that targets the class.
  * @param props - CustomAccordionProps
  * @returns JSX.Element
  */
