@@ -7,6 +7,7 @@ import {
   type SliderProps as AriaSliderProps,
   SliderThumb,
   SliderTrack,
+  useLocale,
 } from "react-aria-components";
 
 interface SliderProps
@@ -60,10 +61,11 @@ function Slider({
   ...props
 }: Readonly<SliderProps>) {
   const { sliderColor, thumbColor, labelColor, trackColor } = theme ?? {};
+  const { direction } = useLocale();
   const inputRef = useRef<HTMLInputElement>(null);
   return (
     <AriaSlider
-      className={cn("mt-4 box-border w-125")}
+      className={cn("box-border w-125 max-w-full pt-6")}
       {...props}
       onChange={(value) => {
         onChange?.(value);
@@ -75,8 +77,11 @@ function Slider({
           aria-labelledby. So an empty label takes the group's place, and the
           thumb gets the aria-labelledby and the aria-label. */}
       {props["aria-labelledby"] && <Label className="hidden" />}
-      <SliderTrack className="relative h-7 w-full">
+      {/* Leave half a thumb at each end of the track. */}
+      <SliderTrack className="@container relative mx-3 h-7">
         {({ state, isDisabled }) => {
+          const percent = state.getThumbPercent(0) * 100;
+          const fromLeft = direction === "rtl" ? 100 - percent : percent;
           const valueText = formatter
             ? formatter(state.getThumbValue(0))
             : state.getThumbValueLabel(0);
@@ -107,7 +112,7 @@ function Slider({
                     "bg-klerosUIComponentsSecondaryText cursor-default",
                 )}
                 style={{
-                  width: state.getThumbPercent(0) * 100 + "%",
+                  width: percent + "%",
                   backgroundColor:
                     sliderColor ?? "var(--klerosUIComponentsPrimaryBlue)",
                 }}
@@ -143,11 +148,13 @@ function Slider({
                   data-slot="slider-label"
                   aria-hidden
                   className={cn(
-                    "absolute -top-7 left-1/2 w-max -translate-x-1/2",
+                    "absolute -top-7 left-1/2 w-max max-w-[100cqw] truncate",
                     "text-sm",
                     isDisabled && "hidden",
                   )}
                   style={{
+                    // Centre over the thumb, bounded by the track (cqw) and label (%) widths.
+                    translate: `clamp(-${fromLeft}cqw, -50%, ${100 - fromLeft}cqw - 100%)`,
                     color: labelColor ?? "var(--klerosUIComponentsPrimaryBlue)",
                   }}
                 >
@@ -168,7 +175,7 @@ function Slider({
           <label
             id="slider-left-label"
             data-slot="slider-left-label"
-            className="text-klerosUIComponentsPrimaryText text-sm break-words"
+            className="text-klerosUIComponentsPrimaryText min-w-0 text-sm break-words"
           >
             {leftLabel}
           </label>
@@ -177,7 +184,7 @@ function Slider({
           <label
             id="slider-right-label"
             data-slot="slider-right-label"
-            className="text-klerosUIComponentsPrimaryText text-sm break-words"
+            className="text-klerosUIComponentsPrimaryText min-w-0 text-sm break-words"
           >
             {rightLabel}
           </label>
