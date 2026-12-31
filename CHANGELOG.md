@@ -6,6 +6,18 @@ Every pull request that changes what a consumer sees adds its entry under **Unre
 
 ## [Unreleased]
 
+### Changed
+
+- DatePicker: with `time`, a day picked in an empty picker is reported at once, at the time of `defaultValue` (the current time unless the app sets it), else of `placeholderValue`, else at 00:00. In 3.11.0 the day was lost if the user closed the popover without using the time arrows, and arrows used after the pick started from 00:00 without a time zone. To start at midnight, set `defaultValue` to `null` and `placeholderValue` to a date at 00:00.
+- DatePicker: setting `null` doesn't empty a field that shows an incomplete date, because the app already holds `null` then. In 3.11.0 it did. To empty the field, remount the picker with a `key`.
+
+### Fixed
+
+- DatePicker: `onChange` gets `null` when the date shown becomes incomplete or impossible, such as after clearing the day or typing 2/31, and gets the date once it is complete again. In 3.11.0 it wasn't called, so apps and forms kept the last complete date. Store the `null`: an app that ignores it still holds the old date while the field shows an incomplete one. A required picker blocks its form until the date is complete, and 2/31 still becomes 2/28 when the user leaves the field. An app that passes dates back late, instead of at once as React asks of controlled inputs, can lose what the user types ([#146](https://github.com/kleros/ui-components-library/issues/146)).
+- DatePicker: the time arrows in the popover do nothing while a date the user is changing is incomplete. In 3.11.0 they put back the last complete date.
+- DatePicker: a picker that the app disables while the user is in its field keeps the date shown. In 3.11.0 the field went back to the date from before the edit, while the app held the new one.
+- DatePicker: the arrow keys keep the time when they move the date across a clock change, unless the clock skips that time. In 3.11.0 it moved by an hour when the user left the field.
+
 ## [3.11.0] - 2026-12-21
 
 This release is built from `main`. It does not contain the `3.11.0-beta.0` and `3.11.0-beta.1` prereleases from the `kleros-ui-system` branch, so it has no `./kit` or `./eslint` entry point. That work continues as `3.12.0-beta`. An app that uses those entry points must pin the exact beta version, because a `^3.11.0-beta.1` range resolves to this release.
