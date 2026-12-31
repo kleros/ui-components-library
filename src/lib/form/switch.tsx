@@ -21,7 +21,7 @@ function Switch({ small, className, ...props }: Readonly<SwitchProps>) {
         className,
       )}
     >
-      {({ isSelected }) => (
+      {({ isSelected, isFocusVisible }) => (
         <span
           className={cn(
             "bg-klerosUIComponentsStroke cursor-pointer rounded-[34px] duration-400",
@@ -33,6 +33,8 @@ function Switch({ small, className, ...props }: Readonly<SwitchProps>) {
               "bg-klerosUIComponentsPrimaryBlue",
               small ? "before:translate-x-4" : "before:translate-x-6",
             ],
+            isFocusVisible &&
+              "outline-klerosUIComponentsPrimaryBlue outline-2 outline-offset-2",
           )}
         />
       )}
