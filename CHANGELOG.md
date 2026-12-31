@@ -6,6 +6,17 @@ Every pull request that changes what a consumer sees adds its entry under **Unre
 
 ## [Unreleased]
 
+## [3.11.1] - 2026-12-31
+
+### Breaking changes
+
+None in the API: no component, prop or type is removed. Some behaviour changes can still affect an app, each described below:
+
+- DatePicker: `onChange` gets `null` while the date shown is incomplete or impossible (**Fixed**).
+- DatePicker: with `time`, a day picked in an empty picker is reported at once, at the time of `defaultValue` (**Changed**).
+- DatePicker: setting `null` doesn't empty a field that shows an incomplete date (**Changed**).
+- CircularProgress and LinearProgress: the percentage counts from `minValue` (**Fixed**).
+
 ### Changed
 
 - DatePicker: with `time`, a day picked in an empty picker is reported at once, at the time of `defaultValue` (the current time unless the app sets it), else of `placeholderValue`, else at 00:00. In 3.11.0 the day was lost if the user closed the popover without using the time arrows, and arrows used after the pick started from 00:00 without a time zone. To start at midnight, set `defaultValue` to `null` and `placeholderValue` to a date at 00:00.
@@ -124,7 +135,8 @@ None.
 
 Earlier releases are recorded only as git tags; see the [tags](https://github.com/kleros/ui-components-library/tags).
 
-[Unreleased]: https://github.com/kleros/ui-components-library/compare/v3.11.0...HEAD
+[Unreleased]: https://github.com/kleros/ui-components-library/compare/v3.11.1...HEAD
+[3.11.1]: https://github.com/kleros/ui-components-library/compare/v3.11.0...v3.11.1
 [3.11.0]: https://github.com/kleros/ui-components-library/compare/v3.10.0...v3.11.0
 [3.10.0]: https://github.com/kleros/ui-components-library/compare/v3.9.0...v3.10.0
 [3.9.0]: https://github.com/kleros/ui-components-library/releases/tag/v3.9.0
