@@ -6,7 +6,7 @@ Every pull request that changes what a consumer sees adds its entry under **Unre
 
 ## [Unreleased]
 
-The `kleros-ui-system` line adds the `./kit` and `./eslint` entry points, the `kleros-ui` command and the agent guide to 3.11.0. It was published as `3.11.0-beta.0` and `3.11.0-beta.1` before 3.11.0 was released from `main`. Its next betas are `0.0.0-ui-system.*`, not the `3.12.0-beta` the 3.11.0 entry below names. Pin the exact version. In an app on `3.11.0-beta.1`, `ui:check` fails until `kleros-ui sync` updates the block in `AGENTS.md`, because the major version differs.
+The `kleros-ui-system` line adds the `./kit` and `./eslint` entry points, the `kleros-ui` command and the agent guide to 3.11.1. It was published as `3.11.0-beta.0` and `3.11.0-beta.1` before 3.11.0 was released from `main`. Its next betas are `0.0.0-ui-system.*`, not the `3.12.0-beta` the 3.11.0 entry below names. Pin the exact version. In an app on `3.11.0-beta.1`, `ui:check` fails until `kleros-ui sync` updates the block in `AGENTS.md`, because the major version differs.
 
 ### Breaking changes
 
@@ -168,6 +168,31 @@ Requirements), and `kleros-ui check` says so in an app on Tailwind before 4.1.
 - Steps (horizontal): React no longer warns about a non-boolean attribute `active`.
 - Lint preset: a reference whose id is hex letters is no longer reported as a colour: `fill="url(#face)"` and every other `url(#id)`, a link's target (`href="#face"`, a router `Link`'s `to`, `location.hash`), a `querySelector` string and an id such as `#fade-left`. `fill-[url(#sky)]` and `stroke-[url(#sky)]` pass too. A colour is still reported everywhere it was, also beside a reference (`url(#face) #abc`). A bare `"#face"` held in a constant is still read as a colour.
 
+## [3.11.1] - 2026-12-31
+
+### Breaking changes
+
+None in the API: no component, prop or type is removed. Some behaviour changes can still affect an app, each described below:
+
+- DatePicker: `onChange` gets `null` while the date shown is incomplete or impossible (**Fixed**).
+- DatePicker: with `time`, a day picked in an empty picker is reported at once, at the time of `defaultValue` (**Changed**).
+- DatePicker: setting `null` doesn't empty a field that shows an incomplete date (**Changed**).
+- CircularProgress and LinearProgress: the percentage counts from `minValue` (**Fixed**).
+
+### Changed
+
+- DatePicker: with `time`, a day picked in an empty picker is reported at once, at the time of `defaultValue` (the current time unless the app sets it), else of `placeholderValue`, else at 00:00. In 3.11.0 the day was lost if the user closed the popover without using the time arrows, and arrows used after the pick started from 00:00 without a time zone. To start at midnight, set `defaultValue` to `null` and `placeholderValue` to a date at 00:00.
+- DatePicker: setting `null` doesn't empty a field that shows an incomplete date, because the app already holds `null` then. In 3.11.0 it did. To empty the field, remount the picker with a `key`.
+
+### Fixed
+
+- DatePicker: `onChange` gets `null` when the date shown becomes incomplete or impossible, such as after clearing the day or typing 2/31, and gets the date once it is complete again. In 3.11.0 it wasn't called, so apps and forms kept the last complete date. Store the `null`: an app that ignores it still holds the old date while the field shows an incomplete one. A required picker blocks its form until the date is complete, and 2/31 still becomes 2/28 when the user leaves the field. An app that passes dates back late, instead of at once as React asks of controlled inputs, can lose what the user types ([#146](https://github.com/kleros/ui-components-library/issues/146)).
+- DatePicker: the time arrows in the popover do nothing while a date the user is changing is incomplete. In 3.11.0 they put back the last complete date.
+- DatePicker: a picker that the app disables while the user is in its field keeps the date shown. In 3.11.0 the field went back to the date from before the edit, while the app held the new one.
+- DatePicker: the arrow keys keep the time when they move the date across a clock change, unless the clock skips that time. In 3.11.0 it moved by an hour when the user left the field.
+- CircularProgress: the percentage is rounded to 15 significant digits, so a `value` of 14 shows `14%`, where it showed `14.000000000000002%`. The same goes for the hidden label of a LinearProgress without a `valueLabel`.
+- CircularProgress and LinearProgress: the percentage and the filled part count from `minValue`, so 15 between 10 and 20 is 50%, where it was 150%. With a `minValue` of 0, the default, this changes nothing (related to [#124](https://github.com/kleros/ui-components-library/issues/124)).
+
 ## [3.11.0] - 2026-12-21
 
 This release is built from `main`. It does not contain the `3.11.0-beta.0` and `3.11.0-beta.1` prereleases from the `kleros-ui-system` branch, so it has no `./kit` or `./eslint` entry point. That work continues as `3.12.0-beta`. An app that uses those entry points must pin the exact beta version, because a `^3.11.0-beta.1` range resolves to this release.
@@ -272,7 +297,8 @@ None.
 
 Earlier releases are recorded only as git tags; see the [tags](https://github.com/kleros/ui-components-library/tags).
 
-[Unreleased]: https://github.com/kleros/ui-components-library/compare/v3.11.0...HEAD
+[Unreleased]: https://github.com/kleros/ui-components-library/compare/v3.11.1...HEAD
+[3.11.1]: https://github.com/kleros/ui-components-library/compare/v3.11.0...v3.11.1
 [3.11.0]: https://github.com/kleros/ui-components-library/compare/v3.10.0...v3.11.0
 [3.10.0]: https://github.com/kleros/ui-components-library/compare/v3.9.0...v3.10.0
 [3.9.0]: https://github.com/kleros/ui-components-library/releases/tag/v3.9.0

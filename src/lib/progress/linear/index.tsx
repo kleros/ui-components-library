@@ -38,7 +38,12 @@ function Linear({
 }: Readonly<LinearProps>) {
   const sw = 8;
   const progress = useMemo(
-    () => (value / (maxValue - minValue)) * 100,
+    // 15 significant digits keep the decimals an app passes and drop
+    // floating-point noise such as 14.000000000000002
+    () =>
+      Number(
+        (((value - minValue) / (maxValue - minValue)) * 100).toPrecision(15),
+      ),
     [value, minValue, maxValue],
   );
 
